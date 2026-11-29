@@ -589,8 +589,8 @@ def _include_path_from_line(raw_line: str, source: Path, line_no: int) -> tuple[
     # An attribute with a file on the same line is one-shot; an attribute-only
     # line changes the global setting until the opposite attribute is seen.
     mode_change = True if has_enable and not rest else (False if has_disable else None)
-    if has_disable:
-        return None, False
+    if has_disable or not has_enable:
+        return None, mode_change
     if rest:
         try:
             parts = shlex.split(rest, comments=True, posix=True)
@@ -702,22 +702,25 @@ def parse_ifs_file(path: str | Path) -> IfsIR:
                     # included until [-include]. Attribute-only lines are not paths.
                     if include_path is None and include_mode["enabled"]:
                         stripped = raw_line.strip()
-                        if stripped and not stripped.startswith("#") and not _BUILD_ATTR_LINE_RE.match(stripped):
-                            try:
-                                parts = shlex.split(stripped, comments=True, posix=True)
-                            except ValueError as exc:
-                                raise ParseDiagnostic(
-                                    "PARSE_ERROR",
-                                    f"Malformed quoted mkifs include path: {exc}",
-                                    SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
-                                ) from exc
-                            if len(parts) != 1:
-                                raise ParseDiagnostic(
-                                    "UNSUPPORTED_CONSTRUCT",
-                                    "Global [+include] expects one explicit buildfile path per line",
-                                    SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
-                                )
-                            include_path = parts[0]
+                        if stripped and not stripped.startswith("#"):
+                            attr_match = _BUILD_ATTR_LINE_RE.match(stripped)
+                            file_spec = attr_match.group(2).strip() if attr_match else stripped
+                            if file_spec:
+                                try:
+                                    parts = shlex.split(file_spec, comments=True, posix=True)
+                                except ValueError as exc:
+                                    raise ParseDiagnostic(
+                                        "PARSE_ERROR",
+                                        f"Malformed quoted mkifs include path: {exc}",
+                                        SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
+                                    ) from exc
+                                if len(parts) != 1:
+                                    raise ParseDiagnostic(
+                                        "UNSUPPORTED_CONSTRUCT",
+                                        "Global [+include] expects one explicit buildfile path per line",
+                                        SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
+                                    )
+                                include_path = parts[0]
                     if include_path is not None:
                         if "$" in include_path or include_path.startswith("@"):
                             raise ParseDiagnostic(
