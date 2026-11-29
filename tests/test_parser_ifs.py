@@ -261,6 +261,7 @@ def test_background_sleep_is_audited_but_foreground_diagnostics_are_not_services
         "  secpolpush /etc/secpol.bin\n"
         "  echo booting\n"
         "  pidin -f a_n\n"
+        "  sleep 1\n"
         "  sleep 999 &\n"
         "}\n",
         "diagnostics.ifs",
