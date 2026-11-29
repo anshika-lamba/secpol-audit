@@ -95,7 +95,8 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidOpenTextDocument((doc) => { void analyzeDocument(doc); }),
     vscode.workspace.onDidSaveTextDocument((doc) => { void analyzeDocument(doc); }),
     vscode.workspace.onDidCloseTextDocument((doc) => {
-      analysisGeneration.delete(doc.uri.toString());
+      const key = doc.uri.toString();
+      analysisGeneration.set(key, (analysisGeneration.get(key) ?? 0) + 1);
       diagnostics.delete(doc.uri);
     }),
     vscode.window.onDidChangeActiveTextEditor((editor) => { if (editor) void analyzeDocument(editor.document); })
