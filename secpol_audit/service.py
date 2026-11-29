@@ -100,7 +100,7 @@ class SecpolPlatformService:
         pp = self.resolve_safe_path(policy_path)
         ip = self.resolve_safe_path(ifs_path) if ifs_path else None
         policy = parse_secpol_file(pp)
-        ifs = parse_ifs_file(ip) if ip else None
+        ifs = parse_ifs_file(ip, workspace_root=self.workspace_root) if ip else None
         check_res = run_all_checks(policy, ifs=ifs)
         findings = check_res[0] if isinstance(check_res, tuple) else check_res
         path_res = analyze_paths(policy, ifs=ifs)
@@ -130,7 +130,7 @@ class SecpolPlatformService:
         lp = self.resolve_safe_path(log_path) if log_path else None
         ep = self.resolve_safe_path(expected_probes_path) if expected_probes_path else None
         policy = parse_secpol_file(pp)
-        ifs = parse_ifs_file(ip) if ip else None
+        ifs = parse_ifs_file(ip, workspace_root=self.workspace_root) if ip else None
         expected = load_expected_probes_manifest(ep) if ep else None
         log_text = lp.read_text(encoding="utf-8", errors="replace") if lp else None
         report = analyze_blast(
