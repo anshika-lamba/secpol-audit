@@ -365,3 +365,21 @@ def test_parse_ifs_file_resolves_explicit_search_attribute_and_mkifs_path(tmp_pa
     root_env = tmp_path / "mkifs-path.build"
     root_env.write_text("[+include] child.build\n", encoding="utf-8")
     assert [c.executable for c in parse_ifs_file(root_env).commands] == ["childd"]
+
+
+def test_startup_script_external_modifier_overrides_internal_command_classification() -> None:
+    ir = parse_ifs_text(
+        "[+script] startup-script = {\n"
+        "  [+external]\n"
+        "  waitfor /dev/external\n"
+        "  [-external] waitfor /dev/internal\n"
+        "  [+external] display_msg external-display\n"
+        "}\n",
+        "external-modifier.ifs",
+    )
+    commands = [command for command in ir.commands if command.executable]
+    assert [(c.executable, c.is_builtin) for c in commands] == [
+        ("waitfor", False),
+        ("waitfor", True),
+        ("display_msg", False),
+    ]
