@@ -725,7 +725,7 @@ def _include_options_from_line(
             "Conflicting +optional and -optional attributes on one mkifs line",
             SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
         )
-    one_shot_optional = (True if plus_optional else False) if rest else None
+    one_shot_optional = (True if plus_optional else False) if rest and (plus_optional or minus_optional) else None
     global_optional_change = (True if plus_optional else False) if not rest and (plus_optional or minus_optional) else None
 
     search_token = next((token for token in tokens if token.startswith("search=")), None)
