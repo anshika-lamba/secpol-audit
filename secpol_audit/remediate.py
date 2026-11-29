@@ -42,6 +42,13 @@ EDGE_KIND_WEIGHTS: dict[str, int] = {
 _INF_CAPACITY = 10**9
 
 
+COST_MODEL_ID = "secpol-edge-kind-v1"
+
+
+class UnrepairablePolicyError(ValueError):
+    """Raised when no valid remediation exists under the protected-edge constraints."""
+
+
 @dataclass(frozen=True)
 class CutEdge:
     """One escalation edge selected by Edmonds-Karp minimum cut."""
@@ -229,6 +236,9 @@ def _reachable_nodes(adj: dict[str, set[str]], start: str) -> set[str]:
 def compute_min_cut_edges(
     policy: PolicyIR,
     path_res: PathAnalysisResult,
+    *,
+    protected_edges: set[tuple[str, str]] | None = None,
+    edge_costs: dict[tuple[str, str], int] | None = None,
 ) -> list[CutEdge]:
     """Compute minimum-weight escalation edges to disconnect all escalation chains.
 
@@ -256,7 +266,18 @@ def compute_min_cut_edges(
     active_pairs: set[tuple[str, str]] = set(edges_by_pair.keys())
     chosen_pairs: list[tuple[str, str]] = []
 
+    if edge_costs is not None:
+        for pair_k, cost_v in edge_costs.items():
+            if not isinstance(cost_v, int) or isinstance(cost_v, bool) or cost_v < 0:
+                raise ValueError(f"Invalid edge cost for {pair_k}: {cost_v!r} (must be non-negative int)")
+
+    prot = protected_edges or set()
+
     def _edge_weight(pair: tuple[str, str]) -> int:
+        if pair in prot:
+            return 10**9
+        if edge_costs is not None and pair in edge_costs:
+            return edge_costs[pair]
         edge_list = edges_by_pair[pair]
         seen_mechs = sorted({e.mechanism for e in edge_list})
         base = sum(EDGE_KIND_WEIGHTS.get(m, 10) for m in seen_mechs)
@@ -348,6 +369,8 @@ def compute_min_cut_edges(
     result: list[CutEdge] = []
     seen: set[tuple[str, str]] = set()
     for u, v in chosen_pairs:
+        if (u, v) in prot:
+            raise UnrepairablePolicyError(f"Protected edge ({u} -> {v}) is required to disconnect escalation")
         if (u, v) in seen:
             continue
         seen.add((u, v))
@@ -364,6 +387,8 @@ def compute_min_cut_edges(
             )
         )
     result.sort(key=lambda c: (c.source, c.target))
+    if path_res.escalation_paths and not result:
+        raise UnrepairablePolicyError("No valid repair exists under protected-edge constraints")
     return result
 
 
@@ -644,6 +669,8 @@ def remediate_policy_text(
     *,
     ifs: IfsIR | None = None,
     config: SinkConfig | None = None,
+    protected_edges: set[tuple[str, str]] | None = None,
+    edge_costs: dict[tuple[str, str], int] | None = None,
 ) -> RemediationResult:
     """Compute a minimum-cut remediation of `.secpol` text and verify 0 escalation chains."""
     policy = parse_secpol_text(text, policy_path)

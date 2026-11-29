@@ -438,6 +438,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_fix.add_argument("secpol", help="Path to QNX 8.0 .secpol policy file")
     p_fix.add_argument("--ifs", help="Optional path to matching QNX 8.0 build.ifs file")
     p_fix.add_argument("--out", help="Write remediated .secpol policy to this file path")
+    p_fix.add_argument("--receipt-out", help="Write remediation verification JSON receipt to this file path")
     p_fix.add_argument("--patch", action="store_true", help="Emit unified diff patch to stdout")
     p_fix.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     p_fix.add_argument("--output", "-o", help="Write summary/patch output to file instead of stdout")
@@ -519,6 +520,11 @@ def _cmd_fix(args: argparse.Namespace) -> int:
 
     raw_text = policy_path.read_text(encoding="utf-8")
     res = remediate_policy_text(raw_text, str(policy_path), ifs=ifs)
+    if getattr(args, "receipt_out", None) and args.out:
+        from secpol_audit.remediate_verify import verify_and_generate_remediation
+        _rem, receipt = verify_and_generate_remediation(policy_path, Path(args.out), ifs=ifs)
+        Path(args.receipt_out).parent.mkdir(parents=True, exist_ok=True)
+        Path(args.receipt_out).write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
     if args.out:
         out_path = Path(args.out)

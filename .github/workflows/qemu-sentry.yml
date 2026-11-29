@@ -93,7 +93,12 @@ jobs:
               assert d["unobservable_operations"] == 0, f"{p}: unobservable_operations={d['unobservable_operations']}"
               assert d["mismatches"] == 0, f"{p}: mismatches={d['mismatches']}"
               assert d["dropped_events"] == 0, f"{p}: dropped_events={d['dropped_events']}"
-          print("All blast completeness checks PASSED")
+          secpol-audit fix qnx_demo/mutants/M3_blast_escalate.secpol \
+            --ifs qnx_demo/build_blast.ifs.in \
+            --out qnx_demo/build/blast/M3_remediated.secpol \
+            --receipt-out qnx_demo/build/blast/M3_remediation_receipt.json
+          secpolcompile -o qnx_demo/build/blast/M3_remediated.secpol.bin qnx_demo/build/blast/M3_remediated.secpol
+          echo "All blast completeness and generated-remediation checks PASSED"
           '
 
       - name: Build secpolgen_capture.ifs and boot stock QNX 8.0 secpolgenerate capture
