@@ -154,12 +154,16 @@ static uint64_t monotonic_now_ns(void) {
 static void request_secpolev_shutdown(void) {
     pthread_mutex_lock(&g_shutdown_lock);
     if (g_secpolev_initialized && !g_secpolev_shutdown_done) {
-        g_secpolev_shutdown_done = true;
         secpolev_shutdown_type_t mode =
             (g_collector_tid_valid && pthread_equal(pthread_self(), g_collector_tid))
                 ? SECPOLEV_SHUTDOWN_IMMEDIATE
                 : SECPOLEV_SHUTDOWN_NOWAIT;
-        secpolev_shutdown(mode);
+        if (secpolev_shutdown(mode) == 0) {
+            g_secpolev_shutdown_done = true;
+        } else {
+            fprintf(stderr, "SECPOLEV_SHUTDOWN=FAILED errno=%d (%s)\n", errno, strerror(errno));
+            fflush(stderr);
+        }
     }
     pthread_mutex_unlock(&g_shutdown_lock);
 }
@@ -680,16 +684,22 @@ int main(int argc, char *argv[]) {
     fflush(stdout);
 
     pthread_t collector_tid;
-    bool collector_started = (pthread_create(&collector_tid, NULL, secpolev_collector_thread, NULL) == 0);
+    int collector_rc = pthread_create(&collector_tid, NULL, secpolev_collector_thread, NULL);
+    bool collector_started = (collector_rc == 0);
     if (!collector_started) {
-        fprintf(stderr, "SENTRY_THREAD=FAILED errno=%d\n", errno);
+        fprintf(stderr, "SENTRY_THREAD=FAILED rc=%d (%s)\n", collector_rc, strerror(collector_rc));
         fflush(stderr);
     }
 
     pthread_t timer_tid;
     bool timer_started = false;
     if (g_timeout_sec > 0) {
-        timer_started = (pthread_create(&timer_tid, NULL, timeout_watchdog_thread, &g_timeout_sec) == 0);
+        int timer_rc = pthread_create(&timer_tid, NULL, timeout_watchdog_thread, &g_timeout_sec);
+        timer_started = (timer_rc == 0);
+        if (!timer_started) {
+            fprintf(stderr, "SENTRY_TIMER_THREAD=FAILED rc=%d (%s)\n", timer_rc, strerror(timer_rc));
+            fflush(stderr);
+        }
     }
 
     dispatch_context_t *ctp = dispatch_context_alloc(dpp);

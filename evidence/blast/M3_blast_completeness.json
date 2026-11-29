@@ -3,12 +3,12 @@
   "execution": "independent-verification-boot",
   "policy_path": "qnx_demo/mutants/M3_blast_escalate.secpol",
   "policy_hash": "369d2cdd79696576a858f451309c5edc6af87cef8b5396a12147a1fc8f029cf7",
-  "log_path": "qnx_demo/build/blast/M3_blast_escalate.log",
+  "log_path": "evidence/blast/M3_blast_escalate.log",
   "probes_total": 12,
   "probes_completed": 12,
   "kernel_events_correlated": 12,
   "unobservable_operations": 0,
   "dropped_events": 0,
   "mismatches": 0,
-  "result": "COMPLETE"
+  "result": "PARTIAL"
 }

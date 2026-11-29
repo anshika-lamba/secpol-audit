@@ -87,13 +87,13 @@ def test_p2_3_kernel_policy_id_zero_forbids_complete_and_expected_id_binds_prove
     from tests.test_pr19_adversarial import _make_12_probe_log
 
     # Policy ID == 0 (no active QNX security policy) must fail closed to PARTIAL
-    log_zero = "SECPOLEV_POLICY_ID: 0\n" + _make_12_probe_log()
+    log_zero = _make_12_probe_log().replace("SECPOLEV_POLICY_ID: 42\n", "SECPOLEV_POLICY_ID: 0\n", 1)
     rep_zero = analyze_blast(pol, ifs=ifs, log_text=log_zero, expected_probe_specs=EXPECTED_BLAST_PROBES)
     assert rep_zero.completeness.kernel_policy_id == 0
     assert rep_zero.completeness.result == "PARTIAL"
 
     # Non-zero policy ID matching expected_policy_id achieves COMPLETE
-    log_ok = "SECPOLEV_POLICY_ID: 42\n" + _make_12_probe_log()
+    log_ok = _make_12_probe_log()
     rep_ok = analyze_blast(
         pol, ifs=ifs, log_text=log_ok, expected_probe_specs=EXPECTED_BLAST_PROBES, expected_policy_id=42
     )
@@ -139,7 +139,7 @@ def test_p2_4_adas_16_probe_channel_override_boot_reaches_complete() -> None:
             lines.append(f'KPROBE_JSON:{{"origin":"{origin}","op":"channel_connect","target":"{target}","pid":{pid},"target_id":{tid},"ret":{0 if out=="ALLOW" else -1},"outcome":"{out}","errno":{err}}}')
             lines.append(f'SECPOLEV_JSON:{{"ts_ns":{3000+idx},"pid":{pid},"verdict":"{verdict}","proc":"kprobe","type":"{origin}","kind":"ability","ability":"channel_connect","root":false,"range":[{tid},{tid}]}}')
         else:
-            lines.append(f'KPROBE_JSON:{{"origin":"{origin}","op":"allow_attach","target":"{target}","pid":{pid},"ret":{0 if out=="ALLOW" else -1},"outcome":"{out}","errno":{err}}}')
+            lines.append(f'KPROBE_JSON:{{"origin":"{origin}","op":"allow_attach","target":"{target}","path":"{target}","pid":{pid},"ret":{0 if out=="ALLOW" else -1},"outcome":"{out}","errno":{err}}}')
             lines.append(f'SECPOLEV_JSON:{{"ts_ns":{3000+idx},"pid":{pid},"verdict":"{verdict}","proc":"kprobe","type":"{origin}","kind":"attach","path":"{target}","status":"ok"}}')
     lines.append("=== SECPOL_AUDIT_DONE ===")
     lines.append(f"SECPOLEV_STATS: ok={ok_n} denied={den_n} dropped=0")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 
 from secpol_audit.blast import (
     EXPECTED_BLAST_PROBES,
@@ -36,7 +37,9 @@ def _make_12_probe_log(
     wrong_allow_attach_path: bool = False,
     unobservable_idx: int | None = None,
 ) -> str:
-    lines: list[str] = []
+    # This helper emits a controlled, QNX-format test capture with one explicit
+    # active policy ID; tests that exercise COMPLETE must bind this same ID.
+    lines: list[str] = ["SECPOLEV_POLICY_ID: 42"]
     # M3_blast_escalate outcomes for the 12 EXPECTED_BLAST_PROBES
     outcomes = [
         ("ALLOW", 0),   # 0: ivi_ui_t settypeid diag_helper_t
@@ -57,6 +60,8 @@ def _make_12_probe_log(
         probes = probes[:-1]
         outcomes = outcomes[:-1]
 
+    emitted_ok = 0
+    emitted_denied = 0
     for idx, ((origin, op, target), (out, err)) in enumerate(zip(probes, outcomes)):
         pid = 1000 + idx
         if same_pid_two_settypeid and idx == 1:
@@ -65,8 +70,9 @@ def _make_12_probe_log(
         k_pid_part = "" if missing_kprobe_pid_idx == idx else f',"pid":{pid}'
         tid_val = 2 if target == "can_hal_t" else (4 if target == "diag_helper_t" else (5 if target == "ivi_ui_t" else 2))
         tid_part = f',"target_id":{tid_val}' if op in ("settypeid", "channel_connect") else ""
+        path_part = f',"path":"{target}"' if op == "allow_attach" else ""
         lines.append(
-            f'KPROBE_JSON:{{"origin":"{origin}","op":"{op}","target":"{target}"{k_pid_part}{tid_part},"ret":{0 if out=="ALLOW" else -1},"outcome":"{out}","errno":{err}}}'
+            f'KPROBE_JSON:{{"origin":"{origin}","op":"{op}","target":"{target}"{path_part}{k_pid_part}{tid_part},"ret":{0 if out=="ALLOW" else -1},"outcome":"{out}","errno":{err}}}'
         )
         if duplicate_first_probe and idx == 0:
             lines.append(
@@ -77,6 +83,11 @@ def _make_12_probe_log(
             continue
         if reuse_first_event_for_second and idx == 1:
             continue
+
+        if out == "ALLOW":
+            emitted_ok += 1
+        else:
+            emitted_denied += 1
 
         ev_pid = pid
         if mismatch_pid_idx == idx:
@@ -103,7 +114,7 @@ def _make_12_probe_log(
         )
     if not drop_stats:
         lines.append("=== SECPOL_AUDIT_DONE ===")
-        lines.append(f"SECPOLEV_STATS: ok=12 denied=0 dropped={dropped}")
+        lines.append(f"SECPOLEV_STATS: ok={emitted_ok} denied={emitted_denied} dropped={dropped}")
     return "\n".join(lines) + "\n"
 
 
@@ -199,7 +210,10 @@ def test_13_and_14_all_12_probes_correlated_and_receipts_match_completeness() ->
     specs = load_expected_probes_manifest(
         Path(__file__).resolve().parent.parent / "qnx_demo" / "blast_expected_probes.json"
     )
-    rep = analyze_blast(pol, ifs=ifs, log_text=_make_12_probe_log(), expected_probe_specs=specs)
+    rep = analyze_blast(
+        pol, ifs=ifs, log_text=_make_12_probe_log(),
+        expected_probe_specs=specs, expected_policy_id=42,
+    )
     comp = rep.completeness
     assert comp.result == "COMPLETE"
     assert comp.probes_total == 12
@@ -232,19 +246,22 @@ def test_real_committed_m0_and_m3_blast_logs_still_complete() -> None:
         log_path=str(REAL_M0_BLAST_LOG),
         expected_probe_specs=EXPECTED_BLAST_PROBES,
     )
-    # Verified against live QNX 8.0 QEMU Run #27 (commit e628c0ff): 12/12 kernel-correlated COMPLETE
-    assert m3.completeness.result == "COMPLETE"
+    # These historical captures predate the SECPOLEV_POLICY_ID record. They retain
+    # 12/12 PID-correlated events, but are PARTIAL under the strengthened policy-identity gate.
+    assert m3.completeness.result == "PARTIAL"
     assert m3.completeness.probes_completed == 12
     assert m3.completeness.kernel_events_correlated == 12
     assert m3.completeness.unobservable_operations == 0
     assert m3.completeness.mismatches == 0
     assert m3.completeness.dropped_events == 0
-    assert m0.completeness.result == "COMPLETE"
+    assert m3.completeness.kernel_policy_id is None
+    assert m0.completeness.result == "PARTIAL"
     assert m0.completeness.probes_completed == 12
     assert m0.completeness.kernel_events_correlated == 12
     assert m0.completeness.unobservable_operations == 0
     assert m0.completeness.mismatches == 0
     assert m0.completeness.dropped_events == 0
+    assert m0.completeness.kernel_policy_id is None
 
 
 # ---------------------------------------------------------------------------
@@ -376,6 +393,8 @@ def test_cp13_cli_expected_probes_file_flag(tmp_path: Path) -> None:
     rc = main([
         "blast", str(M3_BLAST_SECPOL),
         "--log", str(log_p),
+        "--ifs", str(BLAST_IFS),
+        "--expected-policy-id", "42",
         "--expected-probes-file", str(manifest_p),
         "--completeness-out", str(out_p),
         "--format", "json",
@@ -735,12 +754,12 @@ def test_eca5_ifs_accepts_valid_allow_attach_channel_type_override(tmp_path: Pat
     )
     pol = parse_secpol_file(pol_p)
     base = json.loads((REPO_ROOT / "qnx_demo" / "blast_expected_probes.json").read_text(encoding="utf-8"))
+    base["probes"] = [
+        item for item in base["probes"]
+        if item["op"] == "channel_connect" and item["origin"] == "ivi_ui_t"
+    ]
     for item in base["probes"]:
-        if item["op"] == "channel_connect":
-            item["resolved_target_type"] = "chan_override_t"
-        elif item["op"] == "settypeid" and item["target"] == "can_hal_t":
-            item["target"] = "srv_proc_t"
-            item["resolved_target_type"] = "srv_proc_t"
+        item["resolved_target_type"] = "chan_override_t"
     m_p = tmp_path / "override_manifest.json"
     m_p.write_text(json.dumps(base), encoding="utf-8")
 
@@ -755,7 +774,7 @@ def test_eca5_ifs_accepts_valid_allow_attach_channel_type_override(tmp_path: Pat
     )
     ifs = parse_ifs_file(ifs_p)
     specs = load_expected_probes_manifest(m_p, policy=pol, ifs=ifs)
-    assert len(specs) == 12
+    assert len(specs) == 1
 
 
 def test_eca6_ifs_rejects_malformed_or_contradictory_kprobe_connect_spec(tmp_path: Path) -> None:
@@ -787,3 +806,80 @@ def test_eca7_rejects_truncated_secpolev_stream_count_mismatch() -> None:
     )
     rep = analyze_blast(pol, log_text=log, expected_probe_specs=EXPECTED_BLAST_PROBES)
     assert rep.completeness.result == "PARTIAL"
+
+
+def test_complete_requires_positive_unique_kernel_policy_id_and_exact_ifs_manifest() -> None:
+    from secpol_audit.blast import load_expected_probes_manifest
+    pol = parse_secpol_file(M3_BLAST_SECPOL)
+    ifs = parse_ifs_file(BLAST_IFS)
+    specs = load_expected_probes_manifest(REPO_ROOT / "qnx_demo" / "blast_expected_probes.json")
+    log = _make_12_probe_log()
+
+    missing_id = log.replace("SECPOLEV_POLICY_ID: 42\n", "", 1)
+    rep_missing = analyze_blast(pol, ifs=ifs, log_text=missing_id, expected_probe_specs=specs)
+    assert rep_missing.completeness.result == "PARTIAL"
+
+    duplicate_id = log.replace("SECPOLEV_POLICY_ID: 42\n", "SECPOLEV_POLICY_ID: 42\nSECPOLEV_POLICY_ID: 42\n", 1)
+    rep_duplicate = analyze_blast(pol, ifs=ifs, log_text=duplicate_id, expected_probe_specs=specs, expected_policy_id=42)
+    assert rep_duplicate.completeness.result == "PARTIAL"
+
+    wrong_id = analyze_blast(pol, ifs=ifs, log_text=log, expected_probe_specs=specs, expected_policy_id=99)
+    assert wrong_id.completeness.result == "PARTIAL"
+
+    synthetic = log.replace("SECPOLEV_POLICY_ID: 42\n", "SECPOLEV_POLICY_ID: 42\n# SYNTHETIC UNIT-TEST FIXTURE\n", 1)
+    rep_synthetic = analyze_blast(pol, ifs=ifs, log_text=synthetic, expected_probe_specs=specs, expected_policy_id=42)
+    assert rep_synthetic.completeness.result == "PARTIAL"
+
+
+def test_telemetry_markers_embedded_in_untrusted_line_are_rejected() -> None:
+    import pytest
+    from secpol_audit.blast import parse_blast_log_text
+    from secpol_audit.ir import ParseDiagnostic
+
+    bad = 'prefix KPROBE_JSON:{"origin":"ivi_ui_t","op":"settypeid","target":"diag_helper_t","outcome":"ALLOW","errno":0}\n'
+    with pytest.raises(ParseDiagnostic):
+        parse_blast_log_text(bad)
+
+
+def test_stats_must_be_the_terminal_telemetry_record() -> None:
+    import pytest
+    from secpol_audit.events import parse_events_text
+    from secpol_audit.ir import ParseDiagnostic
+
+    bad = (
+        'SECPOLEV_STATS: ok=1 denied=0 dropped=0\n'
+        'SECPOLEV_JSON:{"ts_ns":1,"verdict":"OK","proc":"x","type":"ivi_ui_t","kind":"custom"}\n'
+    )
+    with pytest.raises(ParseDiagnostic):
+        parse_events_text(bad)
+
+
+def test_complete_requires_stats_ok_denied_breakdown_not_only_total_count() -> None:
+    from secpol_audit.blast import load_expected_probes_manifest
+    pol = parse_secpol_file(M3_BLAST_SECPOL)
+    ifs = parse_ifs_file(BLAST_IFS)
+    specs = load_expected_probes_manifest(REPO_ROOT / "qnx_demo" / "blast_expected_probes.json")
+    valid = _make_12_probe_log()
+    # Preserve the total event count while swapping the actual OK/DENIED split.
+    match = re.search(r"SECPOLEV_STATS: ok=(\d+) denied=(\d+) dropped=0", valid)
+    assert match is not None and match.group(1) != match.group(2)
+    tampered_stats = (
+        f"SECPOLEV_STATS: ok={match.group(2)} denied={match.group(1)} dropped=0"
+    )
+    tampered = valid.replace(match.group(0), tampered_stats, 1)
+    report = analyze_blast(pol, ifs=ifs, log_text=tampered, expected_probe_specs=specs, expected_policy_id=42)
+    assert report.completeness.result == "PARTIAL"
+
+
+def test_allow_attach_probe_requires_exact_path_metadata_for_complete() -> None:
+    from secpol_audit.blast import load_expected_probes_manifest
+    pol = parse_secpol_file(M3_BLAST_SECPOL)
+    ifs = parse_ifs_file(BLAST_IFS)
+    specs = load_expected_probes_manifest(REPO_ROOT / "qnx_demo" / "blast_expected_probes.json")
+    valid = _make_12_probe_log()
+    target = "/dev/secpol_probe_deny_ivi_ui_t"
+    malformed = valid.replace(f'"path":"{target}"', '"path":"/dev/not-the-probed-path"', 1)
+    report = analyze_blast(pol, ifs=ifs, log_text=malformed, expected_probe_specs=specs, expected_policy_id=42)
+    assert report.completeness.result == "PARTIAL"
+    bad_probe = next(k for k in report.kprobes if k.op == "allow_attach" and k.origin == "ivi_ui_t")
+    assert bad_probe.classification == "INCONCLUSIVE"

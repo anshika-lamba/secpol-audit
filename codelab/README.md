@@ -102,8 +102,11 @@ Run `secpol-audit check` and `secpol-audit blast` on the vulnerable policy + ser
 secpol-audit check codelab/starter/vulnerable.secpol
 secpol-audit blast qnx_demo/mutants/M3_blast_escalate.secpol \
   --ifs qnx_demo/build_blast.ifs.in \
-  --log evidence/blast/M3_blast_escalate.log
+  --log qnx_demo/build/blast/M3_blast_escalate.log \
+  --expected-probes-file qnx_demo/blast_expected_probes.json
 ```
+
+Use the fresh log produced by Step 4 (`qnx_demo/build/blast/`), not the older checked-in `evidence/blast/` captures. Those historical captures predate `SECPOLEV_POLICY_ID`; the hardened verifier therefore preserves their 12/12 correlation result but downgrades completeness to `PARTIAL` rather than claiming `COMPLETE`.
 
 `secpol-audit` separates three evidence states:
 - `STATIC_ONLY`: predicted from `.secpol`, not probed on target.
@@ -126,11 +129,25 @@ Explore the interactive Before/After Blast Explorer at [../index.html](../index.
 
 ## Step 6 — Remediate
 
-Remove the unsafe `settypeid:diag_helper_t` rule (as in `codelab/starter/fixed.secpol`), recompile `secpol.bin` + IFS, and reboot QEMU:
+Remove the unsafe `settypeid:diag_helper_t` rule (as in `codelab/starter/fixed.secpol`), then compile the policy and create a matching QNX boot image from the blast IFS template. The starter fixed policy intentionally includes the support types and resource-manager permissions needed by this IFS while omitting the unsafe `ivi_ui_t -> diag_helper_t` transition.
+
+From the repository root, after sourcing QNX SDP 8.0:
 
 ```bash
-secpolcompile -o codelab/starter/fixed.secpol.bin codelab/starter/fixed.secpol
+make -C qnx_demo blast-binaries
+cd qnx_demo
+secpolcompile -o build/codelab_fixed.secpol.bin ../codelab/starter/fixed.secpol
+sed -e 's|@SECPOL_BIN@|build/codelab_fixed.secpol.bin|g' -e 's|@MUTANT_NAME@|codelab_fixed|g' build_blast.ifs.in > build/codelab_fixed.build
+mkifs build/codelab_fixed.build build/codelab_fixed.ifs
+cd ..
+bash harness/run_qemu.sh qnx_demo/build/codelab_fixed.ifs qnx_demo/build/codelab_fixed.log 60
+secpol-audit blast codelab/starter/fixed.secpol \
+  --ifs qnx_demo/build/codelab_fixed.build \
+  --log qnx_demo/build/codelab_fixed.log \
+  --expected-probes-file qnx_demo/blast_expected_probes.json
 ```
+
+The audit command should report no M3-style escalation. `COMPLETE` requires the active nonzero `SECPOLEV_POLICY_ID`, the final post-marker stats record, PID-correlated witnesses for every scheduled probe, and exact equality between the parsed IFS schedule and the expected-probes manifest. A capture missing any of those remains `PARTIAL` by design.
 
 ---
 

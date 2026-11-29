@@ -94,7 +94,8 @@ static int parse_channel_connect_spec(
     size_t nlen = (size_t)(eq - name_spec);
     const char *server_type = eq + 1;
     size_t tlen = strlen(server_type);
-    if (nlen == 0 || tlen == 0 || nlen >= name_buf_size || tlen >= type_buf_size) {
+    if (strchr(server_type, '=') != NULL || nlen == 0 || tlen == 0 ||
+        nlen >= name_buf_size || tlen >= type_buf_size) {
         return -1;
     }
     memcpy(name_buf, name_spec, nlen);
@@ -130,7 +131,8 @@ static void emit_kprobe_json(
     uint32_t target_id,
     int ret,
     int allowed,
-    int err_num
+    int err_num,
+    const char *stage
 ) {
     char origin_esc[128];
     char op_esc[64];
@@ -153,7 +155,7 @@ static void emit_kprobe_json(
 
     printf(
         "KPROBE_JSON:{\"origin\":\"%s\",\"op\":\"%s\",\"target\":\"%s\","
-        "\"path\":\"%s\",\"target_id\":%s,\"pid\":%d,\"ret\":%d,\"outcome\":\"%s\",\"errno\":%d,\"errno_name\":\"%s\"}\n",
+        "\"path\":\"%s\",\"target_id\":%s,\"pid\":%d,\"ret\":%d,\"outcome\":\"%s\",\"errno\":%d,\"errno_name\":\"%s\",\"stage\":\"%s\"}\n",
         origin_esc,
         op_esc,
         target_esc,
@@ -163,7 +165,8 @@ static void emit_kprobe_json(
         ret,
         allowed ? "ALLOW" : "DENY",
         effective_errno,
-        err_name_esc
+        err_name_esc,
+        stage ? stage : "unknown"
     );
     fflush(stdout);
 }
@@ -172,9 +175,10 @@ static int probe_settypeid(const char *origin, const char *target_type) {
     uint32_t target_id = secpol_get_type_id(NULL, target_type);
 
     posix_spawnattr_t attr;
-    if (posix_spawnattr_init(&attr) != 0) {
-        int saved = errno ? errno : EINVAL;
-        emit_kprobe_json(origin, "settypeid", target_type, "", target_id, -1, 0, saved);
+    int attr_rc = posix_spawnattr_init(&attr);
+    if (attr_rc != 0) {
+        /* POSIX init functions return the error number directly. */
+        emit_kprobe_json(origin, "settypeid", target_type, "", target_id, -1, 0, attr_rc, "attr_init");
         return 0;
     }
 
@@ -182,7 +186,7 @@ static int probe_settypeid(const char *origin, const char *target_type) {
     if (secpol_posix_spawnattr_settypeid(NULL, &attr, target_type, SECPOL_TYPE_NAME) != 0) {
         int saved = errno ? errno : EINVAL;
         posix_spawnattr_destroy(&attr);
-        emit_kprobe_json(origin, "settypeid", target_type, "", target_id, -1, 0, saved);
+        emit_kprobe_json(origin, "settypeid", target_type, "", target_id, -1, 0, saved, "settypeid");
         return 0;
     }
 
@@ -193,10 +197,23 @@ static int probe_settypeid(const char *origin, const char *target_type) {
 
     if (rc == 0) {
         int status = 0;
-        (void)waitpid(child_pid, &status, 0);
-        emit_kprobe_json(origin, "settypeid", target_type, "", target_id, 0, 1, 0);
+        pid_t waited;
+        do {
+            waited = waitpid(child_pid, &status, 0);
+        } while (waited == -1 && errno == EINTR);
+        if (waited == -1) {
+            fprintf(stderr, "KPROBE_CHILD_WAIT_FAILED pid=%d errno=%d\n",
+                    (int)child_pid, errno);
+            fflush(stderr);
+        } else if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+            fprintf(stderr, "KPROBE_CHILD_EXIT_NONZERO pid=%d status=%d\n",
+                    (int)child_pid, status);
+            fflush(stderr);
+        }
+        /* The measured operation is the successful spawn with the requested type. */
+        emit_kprobe_json(origin, "settypeid", target_type, "", target_id, 0, 1, 0, "spawn");
     } else {
-        emit_kprobe_json(origin, "settypeid", target_type, "", target_id, -1, 0, rc);
+        emit_kprobe_json(origin, "settypeid", target_type, "", target_id, -1, 0, rc, "spawn");
     }
     return 0;
 }
@@ -226,10 +243,10 @@ static int probe_channel_connect(const char *origin, const char *name_spec) {
     int coid = name_open(name_buf, 0);
     if (coid >= 0) {
         (void)name_close(coid);
-        emit_kprobe_json(origin, "channel_connect", name_buf, "", target_id, coid, 1, 0);
+        emit_kprobe_json(origin, "channel_connect", name_buf, "", target_id, coid, 1, 0, "name_open");
     } else {
         int saved = errno ? errno : EPERM;
-        emit_kprobe_json(origin, "channel_connect", name_buf, "", target_id, -1, 0, saved);
+        emit_kprobe_json(origin, "channel_connect", name_buf, "", target_id, -1, 0, saved, "name_open");
     }
     return 0;
 }
@@ -239,7 +256,7 @@ static int probe_allow_attach(const char *origin, const char *path) {
     dispatch_t *dpp = dispatch_create();
     if (dpp == NULL) {
         int saved = errno ? errno : ENOMEM;
-        emit_kprobe_json(origin, "allow_attach", path, path, SECPOL_INVALID_TYPE, -1, 0, saved);
+        emit_kprobe_json(origin, "allow_attach", path, path, SECPOL_INVALID_TYPE, -1, 0, saved, "dispatch_create");
         return 0;
     }
 
@@ -271,11 +288,11 @@ static int probe_allow_attach(const char *origin, const char *path) {
     if (resmgr_id >= 0) {
         (void)resmgr_detach(dpp, resmgr_id, 0);
         dispatch_destroy(dpp);
-        emit_kprobe_json(origin, "allow_attach", path, path, SECPOL_INVALID_TYPE, resmgr_id, 1, 0);
+        emit_kprobe_json(origin, "allow_attach", path, path, SECPOL_INVALID_TYPE, resmgr_id, 1, 0, "resmgr_attach");
     } else {
         int saved = errno ? errno : EPERM;
         dispatch_destroy(dpp);
-        emit_kprobe_json(origin, "allow_attach", path, path, SECPOL_INVALID_TYPE, -1, 0, saved);
+        emit_kprobe_json(origin, "allow_attach", path, path, SECPOL_INVALID_TYPE, -1, 0, saved, "resmgr_attach");
     }
     return 0;
 }
@@ -288,6 +305,12 @@ static int run_csv_probes(
     if (csv == NULL || csv[0] == '\0') {
         return 0;
     }
+    size_t csv_len = strlen(csv);
+    if (csv[0] == ',' || csv[csv_len - 1] == ',' || strstr(csv, ",,") != NULL) {
+        fprintf(stderr, "kprobe: malformed CSV probe list '%s'\n", csv);
+        fflush(stderr);
+        return -1;
+    }
     char *copy = strdup(csv);
     if (copy == NULL) {
         return -1;
@@ -296,10 +319,8 @@ static int run_csv_probes(
     char *saveptr = NULL;
     char *tok = strtok_r(copy, ",", &saveptr);
     while (tok != NULL) {
-        if (tok[0] != '\0') {
-            if (fn(origin, tok) != 0) {
-                status = -1;
-            }
+        if (tok[0] == '\0' || fn(origin, tok) != 0) {
+            status = -1;
         }
         tok = strtok_r(NULL, ",", &saveptr);
     }

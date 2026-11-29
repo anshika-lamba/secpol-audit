@@ -3,12 +3,12 @@
   "execution": "independent-verification-boot",
   "policy_path": "qnx_demo/mutants/M0_blast_clean.secpol",
   "policy_hash": "e39d1656db194638d8cc02047fc169a9558d5fae1438921279e6ef9c9436f6ee",
-  "log_path": "qnx_demo/build/blast/M0_blast_clean.log",
+  "log_path": "evidence/blast/M0_blast_clean.log",
   "probes_total": 12,
   "probes_completed": 12,
   "kernel_events_correlated": 12,
   "unobservable_operations": 0,
   "dropped_events": 0,
   "mismatches": 0,
-  "result": "COMPLETE"
+  "result": "PARTIAL"
 }

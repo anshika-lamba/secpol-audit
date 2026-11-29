@@ -909,7 +909,7 @@ function showReceipt(rec) {{
   document.getElementById("rec-hop").textContent = `Hop ${{rec.hop}} / Ring ${{rec.ring}}`;
   document.getElementById("rec-static").innerHTML = outcomeBadge(rec.static_prediction);
   document.getElementById("rec-syscall").innerHTML = rec.syscall_outcome
-    ? `${{outcomeBadge(rec.syscall_outcome)}} <span style="color:#94A3B8;">(errno=${{rec.syscall_errno}}, L${{rec.syscall_line}})</span>`
+    ? `${{outcomeBadge(rec.syscall_classification || rec.syscall_outcome)}} <span style="color:#94A3B8;">(raw=${{rec.syscall_outcome}}, errno=${{rec.syscall_errno}}, L${{rec.syscall_line}})</span>`
     : '<span style="color:#64748B;">not probed</span>';
   document.getElementById("rec-witness").innerHTML = rec.kernel_witness_verdict
     ? `${{outcomeBadge(rec.kernel_witness_verdict)}} <span style="color:#94A3B8;">(L${{rec.kernel_witness_line}})</span>`
@@ -933,7 +933,7 @@ function renderMatrix() {{
   const rows = rep.receipts.filter((r) => {{
     if (activeFilter === "escalation") return r.edge_kind === "ESCALATION";
     if (activeFilter === "correlated") return r.evidence_state === "OBSERVED_AND_CORRELATED";
-    if (activeFilter === "denied") return r.syscall_outcome === "DENY" || r.static_prediction === "DENY";
+    if (activeFilter === "denied") return (r.syscall_outcome === "DENY" && !["INCONCLUSIVE", "SETUP_FAILURE"].includes(r.syscall_classification)) || r.static_prediction === "DENY";
     return true;
   }});
 
@@ -947,7 +947,7 @@ function renderMatrix() {{
       <td class="mono">${{escapeHtml(r.target)}}</td>
       <td class="mono">${{r.hop}}</td>
       <td class="mono">${{outcomeBadge(r.static_prediction)}}</td>
-      <td class="mono">${{r.syscall_outcome ? outcomeBadge(r.syscall_outcome) + " (e=" + r.syscall_errno + ")" : '<span style="color:#64748B;">-</span>'}}</td>
+      <td class="mono">${{r.syscall_outcome ? outcomeBadge(r.syscall_classification || r.syscall_outcome) + " (e=" + r.syscall_errno + ")" : '<span style="color:#64748B;">-</span>'}}</td>
       <td class="mono">${{r.kernel_witness_verdict ? outcomeBadge(r.kernel_witness_verdict) + " (L" + r.kernel_witness_line + ")" : '<span style="color:#64748B;">-</span>'}}</td>
       <td>${{statePillHtml(r.evidence_state)}}</td>
     </tr>
