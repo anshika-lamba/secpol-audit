@@ -267,3 +267,14 @@ def test_background_sleep_is_audited_but_foreground_diagnostics_are_not_services
     service_findings = [f for f in findings if f.rule_id == "UNTYPED_IFS_SERVICE"]
     assert len(service_findings) == 1
     assert service_findings[0].metadata["executable"] == "sleep"
+
+
+def test_parse_ifs_file_rejects_workspace_include_escape(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    root = workspace / "root.build"
+    outside = tmp_path / "outside.build"
+    root.write_text("[+include] ../outside.build\n", encoding="utf-8")
+    outside.write_text("[+script] external = {\n  display_msg outside\n}\n", encoding="utf-8")
+    with pytest.raises(ParseDiagnostic, match="escapes workspace root"):
+        parse_ifs_file(root, workspace_root=workspace)
