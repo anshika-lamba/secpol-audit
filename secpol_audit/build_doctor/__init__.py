@@ -19,28 +19,12 @@ _OCTAL_RE = re.compile(r"^[0-7]{3,4}$")
 
 KNOWN_BUILD_ATTRS = frozenset(
     {
-        "virtual",
-        "compress",
-        "image",
-        "ram",
-        "paddr_bias",
-        "search",
-        "autoso",
-        "perms",
-        "uid",
-        "gid",
-        "type",
-        "+script",
-        "script",
-        "data",
-        "code",
-        "raw",
-        "optional",
-        "followlink",
-        "dperms",
-        "module",
-        "filter",
-        "prefix",
+        "autolink", "autoso", "big_pages", "bigendian", "cd", "chain", "cksum",
+        "compress", "dperms", "drop", "dupignore", "filter", "followlink", "gid",
+        "ifs_csa", "image", "include", "keeplinked", "keepsection", "linker",
+        "module", "mount", "mtime", "optional", "page_align", "pagesizes", "perms",
+        "phys_align", "physical", "prefix", "ram", "raw", "search", "script",
+        "type", "uid", "virtual", "data", "code", "paddr_bias",
     }
 )
 
@@ -212,7 +196,7 @@ def analyze_build_file(
             for part in re.split(r"\s+", attr_expr.strip()):
                 if not part:
                     continue
-                key = part.split("=", 1)[0].lstrip("+")
+                key = part.split("=", 1)[0].lstrip("+-?")
                 val = part.split("=", 1)[1] if "=" in part else None
                 if part not in KNOWN_BUILD_ATTRS and key not in KNOWN_BUILD_ATTRS:
                     diags.append(
