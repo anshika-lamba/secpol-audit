@@ -357,8 +357,10 @@ def test_kprobe_stage_separates_settypeid_policy_denial_from_spawn_setup_failure
     assert attr_error.classification == "SETUP_FAILURE"
     settypeid_denial = parse("settypeid", 13)
     assert settypeid_denial.classification == "DENY_POLICY"
-    spawn_error = parse("spawn", 13)
-    assert spawn_error.classification == "SETUP_FAILURE"
+    spawn_denial = parse("spawn", 1)
+    assert spawn_denial.classification == "DENY_ABILITY"
+    spawn_setup_error = parse("spawn", 2)
+    assert spawn_setup_error.classification == "SETUP_FAILURE"
 
 
 def test_inconclusive_probe_receipt_does_not_report_policy_mismatch() -> None:

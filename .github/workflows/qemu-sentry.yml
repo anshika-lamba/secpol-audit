@@ -89,13 +89,13 @@ jobs:
           import json
           for p in ("qnx_demo/build/blast/M0_blast_completeness.json", "qnx_demo/build/blast/M3_blast_completeness.json"):
               d = json.load(open(p))
-              assert d["result"] == "COMPLETE", f"{p}: result={d['result']}"
-              assert d["probes_total"] == 12, f"{p}: probes_total={d['probes_total']}"
-              assert d["probes_completed"] == 12, f"{p}: probes_completed={d['probes_completed']}"
-              assert d["kernel_events_correlated"] == 12, f"{p}: kernel_events_correlated={d['kernel_events_correlated']}"
-              assert d["unobservable_operations"] == 0, f"{p}: unobservable_operations={d['unobservable_operations']}"
-              assert d["mismatches"] == 0, f"{p}: mismatches={d['mismatches']}"
-              assert d["dropped_events"] == 0, f"{p}: dropped_events={d['dropped_events']}"
+              assert d["result"] == "COMPLETE", f"{p}: result=" + str(d["result"])
+              assert d["probes_total"] == 12, f"{p}: probes_total=" + str(d["probes_total"])
+              assert d["probes_completed"] == 12, f"{p}: probes_completed=" + str(d["probes_completed"])
+              assert d["kernel_events_correlated"] == 12, f"{p}: kernel_events_correlated=" + str(d["kernel_events_correlated"])
+              assert d["unobservable_operations"] == 0, f"{p}: unobservable_operations=" + str(d["unobservable_operations"])
+              assert d["mismatches"] == 0, f"{p}: mismatches=" + str(d["mismatches"])
+              assert d["dropped_events"] == 0, f"{p}: dropped_events=" + str(d["dropped_events"])
           print("All blast completeness checks PASSED")
           '
 
@@ -129,13 +129,13 @@ jobs:
               "qnx_demo/build/adas_blast/ADAS_12svc_fixed_blast_completeness.json",
           ):
               d = json.load(open(p))
-              assert d["result"] == "COMPLETE", f"{p}: result={d['result']}"
-              assert d["probes_total"] == 16, f"{p}: probes_total={d['probes_total']}"
-              assert d["probes_completed"] == 16, f"{p}: probes_completed={d['probes_completed']}"
-              assert d["kernel_events_correlated"] == 16, f"{p}: kernel_events_correlated={d['kernel_events_correlated']}"
-              assert d["unobservable_operations"] == 0, f"{p}: unobservable_operations={d['unobservable_operations']}"
-              assert d["mismatches"] == 0, f"{p}: mismatches={d['mismatches']}"
-              assert d["dropped_events"] == 0, f"{p}: dropped_events={d['dropped_events']}"
+              assert d["result"] == "COMPLETE", f"{p}: result=" + str(d["result"])
+              assert d["probes_total"] == 16, f"{p}: probes_total=" + str(d["probes_total"])
+              assert d["probes_completed"] == 16, f"{p}: probes_completed=" + str(d["probes_completed"])
+              assert d["kernel_events_correlated"] == 16, f"{p}: kernel_events_correlated=" + str(d["kernel_events_correlated"])
+              assert d["unobservable_operations"] == 0, f"{p}: unobservable_operations=" + str(d["unobservable_operations"])
+              assert d["mismatches"] == 0, f"{p}: mismatches=" + str(d["mismatches"])
+              assert d["dropped_events"] == 0, f"{p}: dropped_events=" + str(d["dropped_events"])
               assert d.get("kernel_policy_id", 0) > 0, f"{p}: missing/zero kernel_policy_id={d.get('kernel_policy_id')}"
           print("All 12-service ADAS 16/16 COMPLETE + kernel_policy_id checks PASSED")
           PY

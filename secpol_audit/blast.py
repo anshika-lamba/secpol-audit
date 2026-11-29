@@ -418,7 +418,7 @@ def parse_blast_log_text(
             classification_reason: str | None = None
             parsed_ret = ret_val if isinstance(ret_val, int) and not isinstance(ret_val, bool) else None
             setup_stages = {"attr_init", "dispatch_create"}
-            if stage in setup_stages or (stage == "spawn" and outcome == "DENY"):
+            if stage in setup_stages:
                 classification, classification_reason = "SETUP_FAILURE", "INCONCLUSIVE"
             elif op == "settypeid":
                 classification, classification_reason = classify_settypeid_errno(
