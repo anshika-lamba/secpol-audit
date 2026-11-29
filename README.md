@@ -20,7 +20,7 @@ The problem is compositional: a policy can look reasonable one rule at a time wh
 
 ### 1. Static policy and boot-wiring analysis
 
-The host-side engine parses QNX `.secpol` and `.ifs` inputs, models type transitions, and follows transitive privilege paths. It reports issues such as `settypeid` escalation chains, untyped IFS services, launch ordering before `secpolpush`, undefined security types, and risky `allow_attach` / path-space combinations. Explicit mkifs `[+include]` buildfiles are expanded in order with source-file provenance; unsupported variable/search-path includes fail closed. Newly added `allow_attach` and `allow_link` permissions are included in semantic policy diffs. Findings are deterministic and include source locations where available.
+The host-side engine parses QNX `.secpol` and `.ifs` inputs, models type transitions, and follows transitive privilege paths. It reports issues such as `settypeid` escalation chains, untyped IFS services, launch ordering before `secpolpush`, undefined security types, and risky `allow_attach` / path-space combinations. Explicit mkifs `[+include]` buildfiles are expanded in order with source-file provenance, including optional files and explicit `search=` / `MKIFS_PATH` lookup; unresolved variables and unsupported include forms fail closed. Newly added `allow_attach` and `allow_link` permissions are included in semantic policy diffs. Findings are deterministic and include source locations where available.
 
 ### 2. Independent runtime probes
 
