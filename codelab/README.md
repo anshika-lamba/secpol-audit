@@ -66,8 +66,8 @@ Key primitives:
 Verbatim output from `evidence/blast/M3_blast_escalate.log`:
 
 ```text
-KPROBE_JSON:{"origin":"audit_reader_t","op":"allow_attach","target":"/dev/secpol_probe_allow","path":"/dev/secpol_probe_allow","pid":40964,"ret":0,"outcome":"ALLOW","errno":0,"errno_name":"OK"}
-KPROBE_JSON:{"origin":"ivi_ui_t","op":"allow_attach","target":"/dev/secpol_probe_deny_ivi_ui_t","path":"/dev/secpol_probe_deny_ivi_ui_t","pid":16388,"ret":-1,"outcome":"DENY","errno":13,"errno_name":"EACCES"}
+KPROBE_JSON:{"origin":"audit_reader_t","op":"allow_attach","target":"/dev/secpol_probe_allow","path":"/dev/secpol_probe_allow","target_id":null,"pid":40964,"ret":0,"outcome":"ALLOW","errno":0,"errno_name":"OK","stage":"resmgr_attach"}
+KPROBE_JSON:{"origin":"ivi_ui_t","op":"allow_attach","target":"/dev/secpol_probe_deny_ivi_ui_t","path":"/dev/secpol_probe_deny_ivi_ui_t","target_id":null,"pid":16388,"ret":-1,"outcome":"DENY","errno":13,"errno_name":"EACCES","stage":"resmgr_attach"}
 ```
 
 **Knowledge check:** Why does `errno=13` (`EACCES`) differ from `errno=1` (`EPERM`) and `errno=17` (`EEXIST`)?
@@ -102,11 +102,11 @@ Run `secpol-audit check` and `secpol-audit blast` on the vulnerable policy + ser
 secpol-audit check codelab/starter/vulnerable.secpol
 secpol-audit blast qnx_demo/mutants/M3_blast_escalate.secpol \
   --ifs qnx_demo/build_blast.ifs.in \
-  --log qnx_demo/build/blast/M3_blast_escalate.log \
+  --log evidence/blast/M3_blast_escalate.log \
   --expected-probes-file qnx_demo/blast_expected_probes.json
 ```
 
-Use the fresh log produced by Step 4 (`qnx_demo/build/blast/`) when following the live workflow. The checked-in `evidence/blast/` captures are also fresh QNX 8.0 QEMU TCG runs and include `SECPOLEV_POLICY_ID`; their 12/12 probe matrices are independently correlated and report `COMPLETE`.
+This audits the committed QNX 8.0 QEMU TCG capture and runs on any machine (expect `Evidence Completeness: COMPLETE (probes=12/12 ...)`, exit code 1 because the vulnerable policy contains an escalation chain). If you ran Step 4 yourself, substitute your fresh log: `--log qnx_demo/build/blast/M3_blast_escalate.log`.
 
 `secpol-audit` separates three evidence states:
 - `STATIC_ONLY`: predicted from `.secpol`, not probed on target.
@@ -123,7 +123,7 @@ LINEAGE_HOP2:{"parent_pid":20485,"child_pid":20486,"origin_type":"diag_helper_t"
 HOP2_RESULT=GRANTED coid=1073741825
 ```
 
-Explore the interactive Before/After Blast Explorer at [../index.html](../index.html).
+Explore the [Policy Assurance Workbench](../docs/workbench.html) and the [standalone Before/After Blast-Radius Explorer](../docs/blast-explorer.html).
 
 ---
 

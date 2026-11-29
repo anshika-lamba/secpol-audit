@@ -187,7 +187,15 @@ def test_docs_index_html_offline_and_evidence_manifest_integrity() -> None:
     html_text = docs_html.read_text(encoding="utf-8")
     assert "http://" not in html_text
     assert "https://" not in html_text
-    assert 'data-has-diff="true"' in html_text
+    assert "See the path." in html_text
+    assert 'href="./workbench.html"' in html_text
+
+    workbench = REPO_ROOT / "docs" / "workbench.html"
+    assert workbench.is_file(), "docs/workbench.html must exist"
+    workbench_text = workbench.read_text(encoding="utf-8")
+    assert "http://" not in workbench_text
+    assert "https://" not in workbench_text
+    assert 'data-has-diff="true"' in workbench_text
 
     manifest_path = REPO_ROOT / "evidence" / "MANIFEST.json"
     assert manifest_path.is_file(), "evidence/MANIFEST.json must exist"

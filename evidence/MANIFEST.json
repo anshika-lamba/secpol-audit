@@ -31,5 +31,18 @@
     "qemu_logs/M3_fixed.log": "1105161f4ec190d4bcd84a60d91ba2375cb2aff65e3e17268ebd89c70f5891d5",
     "qemu_logs/M3_sentry_escalate.log": "cea876a50de07522b4a268822a0cd91f0079d19c86d92cf2a6db59c71c486bf1",
     "secpolgenerate/secpolgen_capture.log": "be1494d6e7fe466aa5ece2a4fd21d8d9dd0f9e8dee020cbe74592dced8cfd3f6"
-  }
+  },
+  "source_commit_scope": "source_commit applies to every log in evidence_logs_sha256 EXCEPT those listed in retained_logs_not_recaptured.",
+  "retained_logs_not_recaptured": {
+    "logs": [
+      "qemu_logs/M0_clean.log",
+      "qemu_logs/M1_no_connect.log",
+      "qemu_logs/M2_untyped_server.log",
+      "qemu_logs/M3_2hop_escalate.log",
+      "qemu_logs/M3_fixed.log",
+      "secpolgenerate/secpolgen_capture.log"
+    ],
+    "note": "Retained from earlier captures. qemu-sentry.yml does not run `make qemu-mutants`, and its secpolgenerate step writes to qnx_demo/build/, not evidence/. Hashes are verified; capture commit is not recorded."
+  },
+  "attestation": "SHA-256 integrity list only: unsigned; it detects file drift but does not authenticate who captured the logs or when."
 }

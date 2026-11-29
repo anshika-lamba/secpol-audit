@@ -1,262 +1,299 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>secpol-audit Codelab — From QNX Security Policy to Runtime Proof</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>secpol-audit Codelab — QNX 8.0 Security Policy to Correlated Runtime Evidence</title>
 <style>
-  :root {
-    --bg: #090D16;
-    --surface: #0F1623;
-    --surface-2: #131C2E;
-    --border: #1E293B;
-    --text: #E2E8F0;
-    --text-muted: #94A3B8;
-    --text-dim: #64748B;
-    --emerald: #10B981;
-    --crimson: #F43F5E;
-    --amber: #F59E0B;
-    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  * { box-sizing: border-box; }
-  html, body {
-    margin: 0;
-    padding: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    font-size: 14px;
-    line-height: 1.6;
-  }
-  a { color: #38BDF8; text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 20px;
-    background: var(--surface);
-    border-bottom: 1px solid var(--border);
-    position: sticky;
-    top: 0;
-    z-index: 10;
-  }
-  .brand { font-weight: 600; color: #F8FAFC; }
-  .layout {
-    max-width: 1280px;
-    margin: 0 auto;
-    display: grid;
-    grid-template-columns: 280px minmax(0, 1fr);
-    gap: 20px;
-    padding: 20px;
-  }
-  .sidebar {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 14px;
-    height: fit-content;
-    position: sticky;
-    top: 64px;
-  }
-  .nav-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: 6px;
-    color: var(--text-muted);
-    font-size: 13px;
-  }
-  .nav-item:hover { background: var(--surface-2); color: #F8FAFC; }
-  .content { display: flex; flex-direction: column; gap: 18px; }
-  .step-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 18px 20px;
-  }
-  .step-card h2 { margin: 0 0 8px; font-size: 18px; color: #F8FAFC; }
-  .cmd-wrap {
-    position: relative;
-    background: #060910;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 14px;
-    margin: 10px 0;
-    font-family: var(--mono);
-    font-size: 12px;
-    overflow-x: auto;
-    white-space: pre;
-    color: #CBD5E1;
-  }
-  .copy-btn {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    color: var(--text-muted);
-    border-radius: 5px;
-    padding: 3px 8px;
-    font-size: 11px;
-    cursor: pointer;
-  }
-  .copy-btn:hover { color: #F8FAFC; border-color: #475569; }
-  details {
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 10px 12px;
-    margin-top: 10px;
-  }
-  summary { cursor: pointer; font-weight: 600; color: #F1F5F9; font-size: 13px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
-  th { color: var(--text-dim); font-size: 11px; text-transform: uppercase; }
-  @media (max-width: 900px) {
-    .layout { grid-template-columns: 1fr; }
-    .sidebar { position: static; }
-  }
+:root {
+  --bg: #0b0e14;
+  --panel: #11161f;
+  --panel-alt: #161d29;
+  --border: #232c3b;
+  --ink: #e6ebf2;
+  --muted: #8b98ab;
+  --accent: #38bdf8;
+  --pass: #10b981;
+  --fail: #ef4444;
+  --warn: #f59e0b;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.6; overflow-x: hidden; }
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) 280px; min-height: 100vh; }
+.sidebar { background: var(--panel); border-right: 1px solid var(--border); padding: 18px 14px; display: flex; flex-direction: column; gap: 12px; }
+.side-title { font-weight: 600; font-size: 15px; }
+.progress-track { height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--pass); width: 0%; transition: width 0.2s ease; }
+.step-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.step-btn { width: 100%; text-align: left; background: transparent; border: 1px solid transparent; color: var(--muted); padding: 8px 10px; border-radius: 5px; font-size: 13px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.step-btn:hover { background: var(--panel-alt); color: var(--ink); }
+.step-btn.active { background: var(--panel-alt); color: var(--ink); border-color: var(--border); font-weight: 600; }
+.step-btn.done .step-dot { background: var(--pass); border-color: var(--pass); }
+.step-dot { width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--muted); flex-shrink: 0; }
+.main { padding: 28px 32px; max-width: 820px; width: 100%; }
+.aside { background: var(--panel); border-left: 1px solid var(--border); padding: 20px 16px; font-size: 13px; color: var(--muted); }
+.badge { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px; margin-right: 6px; }
+.b-qnx { color: #7dd3fc; background: rgba(56,189,248,0.12); border: 1px solid rgba(56,189,248,0.3); }
+.b-host { color: #6ee7b7; background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); }
+.b-mock { color: #fcd34d; background: rgba(245,158,11,0.12); border: 1px solid rgba(245,158,11,0.3); }
+.code-box { position: relative; margin: 12px 0; }
+pre { background: #080b10; border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.5; margin: 0; }
+.copy-btn { position: absolute; top: 8px; right: 8px; background: var(--panel-alt); color: var(--ink); border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; font-size: 11px; cursor: pointer; }
+.copy-btn:hover { border-color: var(--accent); }
+.callout { background: var(--panel); border: 1px solid var(--border); border-left: 3px solid var(--accent); padding: 12px 14px; border-radius: 5px; margin: 14px 0; }
+.quiz { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px; margin-top: 16px; }
+.quiz-opt { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 8px 10px; background: var(--panel-alt); color: var(--ink); border: 1px solid var(--border); border-radius: 5px; cursor: pointer; font-size: 13px; }
+.quiz-opt:hover { border-color: var(--accent); }
+.quiz-feedback { margin-top: 10px; font-size: 13px; font-weight: 500; }
+.actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+.btn { background: var(--panel-alt); color: var(--ink); border: 1px solid var(--border); padding: 8px 14px; border-radius: 5px; cursor: pointer; font-size: 13px; font-weight: 500; }
+.btn-primary { background: #0284c7; border-color: #0284c7; color: #fff; }
+.btn:focus-visible, .step-btn:focus-visible, .quiz-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1 { font-size: 22px; margin: 8px 0 12px; letter-spacing: -0.01em; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink); margin: 0 0 8px; }
+@media (max-width: 1024px) { .layout { grid-template-columns: 230px minmax(0, 1fr); } .aside { display: none; } }
+@media (max-width: 720px) { .layout { grid-template-columns: 1fr; } .sidebar { border-right: none; border-bottom: 1px solid var(--border); } .main { padding: 18px 14px; } }
 </style>
 </head>
 <body>
-<header class="topbar">
-  <span class="brand">secpol-audit Codelab · QNX Neutrino 8.0</span>
-  <a href="../index.html">← Back to Before/After Blast Explorer</a>
-</header>
-
 <div class="layout">
   <aside class="sidebar" aria-label="Codelab Steps">
-    <div style="font-size:11px;text-transform:uppercase;color:#64748B;margin-bottom:8px;font-weight:600;">Progress</div>
-    <label class="nav-item"><input type="checkbox" data-step="step0" /><a href="#step0">Step 0 — Preflight</a></label>
-    <label class="nav-item"><input type="checkbox" data-step="step1" /><a href="#step1">Step 1 — Build</a></label>
-    <label class="nav-item"><input type="checkbox" data-step="step2" /><a href="#step2">Step 2 — Policy</a></label>
-    <label class="nav-item"><input type="checkbox" data-step="step3" /><a href="#step3">Step 3 — Enforce</a></label>
-    <label class="nav-item"><input type="checkbox" data-step="step4" /><a href="#step4">Step 4 — Observe</a></label>
-    <label class="nav-item"><input type="checkbox" data-step="step5" /><a href="#step5">Step 5 — Audit</a></label>
-    <label class="nav-item"><input type="checkbox" data-step="step6" /><a href="#step6">Step 6 — Remediate</a></label>
-    <label class="nav-item"><input type="checkbox" data-step="step7" /><a href="#step7">Step 7 — Verify &amp; Challenge</a></label>
-    <label class="nav-item"><input type="checkbox" data-step="trouble" /><a href="#trouble">Troubleshooting</a></label>
+    <div class="side-title">secpol-audit Codelab</div>
+    <div style="font-size:12px;color:var(--muted);">QNX 8.0 Policy to Correlated Runtime Evidence · 30 min</div>
+    <div class="progress-track"><div id="prog-fill" class="progress-fill"></div></div>
+    <div id="prog-text" style="font-family:var(--mono);font-size:11px;color:var(--muted);">0 / 8 completed</div>
+    <ul id="step-list" class="step-list"></ul>
+    <button id="reset-btn" class="btn" style="margin-top:auto;font-size:12px;">Reset Progress</button>
   </aside>
 
-  <main class="content">
-    <section class="step-card">
-      <h1 style="margin:0 0 8px;font-size:22px;color:#F8FAFC;">From QNX Security Policy to Runtime Proof: Locking Down and Auditing a Resource Manager</h1>
-      <p style="color:#94A3B8;margin:0;">Build a minimal QNX 8.0 resource manager, lock down its mount point with <code>secpol_resmgr_attach()</code>, prove both <code>ALLOW</code> (<code>errno=0</code>) and <code>EACCES</code> (<code>errno=13</code>) attachment, capture PID-attributed <code>libsecpolev</code> telemetry (<code>dropped=0</code>), audit a two-hop escalation chain (<code>ivi_ui_t -&gt; diag_helper_t -&gt; can_hal_t</code>), and verify remediation.</p>
-    </section>
+  <main class="main" id="lesson-root"></main>
 
-    <section id="step0" class="step-card">
-      <h2>Step 0 — Preflight</h2>
-      <p>Verify QNX SDP 8.0 (<code>qcc</code>, <code>secpolcompile</code>, <code>mkifs</code>) and <code>qemu-system-x86_64</code>, or run the 5-minute offline replay on committed logs (note: offline replay verifies committed artifacts and does not replace running QNX 8.0 yourself).</p>
-      <div class="cmd-wrap"><button class="copy-btn">Copy</button>source ~/qnx800/qnxsdp-env.sh
-command -v qcc secpolcompile mkifs qemu-system-x86_64
-python3 harness/verify_offline.py</div>
-    </section>
-
-    <section id="step1" class="step-card">
-      <h2>Step 1 — Build</h2>
-      <p>Compile <code>codelab/starter/minimal_resmgr.c</code> with <code>qcc</code>.</p>
-      <div class="cmd-wrap"><button class="copy-btn">Copy</button>make -C codelab/starter minimal_resmgr</div>
-    </section>
-
-    <section id="step2" class="step-card">
-      <h2>Step 2 — Policy</h2>
-      <p>Compile <code>codelab/starter/vulnerable.secpol</code> into <code>secpol.bin</code>. Key primitives: <code>type</code>, <code>allow_attach</code>, <code>pathspace</code>, <code>settypeid</code>, and <code>channel_connect</code>.</p>
-      <div class="cmd-wrap"><button class="copy-btn">Copy</button>secpolcompile -o codelab/starter/vulnerable.secpol.bin codelab/starter/vulnerable.secpol</div>
-    </section>
-
-    <section id="step3" class="step-card">
-      <h2>Step 3 — Enforce</h2>
-      <p><code>kprobe.c</code> exercises <code>secpol_resmgr_attach()</code> on isolated, previously unused paths (<code>/dev/secpol_probe_allow</code> and <code>/dev/secpol_probe_deny_&lt;origin&gt;</code>).</p>
-      <details>
-        <summary>Expected QNX 8.0 Output (verbatim from evidence/blast/M3_blast_escalate.log)</summary>
-        <div class="cmd-wrap">KPROBE_JSON:{"origin":"audit_reader_t","op":"allow_attach","target":"/dev/secpol_probe_allow","path":"/dev/secpol_probe_allow","pid":40964,"ret":0,"outcome":"ALLOW","errno":0,"errno_name":"OK"}
-KPROBE_JSON:{"origin":"ivi_ui_t","op":"allow_attach","target":"/dev/secpol_probe_deny_ivi_ui_t","path":"/dev/secpol_probe_deny_ivi_ui_t","pid":16388,"ret":-1,"outcome":"DENY","errno":13,"errno_name":"EACCES"}</div>
-      </details>
-      <details>
-        <summary>Check Your Answer: EACCES (13) vs. EPERM (1) vs. EEXIST (17)</summary>
-        <p><code>EACCES</code> (13) = policy denied <code>allow_attach</code> (<code>DENY_POLICY</code>); <code>EPERM</code> (1) = missing <code>pathspace</code> ability (<code>DENY_ABILITY</code>); <code>EEXIST</code> (17) = path already occupied (<code>INCONCLUSIVE</code> / <code>PATH_COLLISION</code>, never <code>DENY</code>).</p>
-      </details>
-    </section>
-
-    <section id="step4" class="step-card">
-      <h2>Step 4 — Observe</h2>
-      <p>Run <code>secpol_sentry</code> (<code>secpolev_wait_event()</code> + <code>secpolev_get_pid()</code>) in an independent verification boot without <code>secpolgenerate</code> active so <code>dropped=0</code> is meaningful.</p>
-      <div class="cmd-wrap"><button class="copy-btn">Copy</button>make -C qnx_demo blast-images
-make qemu-blast</div>
-      <details>
-        <summary>Expected QNX 8.0 Output (verbatim from evidence/qemu_logs/M3_sentry_escalate.log)</summary>
-        <div class="cmd-wrap">SECPOLEV_STATS: ok=327 denied=2 dropped=0</div>
-      </details>
-    </section>
-
-    <section id="step5" class="step-card">
-      <h2>Step 5 — Audit</h2>
-      <p>Run <code>secpol-audit check</code> and <code>secpol-audit blast</code>. Inspect the 3 evidence states (<code>STATIC_ONLY</code>, <code>SYSCALL_ONLY_UNOBSERVABLE</code>, <code>OBSERVED_AND_CORRELATED</code>) and view the <a href="../index.html">Before/After Blast Explorer</a>.</p>
-      <div class="cmd-wrap"><button class="copy-btn">Copy</button>secpol-audit check codelab/starter/vulnerable.secpol
-secpol-audit blast qnx_demo/mutants/M3_blast_escalate.secpol --ifs qnx_demo/build_blast.ifs.in --log evidence/blast/M3_blast_escalate.log</div>
-      <details>
-        <summary>Expected QNX 8.0 Output (verbatim from evidence/qemu_logs/M3_sentry_escalate.log)</summary>
-        <div class="cmd-wrap">HOP1_SPAWN=OK child_pid=20485
-LINEAGE_HOP1:{"parent_pid":16388,"child_pid":20485,"origin_type":"ivi_ui_t","requested_target_type":"diag_helper_t","outcome":"OK","errno":0}
-HOP2_SPAWN=OK child_pid=20486
-LINEAGE_HOP2:{"parent_pid":20485,"child_pid":20486,"origin_type":"diag_helper_t","requested_target_type":"can_hal_t","outcome":"OK","errno":0}
-HOP2_RESULT=GRANTED coid=1073741825</div>
-      </details>
-    </section>
-
-    <section id="step6" class="step-card">
-      <h2>Step 6 — Remediate</h2>
-      <p>Remove the unsafe <code>settypeid:diag_helper_t</code> rule (as in <code>codelab/starter/fixed.secpol</code>) and recompile <code>secpol.bin</code>.</p>
-      <div class="cmd-wrap"><button class="copy-btn">Copy</button>secpolcompile -o codelab/starter/fixed.secpol.bin codelab/starter/fixed.secpol</div>
-    </section>
-
-    <section id="step7" class="step-card">
-      <h2>Step 7 — Verify &amp; Hands-On Challenge</h2>
-      <p>Under the fixed policy (<code>M0</code>), the attack is blocked at Hop 1 (<code>pid=16388</code> <code>DENIED</code>, <code>child_pid=-1</code>).</p>
-      <table>
-        <thead><tr><th>State</th><th>ivi_ui_t -&gt; diag_helper_t</th><th>diag_helper_t -&gt; can_hal_t</th><th>HOP2_RESULT</th></tr></thead>
-        <tbody>
-          <tr><td>Before (M3)</td><td>OK (pid 16388 -&gt; 20485)</td><td>OK (pid 20485 -&gt; 20486)</td><td>GRANTED</td></tr>
-          <tr><td>After (M0)</td><td>DENIED (errno=1, child_pid=-1)</td><td>Not reached</td><td>Blocked</td></tr>
-        </tbody>
-      </table>
-      <p style="margin-top:12px;"><strong>Challenge:</strong> Diagnose and fix <code>codelab/starter/challenge.secpol</code>, then compare against <code>codelab/starter/challenge_solution.secpol</code>.</p>
-      <div class="cmd-wrap"><button class="copy-btn">Copy</button>secpol-audit check codelab/starter/challenge.secpol</div>
-    </section>
-
-    <section id="trouble" class="step-card">
-      <h2>Troubleshooting</h2>
-      <ul>
-        <li><strong><code>EACCES</code> vs. <code>EPERM</code> vs. <code>EEXIST</code>:</strong> <code>13</code> = policy denied <code>allow_attach</code>; <code>1</code> = missing <code>pathspace</code>; <code>17</code> = path collision (<code>INCONCLUSIVE</code>).</li>
-        <li><strong>Missing <code>SECPOL_TYPE_NAME</code>:</strong> Required by <code>secpol_posix_spawnattr_settypeid()</code> when passing a string type name.</li>
-        <li><strong><code>dropped=0</code> with <code>secpolgenerate</code>:</strong> Meaningful only in independent verification boots without <code>secpolgenerate</code> active.</li>
-        <li><strong><code>libsecpolev</code> single-consumer limit:</strong> Only one <code>secpol_sentry</code> instance can read <code>/dev/name/local/_tracelog</code> at a time.</li>
-        <li><strong>QEMU TCG idle shutdown:</strong> QNX does not power off QEMU after <code>=== SECPOL_AUDIT_DONE ===</code>; <code>harness/run_qemu.sh</code> treats <code>timeout</code> exit <code>124</code> as clean completion when the marker is present.</li>
-      </ul>
-    </section>
-  </main>
+  <aside class="aside" aria-label="Reference Panel">
+    <h3>Evidence Legend</h3>
+    <p><span class="badge b-qnx">QNX 8.0 QEMU</span> Verified against committed <code>a6b4f653</code> QEMU x86_64 TCG logs.</p>
+    <p><span class="badge b-host">HOST</span> Runs offline on Python 3.10+ with zero QNX SDK required.</p>
+    <p><span class="badge b-mock">MOCK</span> Deterministic offline fixture for host testing.</p>
+    <h3 style="margin-top:18px;">Errno Semantics</h3>
+    <p><code>errno=13 (EACCES)</code>: Policy denied <code>allow_attach</code>.</p>
+    <p><code>errno=1 (EPERM)</code>: Missing ability (e.g. <code>settypeid</code> or <code>pathspace</code>).</p>
+    <p><code>errno=17 (EEXIST)</code>: Path collision — always <code>INCONCLUSIVE</code>.</p>
+    <p><code>errno=2 (ENOENT)</code>: Server absent — never a policy denial.</p>
+  </aside>
 </div>
-
 <script>
-document.querySelectorAll(".copy-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const code = btn.parentElement.textContent.replace(/^Copy\s*/, "");
-    if (navigator.clipboard) navigator.clipboard.writeText(code);
-    btn.textContent = "Copied";
-    setTimeout(() => { btn.textContent = "Copy"; }, 1200);
-  });
-});
+const STEPS = [
+  {
+    title: "Step 0 — Preflight & Offline Verification",
+    mode: "HOST",
+    badge: "b-host",
+    what: "Verify your host Python environment and replay the committed QNX 8.0 QEMU logs from commit a6b4f653.",
+    why: "Confirms the analyzer, 257 tests, and 12 committed SHA-256 log hashes match before touching any policy.",
+    cmd: "python3 -m venv .venv && source .venv/bin/activate\npip install -e \".[dev]\"\npython3 harness/verify_offline.py",
+    expected: "M0_clean             | PASS (0 chains, 0 wiring errors) | direct=DENIED, hop1=DENIED | MATCH\nM3_2hop_escalate     | FAIL: ivi_ui_t -> diag_helper_t -> can_hal_t | hop2=GRANTED | MATCH",
+    proves: "Proves offline replay reproduces all 5 mutant verdicts against committed QNX 8.0 logs; does NOT replace booting QNX 8.0 yourself.",
+    quiz: {
+      q: "Why does offline replay NOT replace live QNX 8.0 QEMU execution?",
+      opts: ["It replays historical logs rather than executing a fresh kernel boot", "Python cannot parse JSON", "QNX policies are encrypted"],
+      ans: 0
+    }
+  },
+  {
+    title: "Step 1 — Build Minimal Resource Manager",
+    mode: "QNX 8.0 QEMU",
+    badge: "b-qnx",
+    what: "Compile codelab/starter/minimal_resmgr.c with QNX SDP 8.0 qcc (or host gcc stub smoke-test).",
+    why: "secpol_resmgr_attach() binds a pathname to QNX security-policy enforcement instead of unguarded resmgr_attach().",
+    cmd: "make -C codelab/starter minimal_resmgr\n# Host-only non-__QNXNTO__ stub check:\ngcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/minimal_resmgr && /tmp/minimal_resmgr",
+    expected: "minimal_resmgr: compiled cleanly with zero warnings under -Wall -Wextra -Werror",
+    proves: "Proves clean compilation; runtime enforcement is only verified inside QNX 8.0.",
+    quiz: {
+      q: "Which QNX 8.0 API enforces allow_attach when registering a device path?",
+      opts: ["secpol_resmgr_attach()", "open()", "malloc()"],
+      ans: 0
+    }
+  },
+  {
+    title: "Step 2 — Static Multi-Hop Policy Audit",
+    mode: "HOST",
+    badge: "b-host",
+    what: "Run secpol-audit check on the vulnerable two-hop policy.",
+    why: "Individual rules look benign in isolation, but ivi_ui_t -> diag_helper_t -> can_hal_t composes into hardware access.",
+    cmd: "secpol-audit check qnx_demo/mutants/M3_sentry_escalate.secpol --ifs qnx_demo/build_sentry.ifs.in --no-secpolcompile",
+    expected: "[CRITICAL] ESCALATION_CHAIN: 2-hop privilege escalation chain: ivi_ui_t -> diag_helper_t -> can_hal_t\n(exit code 1 — findings present)",
+    proves: "Proves static transitive reachability in the policy graph; does not yet prove runtime execution.",
+    quiz: {
+      q: "What exit code does secpol-audit check return when CRITICAL findings are present?",
+      opts: ["0", "1", "127"],
+      ans: 1
+    }
+  },
+  {
+    title: "Step 3 — Enforce & Classify allow_attach",
+    mode: "QNX 8.0 QEMU",
+    badge: "b-qnx",
+    what: "Inspect verbatim KPROBE_JSON receipts from evidence/blast/M3_blast_escalate.log.",
+    why: "Distinguishing EACCES (policy denial) from EPERM (missing ability) and EEXIST (path collision) prevents false security conclusions.",
+    cmd: "grep -m 2 allow_attach evidence/blast/M3_blast_escalate.log",
+    expected: "KPROBE_JSON:{\"origin\":\"ivi_ui_t\",\"op\":\"allow_attach\",\"target\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"path\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"target_id\":null,\"pid\":16388,\"ret\":-1,\"outcome\":\"DENY\",\"errno\":13,\"errno_name\":\"EACCES\",\"stage\":\"resmgr_attach\"}",
+    proves: "Proves kernel rejected the attach due to missing allow_attach (errno=13), correlated 1-to-1 by PID 16388.",
+    quiz: {
+      q: "How must secpol-audit classify allow_attach failing with errno=17 (EEXIST)?",
+      opts: ["DENY_POLICY", "INCONCLUSIVE (PATH_COLLISION)", "ALLOW"],
+      ans: 1
+    }
+  },
+  {
+    title: "Step 4 — Correlate Live libsecpolev Telemetry",
+    mode: "QNX 8.0 QEMU",
+    badge: "b-qnx",
+    what: "Run secpol-audit blast with --ifs, --expected-probes-file, and the live QNX 8.0 QEMU log.",
+    why: "COMPLETE requires exact IFS-to-manifest equality, a positive SECPOLEV_POLICY_ID, 0 dropped events, and 1-to-1 PID correlation.",
+    cmd: "secpol-audit blast qnx_demo/mutants/M3_blast_escalate.secpol \\\n  --ifs qnx_demo/build_blast.ifs.in \\\n  --expected-probes-file qnx_demo/blast_expected_probes.json \\\n  --log evidence/blast/M3_blast_escalate.log",
+    expected: "Evidence Completeness: COMPLETE (probes=12/12, correlated=12, unobservable=0, dropped=0, mismatches=0, policy_id=4059372418)",
+    proves: "Proves every static prediction matched live QNX 8.0 kernel enforcement in an independent verification boot.",
+    quiz: {
+      q: "What happens if a log omits SECPOLEV_POLICY_ID or has dropped > 0?",
+      opts: ["It fails closed to PARTIAL", "It still passes as COMPLETE", "It silently deletes the log"],
+      ans: 0
+    }
+  },
+  {
+    title: "Step 5 — Build Doctor & Min-Cut Remediation",
+    mode: "HOST",
+    badge: "b-host",
+    what: "Run Build Doctor on the IFS recipe and preview the deterministic weighted min-cut remediation diff.",
+    why: "Catches recipe defects (BD-001..BD-014) and computes the minimum-cost policy cut without silently overwriting files.",
+    cmd: "python3 -c \"import json; from secpol_audit.service import SecpolPlatformService; s=SecpolPlatformService('.'); print(json.dumps(s.run_build_doctor('qnx_demo/build_blast.ifs.in','qnx_demo/mutants/M3_blast_escalate.secpol')['summary']))\"\nsecpol-audit remediate qnx_demo/mutants/M3_blast_escalate.secpol",
+    expected: "{\"errors\": 0, \"warnings\": 2, \"info\": 0, \"total\": 2, \"status\": \"PASS\"}\nCut edge: ivi_ui_t -> diag_helper_t (after_chains=0)",
+    proves: "Proves the minimal cut eliminates the 2-hop chain while preserving legitimate planner_t -> can_hal_t IPC.",
+    quiz: {
+      q: "Why does secpol-audit use sum(finite_weights) + 1 for protected-edge capacity?",
+      opts: ["So protected edges can never be cut even when custom weights exceed 10^9", "To speed up JSON parsing", "To disable Edmonds-Karp"],
+      ans: 0
+    }
+  },
+  {
+    title: "Step 6 — Remediate & Verify 12-Type ADAS Proof",
+    mode: "QNX 8.0 QEMU",
+    badge: "b-qnx",
+    what: "Verify the remediated M0 and 12-type ADAS fixed policies against their live QNX 8.0 QEMU captures.",
+    why: "Confirms distinct kernel policy IDs and 16/16 COMPLETE coverage including QNX 8.0 allow_attach channel-type overrides (can_chan_t).",
+    cmd: "secpol-audit blast qnx_demo/mutants/ADAS_12svc_fixed_blast.secpol \\\n  --ifs qnx_demo/build_adas_blast.ifs.in \\\n  --expected-probes-file qnx_demo/adas_expected_probes.json \\\n  --log evidence/adas_blast/ADAS_12svc_fixed_blast.log",
+    expected: "Evidence Completeness: COMPLETE (probes=16/16, correlated=16, unobservable=0, dropped=0, mismatches=0, policy_id=3119197131)",
+    proves: "Proves the remediated 12-type ADAS policy blocks escalation under live QNX 8.0 enforcement.",
+    quiz: {
+      q: "What does policy_id changing from 2418320052 to 3119197131 confirm?",
+      opts: ["Two distinct compiled policies were active in the QNX 8.0 kernel", "QEMU crashed", "The log was synthetic"],
+      ans: 0
+    }
+  },
+  {
+    title: "Step 7 — Hands-On Challenge",
+    mode: "HOST",
+    badge: "b-host",
+    what: "Audit codelab/starter/challenge.secpol, remove the indirect escalation edge, and compare with challenge_solution.secpol.",
+    why: "Validates that you can identify and break transitive privilege escalation in a fresh QNX 8.0 policy.",
+    cmd: "secpol-audit check codelab/starter/challenge.secpol --no-secpolcompile\nsecpol-audit check codelab/starter/challenge_solution.secpol --no-secpolcompile",
+    expected: "challenge.secpol: exit 1 (ESCALATION_CHAIN found)\nchallenge_solution.secpol: Result: PASS (0 findings, exit 0)",
+    proves: "Proves your remediation eliminates the escalation chain while passing all static checks.",
+    quiz: {
+      q: "What exit code confirms challenge_solution.secpol has zero findings?",
+      opts: ["0", "1", "2"],
+      ans: 0
+    }
+  }
+];
 
-document.querySelectorAll("input[data-step]").forEach((cb) => {
-  const key = "secpol_codelab_" + cb.getAttribute("data-step");
-  cb.checked = localStorage.getItem(key) === "1";
-  cb.addEventListener("change", () => {
-    localStorage.setItem(key, cb.checked ? "1" : "0");
+let active = 0;
+let done = new Set();
+try { done = new Set(JSON.parse(localStorage.getItem("secpol_codelab_done") || "[]")); } catch (_) {}
+
+function save() {
+  try { localStorage.setItem("secpol_codelab_done", JSON.stringify([...done])); } catch (_) {}
+}
+
+function renderSidebar() {
+  const ul = document.getElementById("step-list");
+  ul.innerHTML = "";
+  STEPS.forEach((s, i) => {
+    const li = document.createElement("li");
+    const btn = document.createElement("button");
+    btn.className = "step-btn" + (i === active ? " active" : "") + (done.has(i) ? " done" : "");
+    btn.innerHTML = `<span>${s.title}</span><span class="step-dot"></span>`;
+    btn.onclick = () => { active = i; render(); };
+    li.appendChild(btn);
+    ul.appendChild(li);
   });
-});
+  const pct = Math.round((done.size / STEPS.length) * 100);
+  document.getElementById("prog-fill").style.width = pct + "%";
+  document.getElementById("prog-text").textContent = `${done.size} / ${STEPS.length} completed`;
+}
+
+function renderLesson() {
+  const s = STEPS[active];
+  const root = document.getElementById("lesson-root");
+  root.innerHTML = `
+    <div><span class="badge ${s.badge}">${s.mode}</span></div>
+    <h1>${s.title}</h1>
+    <p><strong>What:</strong> ${s.what}</p>
+    <p><strong>Why:</strong> ${s.why}</p>
+    <h3>Command</h3>
+    <div class="code-box">
+      <pre id="cmd-pre"></pre>
+      <button class="copy-btn" id="copy-cmd">Copy</button>
+    </div>
+    <h3>Expected Output</h3>
+    <pre id="exp-pre"></pre>
+    <div class="callout"><strong>Scope &amp; Proof Boundary:</strong> ${s.proves}</div>
+    <div class="quiz">
+      <strong>Check Your Understanding:</strong> ${s.quiz.q}
+      <div id="quiz-opts"></div>
+      <div id="quiz-fb" class="quiz-feedback"></div>
+    </div>
+    <div class="actions">
+      <button class="btn" id="prev-btn" ${active === 0 ? "disabled" : ""}>Previous</button>
+      <div style="display:flex;gap:8px;">
+        <button class="btn" id="mark-btn">${done.has(active) ? "Completed" : "Mark Step Complete"}</button>
+        <button class="btn btn-primary" id="next-btn" ${active === STEPS.length - 1 ? "disabled" : ""}>Next Step</button>
+      </div>
+    </div>
+  `;
+  document.getElementById("cmd-pre").textContent = s.cmd;
+  document.getElementById("exp-pre").textContent = s.expected;
+  document.getElementById("copy-cmd").onclick = () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(s.cmd).catch(() => {});
+    document.getElementById("copy-cmd").textContent = "Copied";
+    setTimeout(() => { const b = document.getElementById("copy-cmd"); if (b) b.textContent = "Copy"; }, 1200);
+  };
+  const qOpts = document.getElementById("quiz-opts");
+  const qFb = document.getElementById("quiz-fb");
+  s.quiz.opts.forEach((opt, idx) => {
+    const b = document.createElement("button");
+    b.className = "quiz-opt";
+    b.textContent = opt;
+    b.onclick = () => {
+      if (idx === s.quiz.ans) {
+        qFb.style.color = "var(--pass)";
+        qFb.textContent = "Correct — step marked complete.";
+        done.add(active); save(); renderSidebar();
+      } else {
+        qFb.style.color = "var(--fail)";
+        qFb.textContent = "Not quite — review the command output and scope note above.";
+      }
+    };
+    qOpts.appendChild(b);
+  });
+  document.getElementById("prev-btn").onclick = () => { if (active > 0) { active--; render(); } };
+  document.getElementById("next-btn").onclick = () => { if (active < STEPS.length - 1) { active++; render(); } };
+  document.getElementById("mark-btn").onclick = () => { done.add(active); save(); render(); };
+}
+
+document.getElementById("reset-btn").onclick = () => { done.clear(); save(); active = 0; render(); };
+
+function render() { renderSidebar(); renderLesson(); }
+render();
 </script>
 </body>
 </html>

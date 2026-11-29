@@ -24,9 +24,13 @@ classifiers = [
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
+web = ["fastapi>=0.104", "uvicorn>=0.24"]
 
 [project.scripts]
 secpol-audit = "secpol_audit.cli:main"
+secpol-audit-mcp = "secpol_audit.mcp_server:main"
+secpol-audit-tui = "secpol_audit.tui:main"
+secpol-audit-web = "secpol_audit.api_server:main"
 
 [tool.setuptools.packages.find]
 include = ["secpol_audit*"]

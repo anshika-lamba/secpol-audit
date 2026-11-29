@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1115">
+<meta name="description" content="A deterministic QNX Neutrino 8.0 security-policy workbench connecting static privilege paths with PID-correlated kernel evidence.">
+<title>secpol-audit — Policy Assurance Workbench</title>
+<style>
+:root {
+  color-scheme: dark;
+  --canvas: #0b1014;
+  --canvas-2: #0e151a;
+  --surface: #111a20;
+  --surface-2: #162128;
+  --surface-3: #1b2931;
+  --line: #273740;
+  --line-soft: rgba(126, 153, 164, .16);
+  --ink: #edf3f3;
+  --ink-2: #c1ced0;
+  --muted: #85979b;
+  --dim: #5c7076;
+  --acid: #c7ee78;
+  --acid-soft: rgba(199, 238, 120, .12);
+  --red: #ff8179;
+  --red-soft: rgba(255, 129, 121, .12);
+  --amber: #f1bd72;
+  --amber-soft: rgba(241, 189, 114, .12);
+  --blue: #8ab9d5;
+  --blue-soft: rgba(138, 185, 213, .12);
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sidebar: 246px;
+  --radius: 12px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; background: var(--canvas); }
+body { margin: 0; min-width: 320px; background: var(--canvas); color: var(--ink); font: 14px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; }
+button, a, select { -webkit-tap-highlight-color: transparent; }
+a { color: var(--acid); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+button { color: inherit; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible, tr:focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
+code, pre, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+::selection { color: #0b1014; background: var(--acid); }
+.skip-link { position: fixed; z-index: 99; top: 8px; left: 8px; padding: 9px 12px; color: #0b1014; background: var(--acid); border-radius: 7px; transform: translateY(-150%); }
+.skip-link:focus { transform: translateY(0); }
+.app { min-height: 100vh; }
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; display: flex; width: var(--sidebar); flex-direction: column; padding: 24px 16px 18px; border-right: 1px solid var(--line-soft); background: #0d1419; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 9px 25px; }
+.brand-mark { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid rgba(199,238,120,.55); border-radius: 9px; background: linear-gradient(145deg, rgba(199,238,120,.18), rgba(199,238,120,.04)); color: var(--acid); }
+.brand-mark svg { width: 21px; height: 21px; }
+.brand-name { display: block; font-size: 14px; font-weight: 730; letter-spacing: -.035em; }
+.brand-sub { display: block; margin-top: 1px; color: var(--muted); font-size: 10px; letter-spacing: .13em; text-transform: uppercase; }
+.nav-label { padding: 0 10px; margin: 10px 0 8px; color: var(--dim); font-size: 9px; font-weight: 700; letter-spacing: .17em; text-transform: uppercase; }
+.nav-list { display: grid; gap: 3px; }
+.nav-link { display: flex; align-items: center; width: 100%; min-height: 41px; gap: 11px; padding: 0 11px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--ink-2); text-align: left; cursor: pointer; transition: background .16s ease, border-color .16s ease, color .16s ease; }
+.nav-link:hover { background: rgba(255,255,255,.035); color: var(--ink); }
+.nav-link.active { border-color: rgba(199,238,120,.22); background: var(--acid-soft); color: var(--acid); }
+.nav-glyph { display: grid; width: 19px; height: 19px; place-items: center; color: currentColor; font: 11px var(--mono); opacity: .88; }
+.nav-text { flex: 1; font-size: 12px; font-weight: 570; }
+.nav-count { color: var(--dim); font: 10px var(--mono); }
+.sidebar-spacer { flex: 1; }
+.side-status { padding: 13px 11px; border: 1px solid var(--line-soft); border-radius: 9px; background: rgba(255,255,255,.018); }
+.side-status-line { display: flex; align-items: center; gap: 7px; color: var(--ink-2); font-size: 11px; font-weight: 620; }
+.status-dot { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--acid); box-shadow: 0 0 0 3px rgba(199,238,120,.1); }
+.side-status p { margin: 7px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.side-foot { padding: 13px 10px 0; color: var(--dim); font: 9px/1.7 var(--mono); }
+.main { min-height: 100vh; margin-left: var(--sidebar); }
+.topbar { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; justify-content: space-between; min-height: 55px; gap: 14px; padding: 0 35px; border-bottom: 1px solid var(--line-soft); background: rgba(11,16,20,.86); backdrop-filter: blur(16px); }
+.breadcrumb { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 11px; }
+.breadcrumb strong { color: var(--ink-2); font-weight: 580; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
+.mode-pill, .meta-pill { display: inline-flex; align-items: center; gap: 7px; min-height: 26px; padding: 3px 9px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink-2); background: var(--surface); font-size: 10px; font-weight: 650; letter-spacing: .035em; }
+.mode-pill .status-dot { width: 6px; height: 6px; }
+.mode-pill.live { border-color: rgba(199,238,120,.32); color: var(--acid); background: var(--acid-soft); }
+.mode-pill.snapshot { color: var(--blue); border-color: rgba(138,185,213,.26); background: var(--blue-soft); }
+.menu-toggle { display: none; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; }
+.content { max-width: 1510px; margin: 0 auto; padding: 35px 38px 60px; }
+.page { display: none; animation: enter .24s ease both; }
+.page.active { display: block; }
+@keyframes enter { from { opacity: .35; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+.eyebrow { display: flex; align-items: center; gap: 9px; margin-bottom: 12px; color: var(--acid); font: 10px var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.eyebrow::before { display: block; width: 17px; height: 1px; background: var(--acid); content: ""; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { max-width: 790px; margin-bottom: 12px; font-size: clamp(30px, 4vw, 47px); font-weight: 650; letter-spacing: -.055em; line-height: 1.08; }
+.lede { max-width: 770px; margin-bottom: 0; color: var(--ink-2); font-size: 14px; line-height: 1.72; }
+.hero-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 27px; }
+.hero-actions { display: flex; flex: 0 0 auto; gap: 8px; padding-bottom: 3px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; gap: 8px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink-2); font-size: 11px; font-weight: 650; cursor: pointer; transition: .16s ease; }
+.btn:hover { border-color: #51666e; background: var(--surface-2); color: var(--ink); text-decoration: none; }
+.btn-primary { border-color: rgba(199,238,120,.45); background: var(--acid); color: #151b12; }
+.btn-primary:hover { border-color: var(--acid); background: #d5f795; color: #10160c; }
+.btn-quiet { background: transparent; }
+.btn svg { width: 13px; height: 13px; }
+.run-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 13px 16px; margin-bottom: 18px; border: 1px solid var(--line-soft); border-radius: 10px; background: linear-gradient(100deg, rgba(199,238,120,.065), rgba(17,26,32,.76) 40%, rgba(17,26,32,.76)); }
+.run-leading { display: flex; align-items: center; gap: 9px; min-width: 180px; }
+.run-leading strong { display: block; color: var(--ink); font-size: 11px; font-weight: 660; }
+.run-leading span { display: block; margin-top: 1px; color: var(--muted); font: 9px var(--mono); }
+.run-meta { display: flex; align-items: center; flex: 1; flex-wrap: wrap; justify-content: flex-end; gap: 6px 19px; color: var(--muted); font-size: 10px; }
+.run-meta span { white-space: nowrap; }
+.run-meta b { margin-left: 4px; color: var(--ink-2); font: 10px var(--mono); font-weight: 500; }
+.scenario-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 13px 15px; margin-bottom: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.scenario-label { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.scenario-options { display: flex; flex-wrap: wrap; gap: 5px; }
+.scenario-btn { min-height: 29px; padding: 0 11px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: 10px; font-weight: 620; cursor: pointer; transition: .16s ease; }
+.scenario-btn:hover { background: var(--surface-2); color: var(--ink); }
+.scenario-btn.active { border-color: rgba(199,238,120,.32); background: var(--acid-soft); color: var(--acid); }
+.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 18px; }
+.metric { position: relative; min-height: 122px; overflow: hidden; padding: 15px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.metric::after { position: absolute; right: -17px; bottom: -31px; width: 90px; height: 90px; border: 1px solid rgba(138,185,213,.09); border-radius: 50%; box-shadow: 0 0 0 12px rgba(138,185,213,.025), 0 0 0 24px rgba(138,185,213,.018); content: ""; }
+.metric-label { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+.metric-value { display: block; margin: 9px 0 3px; color: var(--ink); font: 27px/1.1 var(--mono); letter-spacing: -.07em; }
+.metric-sub { color: var(--muted); font-size: 10px; }
+.metric.acid .metric-value { color: var(--acid); }
+.metric.red .metric-value { color: var(--red); }
+.metric.amber .metric-value { color: var(--amber); }
+.metric.blue .metric-value { color: var(--blue); }
+.two-col { display: grid; grid-template-columns: minmax(0,1.48fr) minmax(290px,.86fr); gap: 14px; margin-bottom: 15px; }
+.panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 13px; border-bottom: 1px solid var(--line-soft); }
+.panel-kicker { margin-bottom: 5px; color: var(--muted); font: 9px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.panel-title { margin: 0; color: var(--ink); font-size: 13px; font-weight: 660; letter-spacing: -.015em; }
+.panel-note { margin: 5px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+.panel-body { padding: 17px 18px; }
+.panel-foot { padding: 10px 18px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 10px; }
+.status-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink-2); font: 9px var(--mono); white-space: nowrap; }
+.status-tag.ok { border-color: rgba(199,238,120,.26); background: var(--acid-soft); color: var(--acid); }
+.status-tag.warn { border-color: rgba(241,189,114,.25); background: var(--amber-soft); color: var(--amber); }
+.status-tag.danger { border-color: rgba(255,129,121,.25); background: var(--red-soft); color: var(--red); }
+.status-tag.info { border-color: rgba(138,185,213,.25); background: var(--blue-soft); color: var(--blue); }
+.path-flow { display: grid; grid-template-columns: 1fr 32px 1fr 32px 1fr; align-items: center; gap: 5px; padding: 12px 0 8px; }
+.path-node { min-width: 0; padding: 13px 10px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--canvas-2); }
+.path-node.compromised { border-color: rgba(241,189,114,.36); }
+.path-node.reached { border-color: rgba(255,129,121,.36); background: linear-gradient(160deg, var(--red-soft), var(--canvas-2) 70%); }
+.path-node.blocked { border-color: rgba(199,238,120,.32); background: linear-gradient(160deg, var(--acid-soft), var(--canvas-2) 75%); }
+.path-node .node-index { display: block; margin-bottom: 8px; color: var(--dim); font: 9px var(--mono); }
+.path-node strong { display: block; overflow-wrap: anywhere; color: var(--ink); font: 11px var(--mono); }
+.path-node small { display: block; margin-top: 7px; color: var(--muted); font-size: 9px; }
+.path-arrow { text-align: center; color: var(--dim); font: 17px var(--mono); }
+.path-arrow.allowed { color: var(--red); }
+.path-arrow.denied { color: var(--acid); }
+/* Motion follows the selected privilege transition; reduced-motion users retain the static state. */
+.path-arrow.allowed { animation: routePulse 2.8s ease-in-out infinite; }
+@keyframes routePulse { 0%,100% { opacity:.62; text-shadow:0 0 0 transparent; } 50% { opacity:1; text-shadow:0 0 10px rgba(220,70,70,.28); } }
+@media (prefers-reduced-motion: reduce) { .path-arrow.allowed { animation:none; } }
+.path-caption { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--line-soft); color: var(--muted); font-size: 10px; }
+.path-caption strong { color: var(--ink-2); font-weight: 560; }
+.layer-list { display: grid; gap: 9px; }
+.layer { display: grid; grid-template-columns: 31px 1fr auto; align-items: center; gap: 10px; padding: 10px 11px; border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(255,255,255,.014); }
+.layer-no { display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid var(--line); border-radius: 7px; color: var(--blue); font: 10px var(--mono); }
+.layer strong { display: block; color: var(--ink-2); font-size: 10px; font-weight: 650; }
+.layer small { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; }
+.layer-state { color: var(--muted); font: 9px var(--mono); text-align: right; white-space: nowrap; }
+.callout { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; margin: 14px 0 0; border: 1px solid rgba(138,185,213,.18); border-radius: 9px; background: rgba(138,185,213,.055); color: var(--ink-2); font-size: 10px; line-height: 1.6; }
+.callout-mark { display: grid; width: 18px; height: 18px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(138,185,213,.3); border-radius: 50%; color: var(--blue); font: 10px var(--mono); }
+.callout.warning { border-color: rgba(241,189,114,.2); background: rgba(241,189,114,.05); }
+.callout.warning .callout-mark { border-color: rgba(241,189,114,.3); color: var(--amber); }
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin: 29px 0 13px; }
+.section-head h2 { margin: 0; font-size: 17px; font-weight: 640; letter-spacing: -.035em; }
+.section-head p { margin: 5px 0 0; color: var(--muted); font-size: 10px; }
+.table-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.search-field { width: min(240px, 48vw); min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--canvas-2); color: var(--ink); font-size: 10px; }
+.filter-group { display: flex; flex-wrap: wrap; gap: 4px; }
+.filter-btn { min-height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--muted); font-size: 9px; cursor: pointer; }
+.filter-btn:hover { color: var(--ink); }
+.filter-btn.active { border-color: rgba(199,238,120,.27); background: var(--acid-soft); color: var(--acid); }
+.table-wrap { width: 100%; overflow: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 10px; }
+th { padding: 10px 13px; background: rgba(255,255,255,.018); color: var(--dim); font-size: 8px; font-weight: 750; letter-spacing: .13em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+td { padding: 11px 13px; border-top: 1px solid var(--line-soft); color: var(--ink-2); vertical-align: top; }
+tbody tr { transition: background .13s ease; }
+tbody tr:hover { background: rgba(255,255,255,.025); }
+tr.receipt-row { cursor: pointer; }
+tr.receipt-row.selected { background: rgba(199,238,120,.055); }
+.table-code { color: var(--ink); font: 10px var(--mono); }
+.muted { color: var(--muted); }
+.raw-panel { display: none; padding: 12px 15px; border-top: 1px solid var(--line-soft); background: #0c1318; }
+.raw-panel.open { display: block; }
+.raw-panel pre { max-height: 175px; overflow: auto; margin: 8px 0 0; padding: 10px 11px; border: 1px solid var(--line-soft); border-radius: 7px; background: #090e12; color: var(--ink-2); font: 9px/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.raw-label { color: var(--dim); font: 8px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.empty-state { padding: 28px 16px; color: var(--muted); text-align: center; font-size: 11px; }
+.page-intro { max-width: 760px; margin-bottom: 22px; }
+.page-intro h1 { font-size: clamp(27px, 3.4vw, 37px); }
+.page-intro p { margin-bottom: 0; color: var(--ink-2); font-size: 12px; line-height: 1.72; }
+.origin-select { min-height: 32px; max-width: 230px; padding: 0 29px 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--canvas-2); color: var(--ink-2); font: 10px var(--mono); }
+.split-stat { display: grid; grid-template-columns: repeat(3,1fr); gap: 9px; }
+.mini-stat { padding: 13px; border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(255,255,255,.014); }
+.mini-stat span { display: block; color: var(--muted); font-size: 9px; }
+.mini-stat strong { display: block; margin-top: 5px; color: var(--ink); font: 19px var(--mono); }
+.mini-stat small { display: block; margin-top: 3px; color: var(--dim); font-size: 9px; }
+.diff-box { overflow: auto; max-height: 490px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 9px; background: #0a1014; color: #c8d4d4; font: 10px/1.75 var(--mono); white-space: pre; }
+.diff-line-add { color: var(--acid); }
+.diff-line-del { color: var(--red); }
+.cut-edge { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 14px; border: 1px solid rgba(255,129,121,.23); border-radius: 9px; background: var(--red-soft); }
+.cut-edge strong { color: var(--ink); font: 11px var(--mono); }
+.cut-edge small { color: var(--muted); font-size: 9px; }
+.build-summary { display: grid; grid-template-columns: repeat(4,1fr); gap: 9px; margin-bottom: 14px; }
+.diag-message { min-width: 250px; max-width: 640px; line-height: 1.55; }
+.diag-message strong { display: block; color: var(--ink); font-weight: 570; }
+.diag-message small { display: block; margin-top: 4px; color: var(--muted); line-height: 1.5; }
+.graph-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
+.graph-card { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.graph-card h3 { margin-bottom: 5px; font-size: 12px; font-weight: 650; }
+.graph-card p { margin-bottom: 12px; color: var(--muted); font-size: 10px; }
+.cycle-visual { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; padding: 20px 0 8px; }
+.cycle-node { padding: 10px 13px; border: 1px solid rgba(255,129,121,.32); border-radius: 8px; background: var(--red-soft); color: var(--ink); font: 10px var(--mono); }
+.cycle-arrow { color: var(--red); font: 17px var(--mono); }
+.edge-list { display: grid; gap: 7px; margin-top: 12px; }
+.edge-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 7px; color: var(--ink-2); font: 9px var(--mono); }
+.edge-item span:last-child { color: var(--muted); }
+.process-layout { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(280px,.8fr); gap: 13px; margin-bottom: 14px; }
+.null-value { color: var(--dim); font: 9px var(--mono); }
+.witness-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 9px; margin-bottom: 14px; }
+.hash-block { padding: 13px; border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(255,255,255,.015); }
+.hash-block span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 9px; }
+.hash-block strong { display: block; color: var(--ink); font: 11px var(--mono); overflow-wrap: anywhere; }
+.hash-block small { display: block; margin-top: 4px; color: var(--dim); font-size: 9px; }
+.hash-chain { display: flex; align-items: center; gap: 6px; overflow: auto; padding: 7px 0; }
+.hash-node { min-width: 120px; padding: 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--canvas-2); }
+.hash-node b { display: block; color: var(--ink-2); font: 9px var(--mono); }
+.hash-node span { display: block; margin-top: 5px; color: var(--muted); font: 8px var(--mono); }
+.hash-link { color: var(--dim); font: 14px var(--mono); }
+.footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 22px; margin-top: 28px; border-top: 1px solid var(--line-soft); color: var(--dim); font-size: 9px; }
+.footer strong { color: var(--muted); font-weight: 600; }
+.mobile-scrim { display: none; }
+@media (max-width: 1160px) {
+  :root { --sidebar: 220px; }
+  .content { padding: 29px 25px 48px; }
+  .topbar { padding: 0 25px; }
+  .two-col { grid-template-columns: minmax(0,1.2fr) minmax(270px,.9fr); }
+}
+@media (max-width: 900px) {
+  .sidebar { width: 68px; padding: 20px 9px 13px; }
+  .brand { justify-content: center; padding: 0 0 23px; }
+  .brand-copy, .nav-label, .nav-text, .nav-count, .side-status, .side-foot { display: none; }
+  .nav-link { justify-content: center; min-height: 43px; padding: 0; }
+  .nav-glyph { font-size: 13px; }
+  .main { margin-left: 68px; }
+  .content { padding: 27px 22px 44px; }
+  .topbar { padding: 0 22px; }
+  .two-col { grid-template-columns: 1fr; }
+  .process-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  :root { --sidebar: 0px; }
+  .sidebar { inset: 55px auto 0 0; width: 250px; padding: 17px 14px; transform: translateX(-105%); transition: transform .2s ease; box-shadow: 18px 0 44px rgba(0,0,0,.32); }
+  body.menu-open .sidebar { transform: translateX(0); }
+  body.menu-open .mobile-scrim { position: fixed; inset: 55px 0 0; z-index: 18; display: block; background: rgba(0,0,0,.48); }
+  .brand { justify-content: flex-start; padding: 0 8px 19px; }
+  .brand-copy, .nav-label, .nav-text, .side-status, .side-foot { display: block; }
+  .nav-count { display: inline; }
+  .nav-link { justify-content: flex-start; padding: 0 10px; }
+  .main { margin-left: 0; }
+  .topbar { min-height: 55px; padding: 0 14px; }
+  .menu-toggle { display: grid; place-items: center; }
+  .breadcrumb { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .topbar-right { gap: 6px; }
+  .meta-pill { display: none; }
+  .content { padding: 23px 14px 38px; }
+  .hero-row { display: block; margin-bottom: 20px; }
+  h1 { font-size: 34px; }
+  .lede { font-size: 12px; }
+  .hero-actions { margin-top: 17px; }
+  .run-strip { align-items: flex-start; }
+  .run-meta { justify-content: flex-start; }
+  .scenario-bar { align-items: flex-start; }
+  .scenario-options { width: 100%; }
+  .scenario-btn { flex: 1 1 42%; }
+  .metric-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .metric { min-height: 108px; padding: 12px; }
+  .metric-value { font-size: 23px; }
+  .panel-head { padding: 14px; }
+  .panel-body { padding: 14px; }
+  .path-flow { grid-template-columns: minmax(0,1fr) 19px minmax(0,1fr) 19px minmax(0,1fr); gap: 2px; }
+  .path-node { padding: 10px 6px; }
+  .path-node strong { font-size: 9px; }
+  .path-node small { font-size: 8px; }
+  .path-arrow { font-size: 13px; }
+  .layer { grid-template-columns: 27px 1fr; }
+  .layer-state { grid-column: 2; text-align: left; }
+  .section-head { align-items: flex-start; flex-direction: column; margin-top: 24px; }
+  .table-tools { width: 100%; }
+  .search-field { width: 100%; }
+  .filter-group { width: 100%; }
+  .build-summary, .witness-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .graph-grid { grid-template-columns: 1fr; }
+  .split-stat { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .mini-stat { padding: 10px; }
+  .mini-stat strong { font-size: 16px; }
+  .page-intro { margin-bottom: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* v6 product system — shared graphite surfaces, high-contrast evidence, signal-lime state. */
+:root{color-scheme:dark;--canvas:#080b0e;--canvas-2:#0d1318;--surface:#11191f;--surface-2:#162129;--surface-3:#1b2931;--line:rgba(225,239,235,.13);--line-soft:rgba(225,239,235,.09);--ink:#eef3f2;--ink-2:#c3cfcd;--muted:#91a09d;--dim:#697a76;--acid:#c7ee78;--acid-soft:rgba(199,238,120,.11);--red:#ff8179;--red-soft:rgba(255,129,121,.11);--amber:#f1bd72;--amber-soft:rgba(241,189,114,.11);--blue:#8ab9d5;--blue-soft:rgba(138,185,213,.11);--sidebar:238px;--radius:11px}
+html,body,.main{background:var(--canvas);color:var(--ink)}.sidebar{background:#0b1115;border-right-color:var(--line-soft)}.brand-name{color:#f2f6f4}.brand-sub,.nav-label,.side-foot{color:#83938e}.nav-link{color:#bdcac6}.nav-link:hover{background:rgba(255,255,255,.045);color:#fff}.nav-link.active{border-color:rgba(199,238,120,.3);background:var(--acid-soft);color:var(--acid)}.side-status{border-color:var(--line);background:#10181d}.side-status-line{color:#e4ece8}.side-status p{color:#96a49f}
+.topbar{background:rgba(8,11,14,.9);border-bottom-color:var(--line-soft)}.breadcrumb{color:#899994}.breadcrumb strong{color:#d6dfdc}.home-link{color:var(--acid)}.meta-pill,.mode-pill{background:#11191f;border-color:var(--line);color:#c0ceca}.mode-pill.live{color:var(--acid);border-color:rgba(199,238,120,.3);background:var(--acid-soft)}.mode-pill.snapshot{color:var(--blue);border-color:rgba(138,185,213,.28);background:var(--blue-soft)}.menu-toggle{background:#11191f;border-color:var(--line);color:var(--ink)}
+.content{max-width:1600px;padding:clamp(22px,3vw,42px) clamp(18px,3.2vw,48px) 64px}.eyebrow{color:var(--acid)}.eyebrow:before{background:var(--acid)}h1,.page-intro h1{color:#f0f5f3;font-weight:690;letter-spacing:-.065em}.lede{color:#b0bfba}.page-intro p{color:#a0afaa}.btn{background:#121b21;border-color:var(--line);color:#d1dcda;box-shadow:none;border-radius:8px}.btn:hover{background:#19252c;border-color:rgba(199,238,120,.28);color:#fff}.btn-primary{background:var(--acid);border-color:var(--acid);color:#10160c}.btn-primary:hover{background:#d9f69a;color:#10160c}
+.run-strip{border-color:var(--line);border-radius:9px;background:#10181d;box-shadow:none}.run-leading strong,.run-meta b{color:#e3ece8}.run-leading span,.run-meta{color:#94a39e}.scenario-bar{border-color:var(--line);border-radius:9px;background:#10181d;box-shadow:none}.scenario-label{color:#9aa9a4}.scenario-btn{color:#a4b1ad}.scenario-btn:hover{background:#1a252b;color:#f0f5f3}.scenario-btn.active{border-color:rgba(199,238,120,.32);background:var(--acid-soft);color:var(--acid)}
+.metric{border-color:var(--line);border-radius:9px;background:#10181d;box-shadow:none}.metric:after{border-color:rgba(199,238,120,.09);box-shadow:0 0 0 13px rgba(199,238,120,.018),0 0 0 27px rgba(199,238,120,.012)}.metric-label{color:#9aa9a4}.metric-value{color:#eef4f1}.metric-sub{color:#91a09b}.metric.acid .metric-value{color:var(--acid)}.metric.red .metric-value{color:var(--red)}.metric.blue .metric-value{color:var(--blue)}
+.panel{border-color:var(--line);border-radius:10px;background:#10181d;box-shadow:none}.panel-head{border-bottom-color:var(--line-soft)}.panel-kicker,.panel-note{color:#94a39e}.panel-title{color:#eaf1ee}.panel-body{color:#bdcac5}.panel-foot{border-top-color:var(--line-soft);color:#93a19c;background:#0d1419}.section-head h2{color:#edf3f0}.section-head p{color:#9caba6}
+.table-wrap{background:#10181d}table{color:#c1ceca}th{background:#141f25;color:#9baaa5;border-bottom-color:var(--line)}td{border-bottom-color:rgba(225,239,235,.08)}tbody tr:hover{background:rgba(255,255,255,.035)}.table-code{color:#e2ece7}.raw-panel{background:#0d1419;border-top-color:var(--line)}.raw-panel pre{background:#080d10;color:#dce8e1;border-color:var(--line)}.search-field{border-color:var(--line);background:#0d1419;color:#eef3f2}.filter-btn{border-color:var(--line);background:#11191f;color:#aab8b3}.filter-btn:hover{background:#1a252b;color:#fff}.filter-btn.active{border-color:rgba(199,238,120,.32);background:var(--acid-soft);color:var(--acid)}
+.status-tag.ok{color:var(--acid);border-color:rgba(199,238,120,.28);background:var(--acid-soft)}.status-tag.danger{color:var(--red);border-color:rgba(255,129,121,.28);background:var(--red-soft)}.status-tag.info{color:var(--blue);border-color:rgba(138,185,213,.28);background:var(--blue-soft)}.callout{border-color:rgba(199,238,120,.2);background:rgba(199,238,120,.055);color:#b8c7c1}.callout strong{color:#e7f2dd}.callout.warning{border-color:rgba(241,189,114,.24);background:var(--amber-soft);color:#cbbda5}.callout.warning strong{color:#f0d8ad}.layer{border-color:var(--line);background:#121b21}.layer strong{color:#e1ebe6}.layer small{color:#96a49f}.path-node{border-color:var(--line);background:#0d1419}.path-node strong{color:#eaf1ed}.path-node small,.path-node span{color:#93a29d}.path-node.ok{border-color:rgba(199,238,120,.3);background:rgba(199,238,120,.06)}.path-node.denied{border-color:rgba(255,129,121,.32);background:rgba(255,129,121,.06)}.path-caption{color:#98a7a2}.diff-box{border-color:var(--line);background:#0d1419}.graph-card{border-color:var(--line);border-radius:10px;background:#10181d}.graph-card h3{color:#e5eeea}.graph-card p{color:#9aa9a4}.edge-item{border-color:var(--line);color:#c3cfca;background:#121b21}.edge-item span:last-child{color:#9aa9a4}.cycle-node{border-color:rgba(255,129,121,.28);background:var(--red-soft);color:#ffaaa3}.hash-block{border-color:var(--line);background:#10181d}.hash-block span,.hash-block small{color:#9aa9a4}.hash-block strong{color:#e0eae5}.hash-node{border-color:var(--line);background:#121b21}.hash-node b{color:#d8e3de}.hash-node span{color:#96a59f}.footer{border-top-color:var(--line);color:#91a09b}.footer strong{color:#e5ede9}.footer a{color:var(--acid)}
+@media (max-width: 760px) {
+  .topbar { padding-inline: 12px; }
+  .home-link { display: none; }
+  .content { padding-inline: 14px; }
+  .run-strip { align-items: flex-start; }
+  .run-meta { justify-content: flex-start; }
+  .scenario-bar { align-items: flex-start; }
+}
+
+
+
+
+</style>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="app">
+  <aside class="sidebar" aria-label="Primary navigation">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.8 20 6v5.7c0 4.8-3.1 7.9-8 9.5-4.9-1.6-8-4.7-8-9.5V6l8-3.2Z" stroke="currentColor" stroke-width="1.35"/><path d="m8 12.2 2.5 2.4 5.5-5.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-copy"><span class="brand-name">secpol-audit</span><span class="brand-sub">Policy assurance workbench</span></span>
+    </div>
+    <div class="nav-label">Workspace</div>
+    <nav class="nav-list" id="primary-nav">
+      <button class="nav-link active" data-page="overview" aria-current="page"><span class="nav-glyph">01</span><span class="nav-text">Overview</span><span class="nav-count">01</span></button>
+      <button class="nav-link" data-page="blast"><span class="nav-glyph">02</span><span class="nav-text">Blast analysis</span><span class="nav-count">02</span></button>
+      <button class="nav-link" data-page="remediation"><span class="nav-glyph">03</span><span class="nav-text">Remediation</span><span class="nav-count">03</span></button>
+      <button class="nav-link" data-page="build"><span class="nav-glyph">04</span><span class="nav-text">Build review</span><span class="nav-count">04</span></button>
+      <button class="nav-link" data-page="ipc"><span class="nav-glyph">05</span><span class="nav-text">IPC topology</span><span class="nav-count">05</span></button>
+      <button class="nav-link" data-page="target"><span class="nav-glyph">06</span><span class="nav-text">Target capture</span><span class="nav-count">06</span></button>
+      <button class="nav-link" data-page="witness"><span class="nav-glyph">07</span><span class="nav-text">Evidence chain</span><span class="nav-count">07</span></button>
+    </nav>
+    <div class="sidebar-spacer"></div>
+    <div class="side-status"><div class="side-status-line"><span class="status-dot"></span>Evidence snapshot loaded</div><p>Offline-first interface. Runtime claims remain tied to the committed QNX 8.0 QEMU captures shown in each view.</p></div>
+    <div class="side-foot">QNX NEUTRINO 8.0<br>DETERMINISTIC · READ-ONLY UI<br>BUILD <span id="side-commit">UNKNOWN</span></div>
+  </aside>
+  <div class="mobile-scrim" id="mobile-scrim"></div>
+  <div class="main">
+    <header class="topbar">
+      <button class="menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-expanded="false"><svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
+      <div class="breadcrumb"><span>ENGINEERING</span><span> / </span><strong id="breadcrumb-current">Overview</strong></div>
+      <div class="topbar-right"><a class="home-link" id="product-home-link" href="./">← Product overview</a><span class="meta-pill" id="target-pill">QNX 8.0 · x86_64 TCG</span><span class="mode-pill snapshot" id="mode-pill"><span class="status-dot"></span>COMMITTED CAPTURE</span></div>
+    </header>
+    <main class="content" id="main-content">
+      <section class="page active" id="page-overview" aria-labelledby="overview-title">
+        <div class="hero-row">
+          <div>
+            <div class="eyebrow">QNX security engineering / 01</div>
+            <h1 id="overview-title">Trace the path. Correlate the evidence.<br>Verify the block.</h1>
+            <p class="lede">secpol-audit connects static privilege-path analysis to independent syscall probes and PID-correlated QNX kernel events. It helps an engineer move from a suspicious rule chain to an evidence-backed before/after result—without collapsing prediction, observation, and inference into one status.</p>
+          </div>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="./SUBMISSION.md">Submission brief <span aria-hidden="true">↗</span></a>
+            <a class="btn btn-quiet" href="./codelab/">Open codelab <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+        <div class="run-strip">
+          <div class="run-leading"><span class="status-dot"></span><div><strong>Evidence bundle indexed</strong><span id="capture-date">Capture timestamp unavailable</span></div></div>
+          <div class="run-meta"><span>Source commit<b id="source-commit">—</b></span><span>Runtime<b>QNX Neutrino 8.0</b></span><span>Execution<b>QEMU x86_64 TCG</b></span></div>
+        </div>
+        <div class="scenario-bar">
+          <span class="scenario-label">Evidence scenario</span>
+          <div class="scenario-options" id="scenario-options" role="group" aria-label="Select evidence scenario"></div>
+        </div>
+        <div class="metric-grid" id="overview-metrics" aria-live="polite"></div>
+        <div class="two-col">
+          <article class="panel">
+            <div class="panel-head"><div><div class="panel-kicker">Attack-path walkthrough</div><h2 class="panel-title">Two-hop privilege transition</h2><p class="panel-note">The route is shown as a policy path; its edge status is filled from the selected capture’s syscall receipt.</p></div><span class="status-tag" id="path-status">—</span></div>
+            <div class="panel-body"><div id="path-flow" class="path-flow"></div><div class="path-caption"><span>Origin <strong id="path-origin">ivi_ui_t</strong></span><span id="path-summary">Awaiting evidence selection</span></div></div>
+            <div class="panel-foot">Illustrative chain: <span class="mono">ivi_ui_t → diag_helper_t → can_hal_t</span>. It is not a claim that every process in the model is a production service.</div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><div class="panel-kicker">Evidence discipline</div><h2 class="panel-title">Three separate proof layers</h2><p class="panel-note">Each layer answers a different question. Missing evidence is not treated as a denial.</p></div></div>
+            <div class="panel-body"><div class="layer-list" id="evidence-layers"></div><div class="callout"><span class="callout-mark">i</span><span><strong>Why this matters.</strong> Static reachability predicts what a policy permits; a syscall result records what the probe returned; a kernel event is a separate witness. The product reports their relationship rather than treating them as interchangeable.</span></div></div>
+          </article>
+        </div>
+        <div class="section-head"><div><h2>Evidence receipts</h2><p>Click a row to inspect the raw probe and kernel lines behind the classification.</p></div><div class="table-tools"><input class="search-field" id="receipt-search" type="search" placeholder="Filter origin, operation, target…" aria-label="Filter evidence receipts"><div class="filter-group" id="receipt-filters"><button class="filter-btn active" data-filter="all">All</button><button class="filter-btn" data-filter="correlated">Correlated</button><button class="filter-btn" data-filter="static">Static only</button><button class="filter-btn" data-filter="denied">Denied</button><button class="filter-btn" data-filter="mismatch">Mismatch</button></div></div></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Transition</th><th>Static</th><th>Syscall</th><th>Kernel event</th><th>Evidence state</th></tr></thead><tbody id="overview-receipts"></tbody></table></div><div class="panel-foot" id="receipt-count">0 receipts</div></div>
+      </section>
+
+      <section class="page" id="page-blast" aria-labelledby="blast-title">
+        <div class="page-intro"><div class="eyebrow">Analysis / 02</div><h1 id="blast-title">Blast radius, with evidence attached.</h1><p>Inspect the graph from a selected origin, then follow every recorded edge back to its receipt. Review-only IPC reachability remains distinct from escalation edges; unprobed paths remain static-only rather than being promoted to runtime facts.</p></div>
+        <div class="scenario-bar"><span class="scenario-label">Origin security type</span><select class="origin-select" id="origin-select" aria-label="Select origin security type"></select></div>
+        <div class="two-col">
+          <article class="panel"><div class="panel-head"><div><div class="panel-kicker">Reachability model</div><h2 class="panel-title">Types by hop distance</h2><p class="panel-note">Rows are ordered by hop distance from the selected origin. Each row is a statically reachable type; use the receipts below to inspect runtime evidence.</p></div><span class="status-tag info" id="blast-node-count">— types</span></div><div class="panel-body"><div class="layer-list" id="blast-node-list"></div></div><div class="panel-foot">Node reachability is a static analysis result. Runtime confirmation is shown only on the associated receipt.</div></article>
+          <article class="panel"><div class="panel-head"><div><div class="panel-kicker">Origin summary</div><h2 class="panel-title">What is reachable?</h2></div></div><div class="panel-body"><div class="split-stat" id="blast-stats"></div><div class="callout warning"><span class="callout-mark">!</span><span>Reachable does not mean executed. A sink indicates a privileged or security-relevant target in the model; only correlated receipts establish a matching event in this capture.</span></div></div></article>
+        </div>
+        <div class="section-head"><div><h2>Origin receipts</h2><p>All operations recorded for the selected origin, including IPC review edges.</p></div><span class="status-tag" id="blast-receipt-total">— receipts</span></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Receipt</th><th>Operation</th><th>Target</th><th>Hop</th><th>Prediction</th><th>Probe</th><th>Kernel witness</th><th>State</th></tr></thead><tbody id="blast-receipts"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-remediation" aria-labelledby="remediation-title">
+        <div class="page-intro"><div class="eyebrow">Remediation / 03</div><h1 id="remediation-title">Cut the unsafe edge. Re-check the graph.</h1><p>The remediation engine computes a deterministic weighted cut and returns a preview. The preview is not silently written to disk. Its static result is shown alongside a separate hardened QNX 8.0 capture so the UI does not blur source transformation with target verification.</p></div>
+        <div class="metric-grid" id="remediation-metrics"></div>
+        <div class="two-col">
+          <article class="panel"><div class="panel-head"><div><div class="panel-kicker">Selected policy change</div><h2 class="panel-title">Minimum cut</h2><p class="panel-note">An edge selected for removal to eliminate the modeled escalation chain.</p></div><span class="status-tag ok" id="remediation-verified">—</span></div><div class="panel-body"><div id="cut-edge-list"></div><div class="callout"><span class="callout-mark">i</span><span>Preview output only. The CLI writes a new file only when invoked with an explicit output path; this dashboard does not modify source policies.</span></div></div></article>
+          <article class="panel"><div class="panel-head"><div><div class="panel-kicker">Preservation check</div><h2 class="panel-title">What remains intact?</h2></div></div><div class="panel-body"><div id="preservation-list" class="layer-list"></div></div></article>
+        </div>
+        <div class="section-head"><div><h2>Unified diff</h2><p>Generated from the vulnerable M3 policy. Review before applying to a real target.</p></div><button class="btn" id="copy-diff" type="button">Copy diff</button></div>
+        <div class="diff-box" id="remediation-diff" data-has-diff="true" tabindex="0" aria-label="Unified remediation diff preview"></div>
+        <div class="callout warning"><span class="callout-mark">!</span><span><strong>Evidence boundary.</strong> The min-cut preview reports zero remaining escalation chains in the rewritten policy model. Separately, the committed M0 QEMU capture reports 12/12 probes completed and 12/12 kernel-correlated. These are related checks, not the same execution.</span></div>
+      </section>
+
+      <section class="page" id="page-build" aria-labelledby="build-title">
+        <div class="page-intro"><div class="eyebrow">Build review / 04</div><h1 id="build-title">Catch configuration drift before boot.</h1><p>Build Doctor checks mkifs-oriented build inputs and cross-file policy wiring. Diagnostics are classified by rule and severity; heuristic warnings remain visible so a PASS does not get mistaken for a clean compiler build.</p></div>
+        <div class="build-summary" id="build-summary"></div>
+        <div class="callout warning"><span class="callout-mark">!</span><span><strong>Interpretation.</strong> PASS means this static diagnostic run found no blocking errors. It does not mean a fresh QNX image was compiled in this browser session. Missing generated host binaries and heuristic mkifs attributes are reported as warnings below.</span></div>
+        <div class="section-head"><div><h2>Diagnostics</h2><p>Rule ID, location, reason, and suggested next action.</p></div><span class="status-tag" id="diagnostic-count">—</span></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Rule</th><th>Severity</th><th>Category</th><th>Location</th><th>Finding / next action</th></tr></thead><tbody id="diagnostic-table"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-ipc" aria-labelledby="ipc-title">
+        <div class="page-intro"><div class="eyebrow">IPC topology / 05</div><h1 id="ipc-title">A wait-for cycle is a different kind of risk.</h1><p>The IPC analyzer uses strongly connected components to identify cyclic wait-for relationships. The constructed deadlock example and the QNX-capture-derived ADAS interaction graph are intentionally labelled separately; neither is presented as a universal real-time proof.</p></div>
+        <div class="graph-grid" id="ipc-cards"></div>
+        <div class="callout warning"><span class="callout-mark">!</span><span id="ipc-disclaimer">IPC results are scenario-scoped graph analysis, not a schedulability or deadlock-freedom proof for an entire deployed system.</span></div>
+      </section>
+
+      <section class="page" id="page-target" aria-labelledby="target-title">
+        <div class="page-intro"><div class="eyebrow">Target capture / 06</div><h1 id="target-title">What the QNX capture actually observed.</h1><p>This is a committed QNX Neutrino 8.0 QEMU x86_64 TCG snapshot, not a live device session. Values that were not collected are displayed as unavailable; the interface never substitutes zero for missing CPU, memory, thread, or scheduling measurements.</p></div>
+        <div class="metric-grid" id="target-metrics"></div>
+        <div class="process-layout"><article class="panel"><div class="panel-head"><div><div class="panel-kicker">Process inventory</div><h2 class="panel-title">Processes present in the capture</h2></div><span class="status-tag info" id="process-count">—</span></div><div class="table-wrap"><table><thead><tr><th>PID</th><th>Name</th><th>Security type</th><th>Threads</th><th>Priority / scheduler</th><th>State</th></tr></thead><tbody id="process-table"></tbody></table></div></article><article class="panel"><div class="panel-head"><div><div class="panel-kicker">Capture metadata</div><h2 class="panel-title">Measurement boundary</h2></div></div><div class="panel-body"><div class="layer-list" id="target-metadata"></div><div class="callout warning"><span class="callout-mark">!</span><span>CPU, free memory, uptime, thread count, and scheduler fields were not captured for this snapshot. “Not captured” is not a zero reading.</span></div></div></article></div>
+        <div class="section-head"><div><h2>Kernel and slog sample</h2><p>Recorded slog2 events associated with the selected capture.</p></div><span class="status-tag" id="slog-count">—</span></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Time (ns)</th><th>Severity</th><th>Process</th><th>PID</th><th>Message</th></tr></thead><tbody id="slog-table"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-witness" aria-labelledby="witness-title">
+        <div class="page-intro"><div class="eyebrow">Evidence chain / 07</div><h1 id="witness-title">Integrity is not authenticity.</h1><p>The build witness stores artifact hashes and verification events in a SHA-256 hash chain. A valid chain can reveal later modification, deletion, or reordering; it cannot independently prove who captured the original data or when the capture occurred.</p></div>
+        <div class="witness-grid" id="witness-summary"></div>
+        <div class="callout warning" id="witness-readiness"><span class="callout-mark">!</span><span>Human review has not been accepted. A hash-valid chain is not a release approval.</span></div>
+        <div class="section-head"><div><h2>Event chain</h2><p>Each event commits to its predecessor and its own payload.</p></div><span class="status-tag" id="witness-event-count">— events</span></div>
+        <div class="panel"><div class="panel-body"><div class="hash-chain" id="hash-chain"></div></div><div class="table-wrap"><table><thead><tr><th>Seq</th><th>UTC timestamp</th><th>Event</th><th>Artifact / result</th><th>Event hash</th></tr></thead><tbody id="witness-table"></tbody></table></div></div>
+        <div class="section-head"><div><h2>Hashed artifacts</h2><p>Paths are workspace-relative in this published snapshot.</p></div></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Artifact</th><th>SHA-256</th></tr></thead><tbody id="artifact-table"></tbody></table></div></div>
+        <div class="callout"><span class="callout-mark">i</span><span id="witness-disclaimer">Hash-chain integrity detects later edits; without an external trust anchor it does not authenticate capture provenance or time.</span></div>
+      </section>
+
+      <footer class="footer"><span><strong>secpol-audit</strong> · deterministic QNX 8.0 policy assurance</span><span>Offline-first · no third-party frontend runtime · <a href="./SUBMISSION.md">Submission narrative ↗</a> · <a href="./blast-explorer.html">Standalone blast explorer ↗</a></span></footer>
+    </main>
+  </div>
+</div>
+<script>
+'use strict';
+const DATA = __DASHBOARD_JSON__;
+const state = { page: 'overview', scenarioId: 'M3_blast_escalate', origin: 'ivi_ui_t', receiptFilter: 'all', receiptQuery: '', apiMode: false, expandedReceipt: null };
+const PAGE_NAMES = { overview: 'Overview', blast: 'Blast analysis', remediation: 'Remediation', build: 'Build review', ipc: 'IPC topology', target: 'Target capture', witness: 'Evidence chain' };
+const byId = id => document.getElementById(id);
+const productHomeLink = document.getElementById('product-home-link');
+if (productHomeLink) productHomeLink.href = location.pathname.endsWith('/workbench.html') ? './' : (location.pathname.includes('/web-dashboard/') ? '../docs/' : './');
+const esc = value => String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const fmt = value => value == null || value === '' ? 'Not captured' : String(value);
+const currentScenario = () => DATA.scenarios.find(s => s.id === state.scenarioId) || DATA.scenarios[0];
+const currentOrigin = () => currentScenario().origins[state.origin] || currentScenario().origins[currentScenario().selected_origin] || Object.values(currentScenario().origins)[0] || { nodes: [], receipts: [], escalation_chains: [], reachable_sinks: [], reachable_types_count: 0 };
+const badge = (text, kind='info') => `<span class="status-tag ${kind}">${esc(text)}</span>`;
+const number = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-US') : '—';
+
+function navigate(page) {
+  if (!PAGE_NAMES[page]) return;
+  state.page = page;
+  document.querySelectorAll('.page').forEach(el => el.classList.toggle('active', el.id === `page-${page}`));
+  document.querySelectorAll('.nav-link').forEach(el => {
+    const active = el.dataset.page === page;
+    el.classList.toggle('active', active);
+    if (active) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+  });
+  byId('breadcrumb-current').textContent = PAGE_NAMES[page];
+  document.body.classList.remove('menu-open');
+  byId('menu-toggle').setAttribute('aria-expanded', 'false');
+  byId('menu-toggle').setAttribute('aria-label', 'Open navigation');
+  window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+document.querySelectorAll('.nav-link').forEach(button => button.addEventListener('click', () => navigate(button.dataset.page)));
+byId('menu-toggle').addEventListener('click', () => {
+  const open = !document.body.classList.contains('menu-open');
+  document.body.classList.toggle('menu-open', open);
+  byId('menu-toggle').setAttribute('aria-expanded', String(open));
+  byId('menu-toggle').setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+});
+byId('mobile-scrim').addEventListener('click', () => {
+  document.body.classList.remove('menu-open');
+  byId('menu-toggle').setAttribute('aria-expanded', 'false');
+});
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape' && document.body.classList.contains('menu-open')) {
+    document.body.classList.remove('menu-open');
+    byId('menu-toggle').setAttribute('aria-expanded', 'false');
+    byId('menu-toggle').setAttribute('aria-label', 'Open navigation');
+    byId('menu-toggle').focus();
+  }
+});
+
+function renderHeader() {
+  const commit = (DATA.source_commit || 'unknown').slice(0, 12);
+  byId('source-commit').textContent = commit;
+  byId('side-commit').textContent = commit;
+  byId('capture-date').textContent = `Evidence capture · ${DATA.capture_date || 'date not recorded'}`;
+  byId('mode-pill').innerHTML = `<span class="status-dot"></span>${state.apiMode ? 'LOCAL API' : 'COMMITTED QEMU CAPTURE'}`;
+  byId('mode-pill').className = `mode-pill ${state.apiMode ? 'live' : 'snapshot'}`;
+  byId('target-pill').textContent = 'QNX 8.0 · x86_64 TCG';
+}
+
+function renderScenarioButtons() {
+  byId('scenario-options').innerHTML = DATA.scenarios.map(item => `<button type="button" class="scenario-btn ${item.id === state.scenarioId ? 'active' : ''}" data-scenario="${esc(item.id)}" aria-pressed="${item.id === state.scenarioId}">${esc(item.label)}</button>`).join('');
+  byId('scenario-options').querySelectorAll('button').forEach(button => button.addEventListener('click', async () => {
+    state.scenarioId = button.dataset.scenario;
+    const scenario = currentScenario();
+    state.origin = scenario.origins[state.origin] ? state.origin : scenario.selected_origin || 'ivi_ui_t';
+    if (state.apiMode) await refreshScenarioFromApi(scenario);
+    renderAll();
+  }));
+}
+
+function getEscalationReceipt(receipts, target) {
+  return receipts.find(r => r.op === 'settypeid' && (r.target === target || r.resolved_target_type === target));
+}
+function classifyEdge(receipt) {
+  if (!receipt) return 'unobserved';
+  if (receipt.syscall_outcome === 'DENY') return 'denied';
+  if (receipt.syscall_outcome === 'ALLOW') return 'allowed';
+  return 'unobserved';
+}
+function renderPath(scenario, originDetails) {
+  const receipts = originDetails.receipts || [];
+  const hasChain = (originDetails.escalation_chains || []).length > 0;
+  const defaultPath = ['ivi_ui_t', 'diag_helper_t', 'can_hal_t'];
+  let nodes = defaultPath;
+  const selectedOrigin = state.origin;
+  if (selectedOrigin !== 'ivi_ui_t') {
+    const route = (originDetails.nodes || []).filter(n => n.name !== selectedOrigin && n.reach_mechanism === 'settypeid').sort((a,b) => (a.hop || 0) - (b.hop || 0));
+    nodes = [selectedOrigin, ...route.map(n => n.name)].slice(0, 3);
+    while (nodes.length < 3) nodes.push('—');
+  }
+  const edgeOne = getEscalationReceipt(receipts, nodes[1]);
+  const edgeTwo = getEscalationReceipt(receipts, nodes[2]);
+  const edges = [edgeOne, edgeTwo];
+  const chainText = hasChain ? originDetails.escalation_chains[0] : '';
+  const fullyBlocked = !hasChain && edges.some(e => classifyEdge(e) === 'denied');
+  const allAllowed = hasChain && edges.every(e => classifyEdge(e) === 'allowed');
+  const pathState = allAllowed ? 'danger' : (fullyBlocked ? 'ok' : 'info');
+  byId('path-status').className = `status-tag ${pathState}`;
+  byId('path-status').textContent = allAllowed ? 'PATH OBSERVED' : (fullyBlocked ? 'CHAIN BLOCKED' : (hasChain ? 'STATIC PATH' : 'NO CHAIN FOUND'));
+  byId('path-origin').textContent = selectedOrigin;
+  byId('path-summary').textContent = hasChain ? chainText : (fullyBlocked ? 'Transition denied in this capture' : 'No escalation chain in selected origin model');
+  byId('path-flow').innerHTML = nodes.map((node, i) => {
+    const role = i === 0 ? 'ORIGIN' : (i === 1 ? 'INTERMEDIATE' : 'PRIVILEGED TARGET');
+    let nodeClass = i === 0 ? 'compromised' : '';
+    if (i > 0 && edges[i-1]) nodeClass = classifyEdge(edges[i-1]) === 'denied' ? 'blocked' : (classifyEdge(edges[i-1]) === 'allowed' ? 'reached' : '');
+    const sub = i === 0 ? 'Assumed starting domain' : (!edges[i-1] ? 'No probe receipt' : (classifyEdge(edges[i-1]) === 'denied' ? `Blocked · errno ${edges[i-1].syscall_errno ?? '—'}` : (classifyEdge(edges[i-1]) === 'allowed' ? 'Transition allowed' : 'Not observed')));
+    return `<div class="path-node ${nodeClass}"><span class="node-index">0${i+1} / ${role}</span><strong>${esc(node)}</strong><small>${esc(sub)}</small></div>${i<2 ? `<div class="path-arrow ${classifyEdge(edges[i]) === 'allowed' ? 'allowed' : (classifyEdge(edges[i]) === 'denied' ? 'denied' : '')}" aria-hidden="true">${classifyEdge(edges[i]) === 'denied' ? '⊣' : '→'}</div>` : ''}`;
+  }).join('');
+  if (nodes[1] === '—') byId('path-flow').innerHTML = `<div class="path-node compromised"><span class="node-index">ORIGIN</span><strong>${esc(selectedOrigin)}</strong><small>Selected security type</small></div><div class="path-arrow">→</div><div class="path-node"><span class="node-index">ANALYSIS</span><strong>No transition</strong><small>No settypeid edge reported</small></div>`;
+}
+
+function renderEvidenceLayers(scenario, originDetails) {
+  const rows = originDetails.receipts || [];
+  const completed = rows.filter(r => r.syscall_outcome).length;
+  const correlated = rows.filter(r => r.evidence_state === 'OBSERVED_AND_CORRELATED').length;
+  const staticOnly = rows.filter(r => r.evidence_state === 'STATIC_ONLY').length;
+  const hasSyscall = completed > 0;
+  const states = [
+    ['01','Static reachability','Policy graph prediction · no target execution implied', `${originDetails.nodes?.length || 0} nodes`, 'info'],
+    ['02','Independent syscall probe','KPROBE_JSON outcome and errno classification', `${completed} receipts`, hasSyscall ? 'ok' : 'warn'],
+    ['03','PID-correlated kernel event','SECPOLEV_JSON matched to the probe process', `${correlated} correlated`, correlated ? 'ok' : 'warn']
+  ];
+  byId('evidence-layers').innerHTML = states.map(r => `<div class="layer"><span class="layer-no">${r[0]}</span><div><strong>${r[1]}</strong><small>${r[2]}</small></div><span class="layer-state">${r[3]}</span></div>`).join('');
+}
+
+function renderMetrics(scenario) {
+  const c = scenario.completeness || {};
+  const probes = `${number(c.probes_completed)}/${number(c.probes_total)}`;
+  const complete = c.result === 'COMPLETE';
+  const metrics = [
+    ['Probe coverage', probes, `${complete ? 'All scheduled probes completed' : 'Capture is not complete'}`, complete ? 'acid' : 'amber'],
+    ['Kernel-correlated', number(c.kernel_events_correlated), 'PID-linked security events', 'blue'],
+    ['Dropped events', number(c.dropped_events), 'secpolev dropped-event counter', c.dropped_events === 0 ? 'acid' : 'red'],
+    ['Mismatches', number(c.mismatches), 'Probe / witness disagreement', c.mismatches === 0 ? 'acid' : 'red']
+  ];
+  byId('overview-metrics').innerHTML = metrics.map(m => `<article class="metric ${m[3]}"><div class="metric-label">${m[0]}</div><strong class="metric-value">${esc(m[1])}</strong><div class="metric-sub">${esc(m[2])}</div></article>`).join('');
+}
+
+function evidenceBadge(stateName) {
+  if (stateName === 'OBSERVED_AND_CORRELATED') return badge('CORRELATED','ok');
+  if (stateName === 'SYSCALL_ONLY_UNOBSERVABLE') return badge('SYSCALL ONLY','warn');
+  return badge('STATIC ONLY','info');
+}
+function syscallLabel(r) {
+  if (r.syscall_outcome == null) return 'Not probed';
+  return `${r.syscall_outcome}${r.syscall_errno == null ? '' : ` · ${r.syscall_errno}`}`;
+}
+function witnessLabel(r) { return r.kernel_witness_verdict || 'Unobservable'; }
+function receiptRow(r, source='overview') {
+  const mismatch = !!r.mismatch;
+  const denied = r.syscall_outcome === 'DENY' || r.kernel_witness_verdict === 'DENIED';
+  const id = `${source}-${r.receipt_id}`;
+  const open = state.expandedReceipt === id;
+  const transition = `${r.origin} → ${r.target}`;
+  return `<tr class="receipt-row ${open ? 'selected' : ''}" data-receipt="${esc(id)}" tabindex="0" aria-expanded="${open}">
+    <td class="table-code">${esc(r.receipt_id)}</td><td><span class="table-code">${esc(transition)}</span><br><span class="muted">${esc(r.op)} · hop ${esc(r.hop)}</span></td>
+    <td>${esc(r.static_prediction || '—')}</td><td>${esc(syscallLabel(r))}</td><td>${esc(witnessLabel(r))}</td>
+    <td>${mismatch ? badge('MISMATCH','danger') : evidenceBadge(r.evidence_state)}</td></tr>
+    <tr><td colspan="6" style="padding:0;border-top:0"><div class="raw-panel ${open ? 'open' : ''}" id="raw-${esc(id)}">
+      <div class="raw-label">Probe receipt · ${esc(r.receipt_id)}</div><pre>${esc(r.syscall_raw || 'No KPROBE_JSON line recorded for this operation.')}</pre>
+      <div class="raw-label" style="display:block;margin-top:10px">Kernel witness · line ${esc(r.kernel_witness_line ?? '—')}</div><pre>${esc(r.kernel_witness_raw || 'No correlated SECPOLEV_JSON line recorded.')}</pre>
+      <div class="raw-label" style="display:block;margin-top:10px">Classification: ${esc(r.evidence_state || 'UNKNOWN')} · static ${esc(r.static_prediction || '—')} · syscall ${esc(r.syscall_classification || r.syscall_outcome || '—')} · witness ${esc(r.kernel_witness_verdict || '—')}</div>
+    </div></td></tr>`;
+}
+function receiptMatches(r) {
+  const q = state.receiptQuery.trim().toLowerCase();
+  const hay = [r.receipt_id,r.origin,r.op,r.target,r.evidence_state,r.syscall_outcome,r.kernel_witness_verdict].join(' ').toLowerCase();
+  if (q && !hay.includes(q)) return false;
+  if (state.receiptFilter === 'correlated' && r.evidence_state !== 'OBSERVED_AND_CORRELATED') return false;
+  if (state.receiptFilter === 'static' && r.evidence_state !== 'STATIC_ONLY') return false;
+  if (state.receiptFilter === 'denied' && r.syscall_outcome !== 'DENY' && r.kernel_witness_verdict !== 'DENIED') return false;
+  if (state.receiptFilter === 'mismatch' && !r.mismatch) return false;
+  return true;
+}
+function attachReceiptEvents(container) {
+  container.querySelectorAll('[data-receipt]').forEach(row => {
+    const toggle = () => { state.expandedReceipt = state.expandedReceipt === row.dataset.receipt ? null : row.dataset.receipt; renderAllReceipts(); };
+    row.addEventListener('click', toggle);
+    row.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
+  });
+}
+function renderAllReceipts() {
+  const originDetails = currentOrigin();
+  const receipts = (originDetails.receipts || []).filter(receiptMatches);
+  byId('overview-receipts').innerHTML = receipts.length ? receipts.map(r => receiptRow(r,'overview')).join('') : `<tr><td colspan="6"><div class="empty-state">No receipts match the current filter.</div></td></tr>`;
+  byId('receipt-count').textContent = `${receipts.length} of ${(originDetails.receipts || []).length} receipts · select a row for raw serial evidence`;
+  attachReceiptEvents(byId('overview-receipts'));
+  const blastRows = originDetails.receipts || [];
+  byId('blast-receipts').innerHTML = blastRows.length ? blastRows.map(r => `<tr><td class="table-code">${esc(r.receipt_id)}</td><td>${esc(r.op)}</td><td class="table-code">${esc(r.target)}</td><td>${esc(r.hop)}</td><td>${esc(r.static_prediction)}</td><td>${esc(syscallLabel(r))}</td><td>${esc(witnessLabel(r))}</td><td>${evidenceBadge(r.evidence_state)}</td></tr>`).join('') : `<tr><td colspan="8"><div class="empty-state">No receipt rows for this origin.</div></td></tr>`;
+  byId('blast-receipt-total').textContent = `${blastRows.length} receipts`;
+}
+byId('receipt-search').addEventListener('input', ev => { state.receiptQuery = ev.target.value; renderAllReceipts(); });
+byId('receipt-filters').querySelectorAll('button').forEach(button => button.addEventListener('click', () => {
+  state.receiptFilter = button.dataset.filter;
+  byId('receipt-filters').querySelectorAll('button').forEach(b => b.classList.toggle('active', b === button));
+  renderAllReceipts();
+}));
+
+function renderBlast() {
+  const s = currentScenario();
+  const origins = Object.keys(s.origins || {}).sort();
+  if (!origins.includes(state.origin)) state.origin = s.selected_origin || origins[0] || 'ivi_ui_t';
+  byId('origin-select').innerHTML = origins.map(name => `<option value="${esc(name)}" ${name === state.origin ? 'selected' : ''}>${esc(name)}</option>`).join('');
+  const details = currentOrigin();
+  const nodes = details.nodes || [];
+  byId('blast-node-count').textContent = `${nodes.length} nodes`;
+  byId('blast-node-list').innerHTML = nodes.length ? nodes.slice().sort((a,b) => (a.ring || 0) - (b.ring || 0)).map(n => {
+    const type = n.reach_mechanism === 'origin' ? 'ORIGIN' : n.reach_mechanism || 'REACHABLE';
+    const sink = n.is_sink ? badge('SINK','warn') : badge('NODE','info');
+    return `<div class="layer"><span class="layer-no">R${esc(n.ring ?? 0)}</span><div><strong>${esc(n.name)}</strong><small>${esc(type)} · hop ${esc(n.hop ?? 0)}${n.abilities?.length ? ` · ${esc(n.abilities.join(', '))}` : ''}</small></div><span class="layer-state">${sink}</span></div>`;
+  }).join('') : `<div class="empty-state">No reachable nodes returned for this origin.</div>`;
+  const chainCount = (details.escalation_chains || []).length;
+  const stats = [
+    ['Reachable types', number(details.reachable_types_count),'in this static origin model'],
+    ['Escalation chains', number(chainCount),'transitive settypeid path(s)'],
+    ['Reachable sinks', number((details.reachable_sinks || []).length),'security-relevant target(s)']
+  ];
+  byId('blast-stats').innerHTML = stats.map(x => `<div class="mini-stat"><span>${x[0]}</span><strong>${x[1]}</strong><small>${x[2]}</small></div>`).join('');
+  byId('origin-select').onchange = ev => { state.origin = ev.target.value; state.expandedReceipt = null; renderAll(); };
+  renderAllReceipts();
+}
+
+function renderRemediation() {
+  const r = DATA.remediation;
+  const metrics = [
+    ['Chains before', number(r.before_escalation_chains),'static model'],
+    ['Cut edges', number(r.cut_edges.length),'selected by weighted min-cut'],
+    ['Chains after', number(r.after_escalation_chains),'rewritten policy model'],
+    ['Cut weight', number(r.total_cut_weight),'optimization objective']
+  ];
+  byId('remediation-metrics').innerHTML = metrics.map((m,i) => `<article class="metric ${i===2 && r.verified_zero_escalation ? 'acid' : ''}"><div class="metric-label">${m[0]}</div><strong class="metric-value">${m[1]}</strong><div class="metric-sub">${m[2]}</div></article>`).join('');
+  byId('remediation-verified').textContent = r.verified_zero_escalation ? 'STATIC CHECK · ZERO CHAINS' : 'REVIEW REQUIRED';
+  byId('cut-edge-list').innerHTML = (r.cut_edges || []).length ? r.cut_edges.map(edge => `<div class="cut-edge"><div><strong>${esc(edge.source)} → ${esc(edge.target)}</strong><br><small>${esc((edge.kinds || []).join(', '))} · selected cut edge</small></div><span class="status-tag danger">weight ${esc(edge.weight)}</span></div>`).join('') : '<div class="empty-state">No cut edge was required.</div>';
+  const preservation = [
+    ['Review edges preserved', number(r.preserved_review_edges), 'Non-escalation review relationships'],
+    ['Privilege clauses narrowed', number((r.pruned_gain_priv || []).length), 'gain_priv declarations reviewed'],
+    ['Policy file modified', 'No', 'This interface displays a preview only']
+  ];
+  byId('preservation-list').innerHTML = preservation.map((x,i) => `<div class="layer"><span class="layer-no">0${i+1}</span><div><strong>${x[0]}</strong><small>${x[2]}</small></div><span class="layer-state">${x[1]}</span></div>`).join('');
+  const diff = r.unified_diff || '(No diff was generated.)';
+  byId('remediation-diff').innerHTML = diff.split('\n').map(line => `<span class="${line.startsWith('+') && !line.startsWith('+++') ? 'diff-line-add' : (line.startsWith('-') && !line.startsWith('---') ? 'diff-line-del' : '')}">${esc(line)}</span>`).join('\n');
+}
+byId('copy-diff').addEventListener('click', async () => {
+  const text = DATA.remediation.unified_diff || '';
+  try { await navigator.clipboard.writeText(text); byId('copy-diff').textContent = 'Copied'; }
+  catch { byId('copy-diff').textContent = 'Copy unavailable'; }
+  setTimeout(() => { byId('copy-diff').textContent = 'Copy diff'; }, 1700);
+});
+
+function renderBuild() {
+  const b = DATA.build_doctor || {};
+  const s = b.summary || {};
+  const vals = [
+    ['Analysis status', s.status || '—', 'No blocking diagnostics', s.status === 'PASS' ? 'acid' : 'red'],
+    ['Errors', number(s.errors), 'Blocking findings', s.errors === 0 ? 'acid' : 'red'],
+    ['Warnings', number(s.warnings), 'Review before image build', s.warnings ? 'amber' : 'acid'],
+    ['Sections found', number((b.sections_found || []).length), 'Parsed build sections', 'blue']
+  ];
+  byId('build-summary').innerHTML = vals.map(v => `<div class="metric ${v[3]}"><div class="metric-label">${v[0]}</div><strong class="metric-value">${esc(v[1])}</strong><div class="metric-sub">${v[2]}</div></div>`).join('');
+  const diagnostics = b.diagnostics || [];
+  byId('diagnostic-count').textContent = `${diagnostics.length} diagnostics`;
+  byId('diagnostic-table').innerHTML = diagnostics.map(d => {
+    const kind = d.severity === 'ERROR' ? 'danger' : (d.severity === 'WARNING' ? 'warn' : 'info');
+    return `<tr><td class="table-code">${esc(d.rule_id)}</td><td>${badge(d.severity,kind)}</td><td>${esc(d.category)}</td><td class="mono">${esc(d.file || b.build_file || '—')}:${esc(d.line ?? '—')}</td><td><div class="diag-message"><strong>${esc(d.message)}</strong><small>${esc(d.remediation || 'Review the referenced build and policy inputs.')}</small></div></td></tr>`;
+  }).join('') || '<tr><td colspan="5"><div class="empty-state">No diagnostics were returned.</div></td></tr>';
+}
+
+function renderIpc() {
+  const deadlock = DATA.ipc.deadlock || {};
+  const healthy = DATA.ipc.healthy || {};
+  const candidate = (deadlock.deadlock_candidates || [])[0];
+  const nodes = candidate?.cycle_nodes || [];
+  const cycle = nodes.length > 1 ? `${nodes[0]} ↔ ${nodes[1]}` : 'No cycle candidate returned';
+  const deadlockHTML = `<article class="graph-card"><div class="panel-kicker">Constructed scenario</div><h3>Observed wait-for cycle</h3><p>Two participants wait on each other in the explicit test graph.</p><div class="cycle-visual"><span class="cycle-node">${esc(nodes[0] || 'svc_a:tid1')}</span><span class="cycle-arrow">↔</span><span class="cycle-node">${esc(nodes[1] || 'svc_b:tid1')}</span></div><div class="edge-list">${(candidate?.edges || []).map(e => `<div class="edge-item"><span>${esc(e.src_node)} → ${esc(e.dst_node)}</span><span>chan ${esc(e.channel_id)}</span></div>`).join('')}</div><div class="callout warning"><span class="callout-mark">!</span><span>${esc(candidate?.explanation || 'No SCC explanation was returned.')}</span></div></article>`;
+  const healthyEdges = healthy.edges || [];
+  const healthyHTML = `<article class="graph-card"><div class="panel-kicker">Capture-derived scenario</div><h3>ADAS interaction graph</h3><p>Observed graph extracted from the committed ADAS QEMU capture; no wait-for SCC was reported in this scenario.</p><div class="split-stat"><div class="mini-stat"><span>Nodes</span><strong>${number(healthy.node_count)}</strong><small>graph entities</small></div><div class="mini-stat"><span>Edges</span><strong>${number(healthy.edge_count)}</strong><small>observed relations</small></div><div class="mini-stat"><span>Cycle</span><strong>${healthy.deadlock_detected ? 'Yes' : 'No'}</strong><small>in this graph only</small></div></div><div class="edge-list">${healthyEdges.slice(0,8).map(e => `<div class="edge-item"><span>${esc(e.src_node)} → ${esc(e.dst_node)}</span><span>${esc(e.relation)}</span></div>`).join('')}</div></article>`;
+  byId('ipc-cards').innerHTML = deadlockHTML + healthyHTML;
+  byId('ipc-disclaimer').textContent = deadlock.disclaimer || healthy.disclaimer || 'Scenario-scoped graph analysis only.';
+}
+
+function renderTarget() {
+  const t = DATA.target || {};
+  const processes = t.processes || [];
+  const events = t.slog2_events || [];
+  const metrics = [
+    ['Processes', number(t.process_count), 'inventory entries'],
+    ['Slog events', number(events.length), 'retained in this snapshot'],
+    ['CPU', fmt(t.cpu_percent), 'not collected'],
+    ['Free memory', fmt(t.memory_free_kb), 'not collected']
+  ];
+  byId('target-metrics').innerHTML = metrics.map(m => `<article class="metric blue"><div class="metric-label">${m[0]}</div><strong class="metric-value" style="font-size:${m[1].length>8?'17px':'24px'}">${esc(m[1])}</strong><div class="metric-sub">${m[2]}</div></article>`).join('');
+  byId('process-count').textContent = `${processes.length} rows`;
+  byId('process-table').innerHTML = processes.map(p => `<tr><td class="table-code">${esc(p.pid)}</td><td class="table-code">${esc(p.name || 'unknown')}</td><td class="table-code">${esc(p.secpol_type || '—')}</td><td>${p.threads == null ? '<span class="null-value">Not captured</span>' : esc(p.threads)}</td><td>${p.priority == null ? '<span class="null-value">Not captured</span>' : `${esc(p.priority)} / ${esc(p.scheduling || '—')}`}</td><td>${esc(p.state || '—')}</td></tr>`).join('');
+  const metadata = [
+    ['Target', t.target_name || '—'], ['Transport', t.transport || '—'], ['Evidence level', t.evidence_level || '—'], ['QNX version', t.qnx_version || '—'], ['Architecture', t.arch || '—'], ['Captured at', t.captured_at_utc || '—'], ['Uptime', fmt(t.uptime_sec)]
+  ];
+  byId('target-metadata').innerHTML = metadata.map((m,i) => `<div class="layer"><span class="layer-no">0${i+1}</span><div><strong>${m[0]}</strong><small>${esc(m[1])}</small></div></div>`).join('');
+  byId('slog-count').textContent = `${events.length} events`;
+  byId('slog-table').innerHTML = events.map(e => `<tr><td class="table-code">${esc(e.timestamp)}</td><td>${esc(e.severity)}</td><td class="table-code">${esc(e.process)}</td><td class="table-code">${esc(e.pid)}</td><td>${esc(e.message)}</td></tr>`).join('');
+}
+
+function eventDetail(ev) {
+  const payload = ev.payload || {};
+  return payload.label || (payload.result ? `${payload.result} · ${payload.probes_completed}/${payload.probes_total} probes` : (payload.status ? `${payload.status} · ${payload.warnings} warnings` : 'Event recorded'));
+}
+function renderWitness() {
+  const w = DATA.witness || {};
+  const events = w.events || [];
+  const artifacts = w.artifacts_sha256 || {};
+  const reviewState = w.review?.state || 'UNKNOWN';
+  const summary = [
+    ['Hash chain',w.chain_valid ? 'VALID' : 'INVALID',w.chain_valid ? 'Integrity check passed' : 'Integrity check failed'],
+    ['Human review',reviewState,'Separate approval gate'],
+    ['Events',number(events.length),'Recorded in this chain'],
+    ['Head hash',(w.head_hash || '—').slice(0,16) + '…','SHA-256 prefix']
+  ];
+  byId('witness-summary').innerHTML = summary.map((m,i) => `<div class="hash-block"><span>${m[0]}</span><strong style="color:${i===0 && w.chain_valid ? 'var(--acid)' : (i===1 && reviewState!=='ACCEPTED' ? 'var(--amber)' : 'var(--ink)')}">${esc(m[1])}</strong><small>${esc(m[2])}</small></div>`).join('');
+  const reasons = w.not_ready_reasons || [];
+  byId('witness-readiness').innerHTML = `<span class="callout-mark">!</span><span><strong>Review gate not satisfied.</strong> ${esc(reasons.join('; ') || `Human review state: ${reviewState}`)}. A valid hash chain does not grant release approval.</span>`;
+  byId('witness-event-count').textContent = `${events.length} events`;
+  byId('hash-chain').innerHTML = events.map((ev,i) => `${i ? '<span class="hash-link">→</span>' : ''}<div class="hash-node"><b>${esc(ev.event_type)}</b><span>#${esc(ev.seq)} · ${esc((ev.event_hash || '').slice(0,10))}</span></div>`).join('');
+  byId('witness-table').innerHTML = events.map(ev => `<tr><td class="table-code">${esc(ev.seq)}</td><td class="mono">${esc(ev.timestamp_utc)}</td><td>${esc(ev.event_type)}</td><td>${esc(eventDetail(ev))}</td><td class="table-code">${esc((ev.event_hash || '').slice(0,16))}…</td></tr>`).join('');
+  byId('artifact-table').innerHTML = Object.entries(artifacts).map(([label,hash]) => `<tr><td class="table-code">${esc(label)}</td><td class="table-code">${esc(hash)}</td></tr>`).join('');
+  byId('witness-disclaimer').textContent = w.disclaimer || 'A hash chain detects later mutation but does not independently authenticate capture origin or timestamp.';
+}
+
+function renderAll() {
+  renderHeader();
+  renderScenarioButtons();
+  const scenario = currentScenario();
+  const origin = currentOrigin();
+  renderMetrics(scenario);
+  renderPath(scenario, origin);
+  renderEvidenceLayers(scenario, origin);
+  renderAllReceipts();
+  renderBlast();
+  renderRemediation();
+  renderBuild();
+  renderIpc();
+  renderTarget();
+  renderWitness();
+}
+
+async function fetchJson(url) {
+  const response = await fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+  return response.json();
+}
+function applyBlastResponse(scenario, report) {
+  scenario.completeness = report.completeness;
+  scenario.policy_hash = report.policy_hash;
+  scenario.selected_origin = report.selected_origin || scenario.selected_origin;
+  scenario.origins = {};
+  for (const [name, details] of Object.entries(report.origins || {})) {
+    scenario.origins[name] = {
+      reachable_types_count: details.reachable_types_count || 0,
+      reachable_sinks: details.reachable_sinks || [],
+      escalation_chains: details.escalation_chains || [],
+      nodes: details.nodes || [], receipts: details.receipts || []
+    };
+  }
+}
+async function refreshScenarioFromApi(scenario) {
+  try {
+    const params = new URLSearchParams({ policy_path: scenario.policy_path, ifs_path: scenario.ifs_path, log_path: scenario.log_path, expected_probes_path: scenario.expected_probes_path });
+    const report = await fetchJson(`/api/blast?${params.toString()}`);
+    applyBlastResponse(scenario, report);
+  } catch (error) {
+    console.warn('Scenario refresh failed; retaining verified snapshot.', error);
+  }
+}
+async function activateLiveApi() {
+  if (!location.protocol.startsWith('http:') && !location.protocol.startsWith('https:')) return;
+  try {
+    const health = await fetchJson('/api/health');
+    if (health.mode !== 'LIVE_API') return;
+    const [remediation, build, deadlock, healthy, witness, target] = await Promise.all([
+      fetchJson('/api/remediate'),
+      fetchJson('/api/build-doctor'),
+      fetchJson('/api/ipc?source=circular_msgsend_deadlock'),
+      fetchJson('/api/ipc?source=qnx-adas-live'),
+      fetchJson('/api/witness?target=ADAS_12svc_blast'),
+      fetchJson('/api/target?profile=qemu-m3-capture')
+    ]);
+    DATA.remediation = {
+      ...DATA.remediation,
+      cut_edges: remediation.cut_edges || [], before_chains: remediation.before_chains || [], after_chains: remediation.after_chains || [], unified_diff: remediation.unified_diff || '',
+      already_clean: remediation.already_clean || false, verified_zero_escalation: remediation.verified_zero_escalation || false,
+      before_escalation_chains: remediation.before_escalation_chains || 0, after_escalation_chains: remediation.after_escalation_chains || 0,
+      total_cut_weight: remediation.total_cut_weight || 0, preserved_review_edges: remediation.preserved_review_edges || 0, pruned_gain_priv: remediation.pruned_gain_priv || []
+    };
+    DATA.build_doctor = build;
+    DATA.ipc = { deadlock, healthy };
+    DATA.witness = witness;
+    DATA.target = target;
+    await refreshScenarioFromApi(currentScenario());
+    state.apiMode = true;
+    renderAll();
+  } catch (error) {
+    console.warn('Live API unavailable; displaying committed snapshot.', error);
+  }
+}
+
+renderAll();
+activateLiveApi();
+</script>
+</body>
+</html>

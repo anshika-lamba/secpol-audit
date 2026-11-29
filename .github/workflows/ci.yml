@@ -23,8 +23,8 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install secpol-audit with dev dependencies
-        run: pip install -e ".[dev]"
+      - name: Install secpol-audit with dev and web dependencies
+        run: pip install -e ".[dev,web]"
 
       - name: Run full pytest suite
         run: pytest -v
@@ -150,6 +150,24 @@ jobs:
           assert res["before_escalation_chains"] == 1
           assert res["after_escalation_chains"] == 0
           print("secpol-audit fix smoke-test passed (0 escalation chains verified)")
+          PY
+
+      - name: Generate and validate the offline engineering workbench
+        run: |
+          python harness/generate_dashboard.py
+          python - <<'PY'
+          from pathlib import Path
+          web = Path("web-dashboard/index.html").read_text(encoding="utf-8")
+          pages = Path("docs/workbench.html").read_text(encoding="utf-8")
+          landing = Path("docs/index.html").read_text(encoding="utf-8")
+          assert web == pages
+          assert "Policy Assurance Workbench" in web
+          assert "OBSERVED_AND_CORRELATED" in web
+          assert "NOT_REVIEWED" in web
+          assert "https://cdn." not in web and "https://fonts.googleapis.com" not in web
+          assert "See the path." in landing and "Verify the block." in landing
+          assert 'href="./workbench.html"' in landing
+          print(f"Offline workbench generated and matched ({len(web)} bytes); product landing validated")
           PY
 
       - name: Lock real stock QNX 8.0 secpolgenerate policy into parser & check
