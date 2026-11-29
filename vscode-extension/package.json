@@ -16,6 +16,7 @@
   "contributes": {
     "commands": [
       { "command": "secpolAudit.analyzePolicy", "title": "secpol-audit: Analyze Active QNX Policy (.secpol)" },
+      { "command": "secpolAudit.explorePaths", "title": "secpol-audit: Explore Privilege Paths" },
       { "command": "secpolAudit.runBuildDoctor", "title": "secpol-audit: Run Build Doctor (.build / .ifs)" },
       { "command": "secpolAudit.previewRemediation", "title": "secpol-audit: Preview Min-Cut Remediation Diff" },
       { "command": "secpolAudit.configureMcp", "title": "secpol-audit: Configure MCP Server" },
