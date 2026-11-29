@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from harness.generate_dashboard import build_dashboard_payload
+from harness.generate_dashboard import _relativize_paths, build_dashboard_payload
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -40,6 +40,30 @@ def test_dashboard_scenarios_retain_runtime_evidence_boundaries() -> None:
     assert m0["escalation_chains"] == []
     assert any(r["evidence_state"] == "OBSERVED_AND_CORRELATED" for r in m3["receipts"])
     assert any(r["evidence_state"] == "STATIC_ONLY" for r in m3["receipts"])
+
+
+def test_dashboard_embeds_the_shared_policy_analysis_contract() -> None:
+    from secpol_audit.service import SecpolPlatformService
+
+    payload = build_dashboard_payload(ROOT)
+    scenarios = {item["id"]: item for item in payload["scenarios"]}
+    service = SecpolPlatformService(ROOT)
+    for scenario_id, scenario in scenarios.items():
+        analysis = scenario["policy_analysis"]
+        expected = service.analyze_policy(
+            ROOT / scenario["policy_path"],
+            ifs_path=ROOT / scenario["ifs_path"],
+        )
+        # Dashboard payloads intentionally strip machine-specific workspace
+        # prefixes. Normalize the independently generated service result in
+        # exactly the same way before comparing the shared contract.
+        assert analysis == _relativize_paths(expected, ROOT)
+
+    m3 = scenarios["M3_blast_escalate"]["policy_analysis"]
+    m0 = scenarios["M0_blast_clean"]["policy_analysis"]
+    assert any(path["chain"] == "ivi_ui_t -> diag_helper_t -> can_hal_t"
+               for path in m3["escalation_chains"])
+    assert m0["escalation_chains"] == []
 
 
 def test_dashboard_snapshot_does_not_leak_workspace_absolute_paths() -> None:
