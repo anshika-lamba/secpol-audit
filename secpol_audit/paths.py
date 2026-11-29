@@ -317,11 +317,19 @@ def analyze_paths(
                         )
                     )
 
-    # 3. `default_spawn_type` rules: ESCALATION edge
+    # 3. `default_spawn_type` only has an effective spawn consequence when
+    # the source type is granted the spawn ability (possibly via default_rules).
+    spawn_enabled_types = {
+        type_name
+        for type_name, specs in abilities_by_type.items()
+        if any(spec.name == "spawn" for spec, _via in specs)
+    }
     for srule in policy.default_spawn_rules:
         src_list = policy.expand_subject(srule.src_type, allow_default_rules=False)
         dst_list = policy.expand_subject(srule.dst_type, allow_default_rules=False)
         for concrete_src, via_attr in src_list:
+            if concrete_src not in spawn_enabled_types:
+                continue
             for concrete_dst, _ in dst_list:
                 if concrete_src not in policy.types or concrete_dst not in policy.types:
                     continue
