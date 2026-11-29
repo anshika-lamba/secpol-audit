@@ -533,8 +533,8 @@ _MAX_INCLUDE_FILES = 128
 _MAX_INCLUDE_BYTES = 8 * 1024 * 1024
 
 
-def _buildfile_brace_delta(line: str) -> int:
-    """Count structural braces while ignoring quoted/escaped braces and comments."""
+def _buildfile_brace_delta(line: str, *, inside_block: bool) -> int:
+    """Count structural braces; inline-file contents do not treat # as a comment."""
     quote: str | None = None
     delta = 0
     i = 0
@@ -543,17 +543,18 @@ def _buildfile_brace_delta(line: str) -> int:
         if ch == "\\" and i + 1 < len(line):
             i += 2
             continue
-        if quote is not None:
-            if ch == quote:
-                quote = None
-            i += 1
-            continue
-        if ch in ('"', "'"):
-            quote = ch
-            i += 1
-            continue
-        if ch == "#" and (i == 0 or line[i - 1].isspace()):
-            break
+        if not inside_block:
+            if quote is not None:
+                if ch == quote:
+                    quote = None
+                i += 1
+                continue
+            if ch in ('"', "'"):
+                quote = ch
+                i += 1
+                continue
+            if ch == "#" and (i == 0 or line[i - 1].isspace()):
+                break
         if ch == "{":
             delta += 1
         elif ch == "}":
@@ -740,7 +741,7 @@ def parse_ifs_file(path: str | Path) -> IfsIR:
                         child_commands, child_has_script = visit(resolved)
                         children_by_line.setdefault(line_no, []).extend(child_commands)
                         own_ir.has_startup_script = own_ir.has_startup_script or child_has_script
-                brace_depth = max(0, brace_depth + _buildfile_brace_delta(raw_line))
+                brace_depth = max(0, brace_depth + _buildfile_brace_delta(raw_line, inside_block=brace_depth > 0))
 
             merged: list[IfsCommand] = []
             for line_no in range(1, len(lines) + 1):
