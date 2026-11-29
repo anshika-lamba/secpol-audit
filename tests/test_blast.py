@@ -357,6 +357,8 @@ def test_kprobe_stage_separates_settypeid_policy_denial_from_spawn_setup_failure
     assert attr_error.classification == "SETUP_FAILURE"
     settypeid_denial = parse("settypeid", 13)
     assert settypeid_denial.classification == "DENY_POLICY"
+    # QNX applies the requested type at posix_spawn: EPERM is the
+    # operation-level ability denial; unrelated spawn errors are setup failures.
     spawn_denial = parse("spawn", 1)
     assert spawn_denial.classification == "DENY_ABILITY"
     spawn_setup_error = parse("spawn", 2)

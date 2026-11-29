@@ -79,6 +79,7 @@ Live QNX 8.0 x86_64 TCG images are built and booted via `.github/workflows/qemu-
 | **Static privilege analysis** | `secpol_audit/parser_secpol.py`, `secpol_audit/blast.py`, `evidence/blast/` |
 | **Native QNX telemetry** | `qnx_demo/secpol_sentry.c` (`secpolev_wait_event()`, `secpolev_get_pid()`) |
 | **Process-level transition evidence** | `evidence/qemu_logs/M3_sentry_escalate.log` (329 events: 327 OK, 2 DENIED, 0 dropped); `evidence/qemu_logs/M0_sentry_clean.log` (281 events: 278 OK, 3 DENIED, 0 dropped) |
-| **Resource-manager security enforcement** | `qnx_demo/kprobe.c` (`secpol_resmgr_attach()`), `evidence/blast/M0_blast_completeness.json`, `evidence/blast/M3_blast_completeness.json` (12/12 PID-correlated in the historical captures; the committed logs predate `SECPOLEV_POLICY_ID`, so the strengthened verifier intentionally reports them as `PARTIAL`, not `COMPLETE`) |
+| **Resource-manager security enforcement** | `qnx_demo/kprobe.c` (`secpol_resmgr_attach()`), `evidence/blast/M0_blast_completeness.json`, `evidence/blast/M3_blast_completeness.json` (fresh QNX 8.0 QEMU TCG captures; 12/12 probes PID-correlated, 0 dropped, 0 mismatches, `COMPLETE`) |
+| **ADAS policy-model verification** | `evidence/adas_blast/` (vulnerable and fixed policy runs; 16/16 probes PID-correlated each, 0 dropped, 0 mismatches, `COMPLETE`) |
 | **Remediation** | `qnx_demo/mutants/M3_sentry_escalate.secpol` vs. `qnx_demo/mutants/M0_sentry_clean.secpol` + raw QEMU logs |
 | **Reproducibility** | `harness/verify_offline.py`, `harness/run_qemu.sh`, `.github/workflows/ci.yml`, `.github/workflows/qemu-sentry.yml`, `evidence/MANIFEST.json` |

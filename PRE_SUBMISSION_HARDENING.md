@@ -2,8 +2,12 @@
 
 ## Source and scope
 
-This package is based on the uploaded repository snapshot at commit
-`d75a632b0ee49052ce80e0c42b19900043417ce1`.
+This package starts from the uploaded repository snapshot at commit
+`d75a632b0ee49052ce80e0c42b19900043417ce1` and incorporates the verified
+follow-up fixes from repository commit
+`a6b4f653b7693f01468e8c2328485a1f505021ea` (including QNX `posix_spawn`
+`EPERM` classification and shell-safe CI assertions), plus the evidence refresh
+from main commit `3073abf788667026773c25880f725e8622ecda94`.
 
 The work is a focused trust-and-correctness pass. It does not redesign the
 QNX architecture or add unrelated product features.
@@ -54,27 +58,36 @@ QNX architecture or add unrelated product features.
 
 | Check | Result |
 |---|---:|
-| `python -m pytest -q` | **257 passed** |
+| `python -m pytest -q` | **258 passed** |
 | Host Kprobe parser compile (`gcc -Wall -Wextra -Werror`) | **Passed** |
 | `harness/verify_offline.py` against committed QEMU logs | **5/5 MATCH** |
 | `harness/verify_offline.py --fixtures` | **5/5 MATCH** |
 | Python bytecode compilation (`compileall`) | **Passed** |
 | CLI fixed-policy check | **PASS, 0 findings** |
 | Real M0 `verify-events` replay | **PASS, 0 findings** |
+| Fresh M0 + M3 QNX blast evidence | **2/2 COMPLETE (12/12 correlated each)** |
+| Fresh ADAS vulnerable + fixed evidence | **2/2 COMPLETE (16/16 correlated each)** |
+| Evidence manifest log SHA-256 | **12/12 matched** |
+| Mutant policy SHA-256 | **10/10 matched** |
 
-The current local runtime is Python 3.13. The repository's CI matrix includes
-Python 3.10 and 3.12, but those interpreters were not separately available for
-local execution in this pass.
+The current local runtime is Python 3.13. In addition, GitHub Actions CI run
+`46216640147` passed on both Python 3.10 and 3.12 at main commit
+`3073abf788667026773c25880f725e8622ecda94`. The QNX live workflow run
+`46214638026` passed at evidence source commit `a6b4f653b7693f01468e8c2328485a1f505021ea`,
+including QNX SDP 8.0 installation, QNX `qcc` build, QEMU TCG boots for the
+sentry, 12-probe blast, 16-probe ADAS, and `secpolgenerate` capture.
 
 ## Explicit limitations
 
-- QNX SDP 8.0 tools (`qcc`, `secpolcompile`, `mkifs`) and `qemu-system-x86_64`
-  are not installed in this environment. The QNX-specific C translation units
-  were therefore **not freshly cross-compiled or booted here**. The host parser
-  C unit test is not a substitute for that check.
-- The committed historical blast logs predate the new policy-ID marker and
-  intentionally report `PARTIAL`. A fresh QNX 8.0/QEMU run is required to
-  regenerate current `COMPLETE` evidence with the tightened contract.
+- QNX SDP 8.0 tools (`qcc`, `secpolcompile`, `mkifs`) and `qemu-system-x86_64` are
+  not installed in this local container. The fresh QNX build and boots were
+  performed by the successful GitHub Actions QNX run cited above, not locally
+  reproduced in this container.
+- The fresh QNX 8.0 captures are QEMU x86_64 TCG runs, not physical hardware.
+- The supplemental evidence archive did not contain five unchanged QEMU logs
+  listed in its manifest. Those five were retained from the repository ZIP and
+  independently matched against the refreshed manifest hashes; all 12 listed
+  log hashes and all 10 policy hashes match the final package.
 - SHA-256 values in the evidence manifest detect file drift relative to the
   manifest; they do not cryptographically authenticate capture origin or time.
 

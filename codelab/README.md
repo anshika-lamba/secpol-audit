@@ -106,7 +106,7 @@ secpol-audit blast qnx_demo/mutants/M3_blast_escalate.secpol \
   --expected-probes-file qnx_demo/blast_expected_probes.json
 ```
 
-Use the fresh log produced by Step 4 (`qnx_demo/build/blast/`), not the older checked-in `evidence/blast/` captures. Those historical captures predate `SECPOLEV_POLICY_ID`; the hardened verifier therefore preserves their 12/12 correlation result but downgrades completeness to `PARTIAL` rather than claiming `COMPLETE`.
+Use the fresh log produced by Step 4 (`qnx_demo/build/blast/`) when following the live workflow. The checked-in `evidence/blast/` captures are also fresh QNX 8.0 QEMU TCG runs and include `SECPOLEV_POLICY_ID`; their 12/12 probe matrices are independently correlated and report `COMPLETE`.
 
 `secpol-audit` separates three evidence states:
 - `STATIC_ONLY`: predicted from `.secpol`, not probed on target.
