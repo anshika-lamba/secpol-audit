@@ -336,7 +336,7 @@ def _parse_script_command(
             on_user=None,
             executable="secpolpush",
             executable_path=head,
-            is_builtin=True,
+            is_builtin=False,
             background=background,
         )
 
