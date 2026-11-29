@@ -14,12 +14,13 @@ The problem is compositional: a policy can look reasonable one rule at a time wh
 - **[Hands-on QNX 8.0 Codelab](https://anshika-lamba.github.io/secpol-audit/codelab/)** — build, probe, observe, audit, remediate, and verify a resource-manager policy.
 - **[Submission narrative](docs/SUBMISSION.md)** — problem, contribution, demonstration, evidence, verification, and limitations.
 - **[Design system and accessibility notes](docs/DESIGN_SYSTEM.md)** — product art direction, spatial topology enhancement, responsive behavior, reduced-motion fallback, and frontend verification.
+- **[Build parser scope and trust boundaries](docs/BUILD_PARSER_SCOPE.md)** — mkifs include expansion, startup-command classification, workspace confinement, and explicit static-analysis limitations.
 
 ## What it does
 
 ### 1. Static policy and boot-wiring analysis
 
-The host-side engine parses QNX `.secpol` and `.ifs` inputs, models type transitions, and follows transitive privilege paths. It reports issues such as `settypeid` escalation chains, untyped IFS services, launch ordering before `secpolpush`, undefined security types, and risky `allow_attach` / path-space combinations. Findings are deterministic and include source locations where available.
+The host-side engine parses QNX `.secpol` and `.ifs` inputs, models type transitions, and follows transitive privilege paths. It reports issues such as `settypeid` escalation chains, untyped IFS services, launch ordering before `secpolpush`, undefined security types, and risky `allow_attach` / path-space combinations. Explicit mkifs `[+include]` buildfiles are expanded in order with source-file provenance; unsupported variable/search-path includes fail closed. Newly added `allow_attach` and `allow_link` permissions are included in semantic policy diffs. Findings are deterministic and include source locations where available.
 
 ### 2. Independent runtime probes
 
