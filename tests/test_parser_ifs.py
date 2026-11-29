@@ -200,6 +200,8 @@ def test_parse_ifs_file_expands_nested_mkifs_includes_in_place(tmp_path: Path) -
     )
     ir = parse_ifs_file(root)
     assert [c.executable for c in ir.commands] == ["secpolpush", "grandchildd", "childd", "rootd"]
+    assert ir.commands[0].is_builtin is False
+    assert ir.commands[0].is_secpolpush is True
     assert [Path(c.span.file).name for c in ir.commands] == [
         "root.build", "grandchild.build", "child.build", "root.build"
     ]
