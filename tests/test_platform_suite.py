@@ -283,3 +283,19 @@ def test_fastapi_live_api_endpoints_and_security() -> None:
         raise AssertionError("Expected HTTPException(400) on path traversal")
     except HTTPException as exc:
         assert exc.status_code == 400
+
+
+def test_build_doctor_preserves_comma_separated_attribute_values_and_reports_static_confidence(tmp_path: Path) -> None:
+    build = tmp_path / "comma.build"
+    build.write_text(
+        "[virtual=x86_64,bios +compress]\n"
+        "startup-x86\n"
+        "[+script] startup-script = {\n"
+        "  display_msg ready\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    report = analyze_build_file(build)
+    assert "BD-006" not in {diagnostic.rule_id for diagnostic in report.diagnostics}
+    assert all(diagnostic.category != "COMPILER_CONFIRMED" for diagnostic in report.diagnostics)
+    assert all(diagnostic.category in {"STATIC_ANALYSIS", "HEURISTIC"} for diagnostic in report.diagnostics)
