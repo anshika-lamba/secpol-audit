@@ -613,6 +613,52 @@ def _include_path_from_line(raw_line: str, source: Path, line_no: int) -> tuple[
     return None, mode_change
 
 
+
+
+def _include_options_from_line(
+    raw_line: str, source: Path, line_no: int
+) -> tuple[bool | None, bool | None, list[Path] | None]:
+    """Return one-shot optional, global optional change, and one-shot/global search paths."""
+    stripped = raw_line.strip()
+    match = _BUILD_ATTR_LINE_RE.match(stripped)
+    if not match:
+        return None, None, None
+    attrs, rest = match.groups()
+    tokens = attrs.split()
+    plus_optional = "+optional" in tokens
+    minus_optional = "-optional" in tokens
+    if plus_optional and minus_optional:
+        raise ParseDiagnostic(
+            "UNSUPPORTED_CONSTRUCT",
+            "Conflicting +optional and -optional attributes on one mkifs line",
+            SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
+        )
+    one_shot_optional = (True if plus_optional else False) if rest else None
+    global_optional_change = (True if plus_optional else False) if not rest and (plus_optional or minus_optional) else None
+
+    search_token = next((token for token in tokens if token.startswith("search=")), None)
+    search_paths: list[Path] | None = None
+    if search_token is not None:
+        value = search_token.split("=", 1)[1]
+        expanded = os.path.expanduser(os.path.expandvars(value))
+        if "$" in expanded:
+            raise ParseDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                f"Variable-based mkifs search path '{value}' cannot be resolved statically",
+                SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
+            )
+        search_paths = [Path(part).expanduser() for part in expanded.split(":") if part]
+    return one_shot_optional, global_optional_change, search_paths
+
+
+def _default_mkifs_search_paths() -> list[Path]:
+    """Use the host's MKIFS_PATH when present, as mkifs does by default."""
+    raw = os.environ.get("MKIFS_PATH", "")
+    if not raw:
+        return []
+    return [Path(os.path.expanduser(os.path.expandvars(part))) for part in raw.split(os.pathsep) if part]
+
+
 def parse_ifs_file(
     path: str | Path, *, workspace_root: str | Path | None = None
 ) -> IfsIR:
@@ -645,6 +691,8 @@ def parse_ifs_file(
     seen: set[Path] = set()
     budget = {"files": 0, "bytes": 0}
     include_mode = {"enabled": False}
+    optional_mode = {"enabled": False}
+    global_search_paths = _default_mkifs_search_paths()
 
     def visit(current: Path) -> tuple[list[IfsCommand], bool]:
         current = current.resolve()
@@ -718,8 +766,15 @@ def parse_ifs_file(
             for line_no, raw_line in enumerate(lines, start=1):
                 if brace_depth == 0:
                     include_path, mode_change = _include_path_from_line(raw_line, current, line_no)
+                    one_shot_optional, optional_change, one_shot_search_paths = _include_options_from_line(
+                        raw_line, current, line_no
+                    )
                     if mode_change is not None:
                         include_mode["enabled"] = mode_change
+                    if optional_change is not None:
+                        optional_mode["enabled"] = optional_change
+                    if one_shot_search_paths is not None and not _BUILD_ATTR_LINE_RE.match(raw_line.strip()).group(2).strip():
+                        global_search_paths = one_shot_search_paths
                     # In global include mode, each subsequent file-spec line is
                     # included until [-include]. Attribute-only lines are not paths.
                     if include_path is None and include_mode["enabled"]:
@@ -750,10 +805,26 @@ def parse_ifs_file(
                                 f"Variable-based mkifs include path '{include_path}' cannot be resolved statically",
                                 SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
                             )
-                        candidate = Path(include_path).expanduser()
-                        candidates = [candidate] if candidate.is_absolute() else [Path.cwd() / candidate, current.parent / candidate]
+                        expanded_include = os.path.expanduser(os.path.expandvars(include_path))
+                        if "$" in expanded_include:
+                            raise ParseDiagnostic(
+                                "UNSUPPORTED_CONSTRUCT",
+                                f"Variable-based mkifs include path '{include_path}' cannot be resolved statically",
+                                SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
+                            )
+                        candidate = Path(expanded_include)
+                        if candidate.is_absolute():
+                            candidates = [candidate]
+                        else:
+                            effective_search = one_shot_search_paths if one_shot_search_paths is not None else global_search_paths
+                            candidates = [Path.cwd() / candidate]
+                            candidates.extend(search_dir / candidate for search_dir in effective_search)
+                            candidates.append(current.parent / candidate)
                         resolved = next((item.resolve() for item in candidates if item.is_file()), None)
                         if resolved is None:
+                            optional = one_shot_optional if one_shot_optional is not None else optional_mode["enabled"]
+                            if optional:
+                                continue
                             raise ParseDiagnostic(
                                 "PARSE_ERROR",
                                 f"mkifs [+include] file not found: '{include_path}'",
