@@ -98,3 +98,30 @@ try {
 } finally {
   await fallbackBrowser.close();
 }
+
+const workbenchBrowser = await chromium.launch({ headless: true });
+try {
+  const page = await workbenchBrowser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  await page.goto(pathToFileURL(resolve("docs/workbench.html")).href, { waitUntil: "load" });
+  // Scenario controls live on the Overview page, not inside Blast Analysis.
+  // M3 is the default scenario; inspect it first, then switch to M0 on Overview.
+  await page.locator('[data-page="blast"]').click();
+  const vulnerable = await page.locator("#shared-analysis-paths").innerText();
+  console.log("M3 shared-analysis paths:", JSON.stringify(vulnerable));
+  assert(vulnerable.includes("ivi_ui_t") && vulnerable.includes("diag_helper_t") && vulnerable.includes("can_hal_t"),
+    "M3 workbench does not render all three nodes of the shared two-hop escalation path");
+  assert((await page.locator("#shared-analysis-source").innerText()).includes("STATIC SNAPSHOT"),
+    "M3 shared analysis is not labeled as a static snapshot");
+  await page.locator('[data-page="overview"]').click();
+  await page.locator('#scenario-options [data-scenario="M0_blast_clean"]').click();
+  await page.locator('[data-page="blast"]').click();
+  const hardened = await page.locator("#shared-analysis-paths").innerText();
+  assert(hardened.includes("No static escalation paths"),
+    "M0 workbench does not render the clean no-escalation state");
+  await checkNoPageErrors(page, errors, "Workbench shared-analysis");
+  console.log("PASS: workbench renders M3 two-hop path and M0 clean state across scenario changes");
+} finally {
+  await workbenchBrowser.close();
+}
