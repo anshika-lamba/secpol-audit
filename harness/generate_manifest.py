@@ -43,7 +43,7 @@ def build_manifest(
     evidence_dir: Path | None = None,
     policies_dir: Path | None = None,
     images_dir: Path | None = None,
-    build_command: str = "make -C qnx_demo sentry-images blast-images secpolgen-image",
+    build_command: str = "make -C qnx_demo sentry-images blast-images adas-blast-images secpolgen-image",
 ) -> dict[str, Any]:
     ev_dir = evidence_dir or (REPO_ROOT / "evidence")
     pol_dir = policies_dir or (REPO_ROOT / "qnx_demo" / "mutants")
@@ -87,8 +87,15 @@ def main(argv: list[str] | None = None) -> int:
         default=REPO_ROOT / "evidence" / "MANIFEST.json",
         help="Output manifest path (default: evidence/MANIFEST.json)",
     )
+    parser.add_argument("--evidence-dir", type=Path, default=None, help="Directory tree containing captured logs")
+    parser.add_argument("--policies-dir", type=Path, default=None, help="Directory containing source .secpol policies")
+    parser.add_argument("--images-dir", type=Path, default=None, help="Directory containing built .ifs images")
     args = parser.parse_args(argv)
-    manifest = build_manifest()
+    manifest = build_manifest(
+        evidence_dir=args.evidence_dir,
+        policies_dir=args.policies_dir,
+        images_dir=args.images_dir,
+    )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {args.out}")
