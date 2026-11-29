@@ -8,6 +8,7 @@ interactive systems-engineering dashboard.
 from __future__ import annotations
 
 import argparse
+from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
@@ -110,9 +111,12 @@ def create_app(workspace_root: str | Path) -> FastAPI:
     @app.get("/", response_class=HTMLResponse)
     def index() -> str:
         dash = svc.workspace_root / "web-dashboard" / "index.html"
-        if not dash.is_file():
-            raise HTTPException(status_code=404, detail="web-dashboard/index.html not generated")
-        return dash.read_text(encoding="utf-8")
+        if dash.is_file():
+            return dash.read_text(encoding="utf-8")
+        try:
+            return files("secpol_audit").joinpath("assets", "fallback_dashboard.html").read_text(encoding="utf-8")
+        except (FileNotFoundError, ModuleNotFoundError) as exc:
+            raise HTTPException(status_code=404, detail="No workspace dashboard or packaged fallback is available") from exc
 
     return app
 
