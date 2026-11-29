@@ -10,7 +10,7 @@ from typing import Any, TextIO
 
 from secpol_audit.service import SecpolPlatformService, WorkspaceSecurityError, redact_secrets
 
-PROTOCOL_VERSION = "2024-11-05"
+PROTOCOL_VERSION = "2025-06-18"
 SERVER_INFO = {"name": "secpol-audit-mcp", "version": "1.0.0"}
 MAX_OUTPUT_CHARS = 64_000
 
@@ -177,11 +177,20 @@ class SecpolMcpServer:
         self.service = SecpolPlatformService(workspace_root)
         self.initialized = False
 
-    def _bound_json(self, obj: Any) -> str:
+    def _bounded_result(self, obj: Any) -> dict[str, Any]:
+        """Return redacted, valid structured JSON while enforcing the response bound."""
         raw = redact_secrets(json.dumps(obj, indent=2, sort_keys=True))
         if len(raw) > MAX_OUTPUT_CHARS:
-            return raw[:MAX_OUTPUT_CHARS] + "\n... [TRUNCATED]"
-        return raw
+            return {
+                "truncated": True,
+                "message": "Result exceeded the MCP structured-output limit; narrow the requested scope.",
+                "original_chars": len(raw),
+            }
+        value = json.loads(raw)
+        return value if isinstance(value, dict) else {"value": value}
+
+    def _bound_json(self, obj: Any) -> str:
+        return json.dumps(self._bounded_result(obj), indent=2, sort_keys=True)
 
     def _call_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         if name == "list_policies":
@@ -220,7 +229,12 @@ class SecpolMcpServer:
             res = self.service.build_witness_from_manifest()
         else:
             raise KeyError(f"Unknown MCP tool '{name}'")
-        return {"content": [{"type": "text", "text": self._bound_json(res)}], "isError": False}
+        structured = self._bounded_result(res)
+        return {
+            "content": [{"type": "text", "text": json.dumps(structured, indent=2, sort_keys=True)}],
+            "structuredContent": structured,
+            "isError": False,
+        }
 
     def _read_resource(self, uri: str) -> dict[str, Any]:
         if uri == "secpol://workspace/policies":
