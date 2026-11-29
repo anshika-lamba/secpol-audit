@@ -61,6 +61,10 @@ Build Doctor findings are static diagnostics. Their category is
 for a future check that actually invokes the QNX compiler. A Build Doctor
 PASS is not a substitute for a successful QNX `mkifs` build.
 
+The policy-diff command also reports newly added and removed `allow_attach`
+and `allow_link` grants in both structured output and the human-readable CLI
+summary. Added grants participate in the privilege-expansion exit gate.
+
 ## Validation contract
 
 The host test suite covers nested and global includes, in-place ordering,
