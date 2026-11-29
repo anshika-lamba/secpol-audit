@@ -397,3 +397,42 @@ def test_malformed_embedded_or_trailing_kernel_policy_id_fails_closed() -> None:
     assert _extract_kernel_policy_id("SECPOLEV_POLICY_ID: 42\n") == 42
     assert _extract_kernel_policy_id("prefix SECPOLEV_POLICY_ID: 42\n") is None
     assert _extract_kernel_policy_id("SECPOLEV_POLICY_ID: 42 trailing\n") is None
+
+
+
+def test_duplicate_same_pid_probe_identity_fails_closed() -> None:
+    """No causal attribution when repeated identical probes cannot be disambiguated."""
+    policy = parse_secpol_file(M3_SECPOL)
+    log = """\
+KPROBE_JSON:{"origin":"ivi_ui_t","op":"settypeid","target":"diag_helper_t","target_id":2,"pid":4242,"ret":0,"outcome":"ALLOW","errno":0,"stage":"spawn"}
+SECPOLEV_JSON:{"ts_ns":100,"pid":4242,"verdict":"OK","proc":"proc/boot/kprobe","type":"ivi_ui_t","kind":"ability","ability":"settypeid","root":false,"range":[2,2]}
+KPROBE_JSON:{"origin":"ivi_ui_t","op":"settypeid","target":"diag_helper_t","target_id":2,"pid":4242,"ret":0,"outcome":"ALLOW","errno":0,"stage":"spawn"}
+SECPOLEV_JSON:{"ts_ns":200,"pid":4242,"verdict":"OK","proc":"proc/boot/kprobe","type":"ivi_ui_t","kind":"ability","ability":"settypeid","root":false,"range":[2,2]}
+SECPOLEV_STATS: ok=2 denied=0 dropped=0
+"""
+    report = analyze_blast(policy, log_text=log, log_path="<duplicate-same-pid>")
+    matching = [
+        r for r in report.all_receipts
+        if r.origin == "ivi_ui_t" and r.op == "settypeid" and r.target == "diag_helper_t"
+        and r.syscall_line is not None
+    ]
+    assert len(matching) == 2
+    assert all(r.evidence_state == STATE_SYSCALL_ONLY_UNOBSERVABLE for r in matching)
+    assert all(r.kernel_witness_line is None for r in matching)
+
+
+def test_unique_same_pid_probe_still_correlates() -> None:
+    policy = parse_secpol_file(M3_SECPOL)
+    log = """\
+KPROBE_JSON:{"origin":"ivi_ui_t","op":"settypeid","target":"diag_helper_t","target_id":2,"pid":4243,"ret":0,"outcome":"ALLOW","errno":0,"stage":"spawn"}
+SECPOLEV_JSON:{"ts_ns":100,"pid":4243,"verdict":"OK","proc":"proc/boot/kprobe","type":"ivi_ui_t","kind":"ability","ability":"settypeid","root":false,"range":[2,2]}
+SECPOLEV_STATS: ok=1 denied=0 dropped=0
+"""
+    report = analyze_blast(policy, log_text=log, log_path="<unique-same-pid>")
+    receipt = next(
+        r for r in report.all_receipts
+        if r.origin == "ivi_ui_t" and r.op == "settypeid" and r.target == "diag_helper_t"
+        and r.syscall_line is not None
+    )
+    assert receipt.evidence_state == STATE_OBSERVED_AND_CORRELATED
+    assert receipt.kernel_witness_line is not None
