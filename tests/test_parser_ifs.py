@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from secpol_audit.ir import ParseDiagnostic
+from secpol_audit.checks import run_ifs_checks
 from secpol_audit.parser_ifs import parse_ifs_file, parse_ifs_text
 
 
@@ -229,3 +230,24 @@ def test_parse_ifs_file_does_not_mistake_normal_attribute_file_for_include(tmp_p
     )
     ir = parse_ifs_file(root)
     assert [command.executable for command in ir.commands] == ["app"]
+
+
+def test_include_stream_order_not_per_file_line_numbers_controls_pre_secpolpush(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    child = tmp_path / "child.build"
+    root.write_text(
+        "[+include] child.build\n"
+        "[+script] root-script = {\n"
+        "  secpolpush /etc/secpol.bin\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    child.write_text(
+        "[+script] child-script = {\n"
+        "  on -T child_t /proc/boot/childd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    ir = parse_ifs_file(root)
+    findings = run_ifs_checks(ir)
+    assert any(f.rule_id == "PRE_SECPOLPUSH_LAUNCH" for f in findings)
