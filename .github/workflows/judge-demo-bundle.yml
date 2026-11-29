@@ -1,0 +1,79 @@
+name: Judge Demo Evidence Bundle
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install package and dashboard dependencies
+        run: pip install -e ".[dev,web]"
+
+      - name: Verify committed QNX evidence
+        run: |
+          output="$(make verify-offline)"
+          echo "$output"
+          count="$(echo "$output" | grep -c '| MATCH$')"
+          test "$count" -eq 5
+          ! echo "$output" | grep -qE 'MISMATCH|SKIPPED'
+
+      - name: Generate the offline workbench
+        run: python harness/generate_dashboard.py
+
+      - name: Assemble judge-facing evidence bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          bundle="dist/secpol-audit-judge-demo"
+          mkdir -p "$bundle"/{docs,evidence}
+          cp README.md LICENSE "$bundle/"
+          cp docs/index.html docs/workbench.html docs/blast-explorer.html "$bundle/docs/"
+          cp docs/JUDGE_DEMO.md docs/SUBMISSION.md docs/COMPETITIVE_PARITY.md "$bundle/docs/"
+          cp -a docs/codelab "$bundle/docs/"
+          cp evidence/MANIFEST.json "$bundle/evidence/"
+          cp -a evidence/qemu_logs evidence/blast evidence/adas_blast evidence/secpolgenerate "$bundle/evidence/"
+          cat > "$bundle/START_HERE.txt" <<'EOF'
+          secpol-audit judge demo evidence bundle
+
+          1. Open docs/index.html for the product overview.
+          2. Open docs/workbench.html for the offline engineering workbench.
+          3. Read docs/JUDGE_DEMO.md for the timed walkthrough.
+          4. Raw QNX QEMU captures and their manifest are under evidence/.
+
+          Evidence scope: QNX Neutrino 8.0 under QEMU x86_64 TCG.
+          These files are committed captures, not a fresh target boot performed
+          by this packaging workflow. See docs/SUBMISSION.md for limitations.
+          EOF
+          printf 'Source commit: %s\n' "$GITHUB_SHA" > "$bundle/BUILD_INFO.txt"
+          printf 'Packaging workflow run: %s\n' "$GITHUB_RUN_ID" >> "$bundle/BUILD_INFO.txt"
+          printf 'Evidence capture date in manifest: %s\n' "$(python -c 'import json; print(json.load(open("evidence/MANIFEST.json"))["capture_date"])')" >> "$bundle/BUILD_INFO.txt"
+          (
+            cd "$bundle"
+            find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+          )
+          cd dist
+          zip -qr secpol-audit-judge-demo.zip secpol-audit-judge-demo
+          sha256sum secpol-audit-judge-demo.zip > secpol-audit-judge-demo.zip.sha256
+
+      - name: Upload downloadable judge bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: secpol-audit-judge-demo-${{ github.sha }}
+          path: |
+            dist/secpol-audit-judge-demo.zip
+            dist/secpol-audit-judge-demo.zip.sha256
+            dist/secpol-audit-judge-demo/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 30
