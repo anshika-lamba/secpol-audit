@@ -692,7 +692,7 @@ def _include_options_from_line(
                 f"Variable-based mkifs search path '{value}' cannot be resolved statically",
                 SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
             )
-        search_paths = [Path(part).expanduser() for part in expanded.split(":") if part]
+        search_paths = [Path(part).expanduser() for part in expanded.split(os.pathsep if os.pathsep != ":" else ":") if part]
     return one_shot_optional, global_optional_change, search_paths
 
 
@@ -709,10 +709,10 @@ def parse_ifs_file(
 ) -> IfsIR:
     """Parse a QNX 8.0 buildfile and recursively process [+include] buildfiles.
 
-    Includes are expanded in-place, matching mkifs stream order. Resolution is
-    deliberately limited to explicit paths relative to the including buildfile
-    or the current working directory; variable/search-path expansion is rejected
-    rather than silently omitting startup commands.
+    Includes are expanded in-place, matching mkifs stream order. Resolution
+    checks the working directory, explicit search paths, MKIFS_PATH, and the
+    including file's directory. Defined host variables are expanded; unresolved
+    variables and unsupported conditional/rootdir forms fail closed.
     """
     root = Path(path).expanduser()
     if not root.exists():
