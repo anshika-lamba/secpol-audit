@@ -195,7 +195,7 @@ def _is_audited_service_command(cmd: IfsCommand) -> bool:
     """
     if cmd.is_builtin or cmd.is_secpolpush:
         return False
-    if not cmd.is_on and not cmd.background and cmd.executable in {"echo", "pidin"}:
+    if not cmd.is_on and not cmd.background and cmd.executable in {"echo", "pidin", "sleep"}:
         return False
     return True
 
