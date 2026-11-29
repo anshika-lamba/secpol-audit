@@ -44,7 +44,9 @@ not apply a workspace boundary because it is intended for local developer use.
 QNX 8.0 documents four mkifs startup-script internal commands:
 `display_msg`, `procmgr_symlink`, `reopen`, and `waitfor`. Other commands
 such as `sleep`, `echo`, and `pidin` are external executables, not mkifs
-internals. The parser preserves that distinction. Foreground `echo` and
+internals. `secpolpush` is also an external executable, but it has a dedicated
+policy-load role and is excluded from ordinary daemon identity checks. The
+parser preserves the internal/external distinction. Foreground `echo` and
 `pidin` are treated as transient diagnostic utilities by the service-identity
 check; when backgrounded or launched through `on`, they are audited as
 processes. Foreground `sleep` is treated as a blocking utility rather than a
@@ -65,9 +67,10 @@ Build Doctor findings are static diagnostics. Their category is
 for a future check that actually invokes the QNX compiler. A Build Doctor
 PASS is not a substitute for a successful QNX `mkifs` build.
 
-The policy-diff command also reports newly added and removed `allow_attach`
-and `allow_link` grants in both structured output and the human-readable CLI
-summary. Added grants participate in the privilege-expansion exit gate.
+The policy-diff command reports added/removed `allow_attach` and `allow_link`
+grants, privileged channel-connect changes, custom class permissions, and
+privilege-chain changes in structured and human-readable output. New privileged
+grants participate in the privilege-expansion exit gate.
 
 ## Validation contract
 
