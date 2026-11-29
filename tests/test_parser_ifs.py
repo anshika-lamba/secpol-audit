@@ -215,3 +215,16 @@ def test_parse_ifs_file_fails_closed_on_unresolved_variable_include(tmp_path: Pa
     root.write_text("[+include] " + "$" + "{QNX_TARGET}/etc/child.build\n", encoding="utf-8")
     with pytest.raises(ParseDiagnostic, match="cannot be resolved statically"):
         parse_ifs_file(root)
+
+
+def test_parse_ifs_file_does_not_mistake_normal_attribute_file_for_include(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    root.write_text(
+        "[uid=0] /proc/boot/app=/host/build/app\n"
+        "[+script] startup-script = {\n"
+        "  on -T app_t /proc/boot/app\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    ir = parse_ifs_file(root)
+    assert [command.executable for command in ir.commands] == ["app"]
