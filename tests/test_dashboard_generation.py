@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from harness.generate_dashboard import build_dashboard_payload
+from harness.generate_dashboard import _relativize_paths, build_dashboard_payload
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,9 +51,13 @@ def test_dashboard_embeds_the_shared_policy_analysis_contract() -> None:
     for scenario_id, scenario in scenarios.items():
         analysis = scenario["policy_analysis"]
         expected = service.analyze_policy(
-            scenario["policy_path"], ifs_path=scenario["ifs_path"]
+            ROOT / scenario["policy_path"],
+            ifs_path=ROOT / scenario["ifs_path"],
         )
-        assert analysis == expected
+        # Dashboard payloads intentionally strip machine-specific workspace
+        # prefixes. Normalize the independently generated service result in
+        # exactly the same way before comparing the shared contract.
+        assert analysis == _relativize_paths(expected, ROOT)
 
     m3 = scenarios["M3_blast_escalate"]["policy_analysis"]
     m0 = scenarios["M0_blast_clean"]["policy_analysis"]
