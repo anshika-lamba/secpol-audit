@@ -203,10 +203,10 @@ def _parse_on_command(
             continue
 
         if tok == "-T":
-            if idx + 1 >= n or tokens[idx + 1].startswith("-"):
+            if idx + 1 >= n or tokens[idx + 1].startswith("-") or not tokens[idx + 1].strip():
                 raise ParseDiagnostic(
                     "PARSE_ERROR",
-                    "Flag '-T' in 'on' command requires a security type argument",
+                    "Flag '-T' in 'on' command requires a non-empty security type argument",
                     span,
                 )
             on_type = tokens[idx + 1]
@@ -232,6 +232,26 @@ def _parse_on_command(
         # Allow combined short flags like `-ds` if all chars are known boolean flags
         if len(tok) > 2 and all(f"-{c}" in ON_BOOL_FLAGS for c in tok[1:]):
             idx += 1
+            continue
+
+        # Allow combined boolean + trailing argument flag like `-dT mytype` or `-du 25:25`
+        if (
+            len(tok) > 2
+            and all(f"-{c}" in ON_BOOL_FLAGS for c in tok[1:-1])
+            and f"-{tok[-1]}" in ON_ARG_FLAGS
+        ):
+            tail_flag = f"-{tok[-1]}"
+            if idx + 1 >= n or (tail_flag == "-T" and (tokens[idx + 1].startswith("-") or not tokens[idx + 1].strip())):
+                raise ParseDiagnostic(
+                    "PARSE_ERROR",
+                    f"Flag '{tail_flag}' in 'on' command requires a non-empty argument",
+                    span,
+                )
+            if tail_flag == "-T":
+                on_type = tokens[idx + 1]
+            elif tail_flag == "-u":
+                on_user = tokens[idx + 1]
+            idx += 2
             continue
 
         raise ParseDiagnostic(
@@ -374,7 +394,7 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
     script_open_line = 0
     script_open_col = 1
     pending_script_attr = False
-    in_other_block = False
+    other_block_depth = 0
 
     i = 0
     total = len(lines)
@@ -388,9 +408,21 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
                 i += 1
                 continue
 
-            if in_other_block:
-                if "}" in stripped:
-                    in_other_block = False
+            if other_block_depth > 0:
+                q_ch: str | None = None
+                for ch in stripped:
+                    if q_ch is not None:
+                        if ch == q_ch:
+                            q_ch = None
+                        continue
+                    if ch == "#":
+                        break
+                    if ch in ('"', "'"):
+                        q_ch = ch
+                    elif ch == "{":
+                        other_block_depth += 1
+                    elif ch == "}":
+                        other_block_depth = max(0, other_block_depth - 1)
                 i += 1
                 continue
 
@@ -458,8 +490,23 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
                     )
                 else:
                     # Other inline block like `boot = { ... }` or `/etc/foo = { ... }`
-                    if rhs.startswith("{") and "}" not in rhs[1:]:
-                        in_other_block = True
+                    if rhs.startswith("{"):
+                        depth = 0
+                        q_ch = None
+                        for ch in rhs:
+                            if q_ch is not None:
+                                if ch == q_ch:
+                                    q_ch = None
+                                continue
+                            if ch == "#":
+                                break
+                            if ch in ('"', "'"):
+                                q_ch = ch
+                            elif ch == "{":
+                                depth += 1
+                            elif ch == "}":
+                                depth = max(0, depth - 1)
+                        other_block_depth = depth
                     i += 1
                     continue
 
@@ -539,7 +586,7 @@ def parse_ifs_file(path: str | Path) -> IfsIR:
     p = Path(path)
     try:
         text = p.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise ParseDiagnostic(
             "PARSE_ERROR",
             f"Unable to read IFS file: {exc}",

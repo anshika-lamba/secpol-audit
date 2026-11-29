@@ -88,6 +88,22 @@ def _format_diff_text(res: PolicyDiffResult) -> str:
         lines.append(f"  + Added privileged abilities ({len(res.added_privileged_abilities)}):")
         for a in res.added_privileged_abilities:
             lines.append(f"      + {a['type']}: {a['ability']}")
+    if res.added_privileged_attaches:
+        lines.append(f"  + Added privileged attaches ({len(res.added_privileged_attaches)}):")
+        for a in res.added_privileged_attaches:
+            lines.append(f"      + {a['type']}: allow_attach {a['path']}")
+    if res.added_privileged_links:
+        lines.append(f"  + Added privileged links ({len(res.added_privileged_links)}):")
+        for l in res.added_privileged_links:
+            lines.append(f"      + {l['type']}: allow_link {l['path']}")
+    if res.added_privileged_channel_connects:
+        lines.append(f"  + Added privileged channel connects ({len(res.added_privileged_channel_connects)}):")
+        for c in res.added_privileged_channel_connects:
+            lines.append(f"      + {c['src']} -> {c['dst']} (channel connect)")
+    if res.added_class_permissions:
+        lines.append(f"  + Added custom class permissions ({len(res.added_class_permissions)}):")
+        for cp in res.added_class_permissions:
+            lines.append(f"      + {cp['src']} {cp['dst']}:{cp['class']} {cp['permission']}")
     if res.added_escalation_chains:
         lines.append(f"  + Added escalation chains ({len(res.added_escalation_chains)}):")
         for c in res.added_escalation_chains:

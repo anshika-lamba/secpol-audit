@@ -102,6 +102,10 @@ def _normalize_reason_key(reason: str) -> str:
         name = core.split(":", 1)[0]
         if name == "setuid":
             return "ability:setuid:0"
+        if name == "gain_priv" and ":" in core:
+            arg_str = core.split(":", 1)[1]
+            norm_args = ",".join(sorted(a.strip() for a in arg_str.split(",") if a.strip()))
+            return f"ability:gain_priv:{norm_args}"
         return f"ability:{name}"
     return reason
 
@@ -221,8 +225,8 @@ def analyze_paths(
 
     # Track direct settypeid pairs `(src, dst)` to validate `derive_type`
     settypeid_pairs: set[tuple[str, str]] = set()
-    seen_esc_keys: set[tuple[str, str, str, int]] = set()
-    seen_rev_keys: set[tuple[str, str, str, int]] = set()
+    seen_esc_keys: set[tuple[str, str, str, str, int]] = set()
+    seen_rev_keys: set[tuple[str, str, str, str, int]] = set()
 
     # 1. Ability-based edges (`settypeid` = ESCALATION, `channel_connect` = REVIEW_ONLY)
     for rule in policy.ability_rules:
@@ -232,12 +236,52 @@ def analyze_paths(
                     continue
                 for spec in rule.abilities:
                     if spec.name == "settypeid":
+                        if not spec.args:
+                            findings.append(
+                                Finding(
+                                    rule_id="UNRESTRICTED_SETTYPEID",
+                                    severity=Severity.CRITICAL,
+                                    message=(
+                                        f"Type '{concrete_src}' grants unrestricted 'settypeid' without target "
+                                        "subrange; process can transition to any declared security type"
+                                    ),
+                                    span=spec.span,
+                                    remediation=(
+                                        f"Restrict 'settypeid' on '{concrete_src}' to explicit target type(s), "
+                                        "e.g. 'settypeid:<target_type>'."
+                                    ),
+                                    metadata={"source": concrete_src, "ability": spec.canonical()},
+                                )
+                            )
+                            for concrete_dst in sorted(policy.types):
+                                if concrete_dst == concrete_src:
+                                    continue
+                                settypeid_pairs.add((concrete_src, concrete_dst))
+                                key = (concrete_src, concrete_dst, "settypeid", spec.span.file, spec.span.line)
+                                if key not in seen_esc_keys:
+                                    seen_esc_keys.add(key)
+                                    escalation_edges.append(
+                                        GraphEdge(
+                                            src=concrete_src,
+                                            dst=concrete_dst,
+                                            kind="ESCALATION",
+                                            mechanism="settypeid",
+                                            span=spec.span,
+                                            raw=rule.raw,
+                                            via_attribute=via_attr,
+                                        )
+                                    )
                         for target in spec.args:
-                            for concrete_dst, _ in policy.expand_subject(target, allow_default_rules=False):
+                            expanded_targets = (
+                                [(concrete_src, None)]
+                                if target == "self"
+                                else policy.expand_subject(target, allow_default_rules=False)
+                            )
+                            for concrete_dst, _ in expanded_targets:
                                 if concrete_dst not in policy.types:
                                     continue
                                 settypeid_pairs.add((concrete_src, concrete_dst))
-                                key = (concrete_src, concrete_dst, "settypeid", spec.span.line)
+                                key = (concrete_src, concrete_dst, "settypeid", spec.span.file, spec.span.line)
                                 if key not in seen_esc_keys:
                                     seen_esc_keys.add(key)
                                     escalation_edges.append(
@@ -261,7 +305,7 @@ def analyze_paths(
                             for concrete_dst, _ in expanded_targets:
                                 if concrete_dst not in policy.types:
                                     continue
-                                key = (concrete_src, concrete_dst, "channel_connect", spec.span.line)
+                                key = (concrete_src, concrete_dst, "channel_connect", spec.span.file, spec.span.line)
                                 if key not in seen_rev_keys:
                                     seen_rev_keys.add(key)
                                     review_edges.append(
@@ -285,7 +329,7 @@ def analyze_paths(
                 if concrete_src not in policy.types or concrete_dst not in policy.types:
                     continue
                 if (concrete_src, concrete_dst) in settypeid_pairs:
-                    key = (concrete_src, concrete_dst, "derive_type", drule.span.line)
+                    key = (concrete_src, concrete_dst, "derive_type", drule.span.file, drule.span.line)
                     if key not in seen_esc_keys:
                         seen_esc_keys.add(key)
                         escalation_edges.append(
@@ -325,7 +369,7 @@ def analyze_paths(
             for concrete_dst, _ in dst_list:
                 if concrete_src not in policy.types or concrete_dst not in policy.types:
                     continue
-                key = (concrete_src, concrete_dst, "default_spawn_type", srule.span.line)
+                key = (concrete_src, concrete_dst, "default_spawn_type", srule.span.file, srule.span.line)
                 if key not in seen_esc_keys:
                     seen_esc_keys.add(key)
                     escalation_edges.append(
@@ -355,7 +399,7 @@ def analyze_paths(
                     for concrete_dst, _ in expanded_dsts:
                         if concrete_dst not in policy.types:
                             continue
-                        key = (concrete_src, concrete_dst, "channel_connect", crule.span.line)
+                        key = (concrete_src, concrete_dst, "channel_connect", crule.span.file, crule.span.line)
                         if key not in seen_rev_keys:
                             seen_rev_keys.add(key)
                             review_edges.append(
@@ -381,7 +425,7 @@ def analyze_paths(
                         if target_t == concrete_src:
                             continue
                         if any(_attach_matches_link(ap_raw, lpath) for _, _, ap_raw, _ in target_attaches):
-                            key = (concrete_src, target_t, "allow_link", lrule.span.line)
+                            key = (concrete_src, target_t, "allow_link", lrule.span.file, lrule.span.line)
                             if key not in seen_rev_keys:
                                 seen_rev_keys.add(key)
                                 review_edges.append(
@@ -476,8 +520,12 @@ def analyze_paths(
         for path in raw_paths:
             is_strict_suffix = False
             plen = len(path.nodes)
+            only_gain_priv = all(r.startswith("ability:gain_priv") for r in path.sink_reasons)
             for other in all_node_tuples:
                 if len(other) > plen and other[-plen:] == path.nodes:
+                    is_strict_suffix = True
+                    break
+                if only_gain_priv and len(other) > plen and other[:plen] == path.nodes:
                     is_strict_suffix = True
                     break
             if not is_strict_suffix:

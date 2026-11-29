@@ -118,7 +118,9 @@ def tokenize_secpol(text: str, source_path: str) -> tuple[list[Token], list[str]
             while i < n:
                 c = text[i]
                 if c == "\\" and i + 1 < n:
-                    buf.append(text[i + 1])
+                    esc = text[i + 1]
+                    esc_map = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"', "'": "'"}
+                    buf.append(esc_map.get(esc, esc))
                     i += 2
                     col += 2
                     continue
@@ -202,13 +204,19 @@ class SecpolParser:
         source_path: str,
         *,
         base_dir: Path | None = None,
+        root_dir: Path | None = None,
         include_stack: tuple[Path, ...] = (),
+        seen_includes: set[Path] | None = None,
+        allow_external_includes: bool = False,
     ) -> None:
         self.tokens = tokens
         self.lines = lines
         self.source_path = source_path
         self.base_dir = base_dir
+        self.root_dir = root_dir if root_dir is not None else (base_dir.resolve() if base_dir is not None else None)
         self.include_stack = include_stack
+        self.seen_includes: set[Path] = seen_includes if seen_includes is not None else set(include_stack)
+        self.allow_external_includes = allow_external_includes
         self.pos = 0
 
     def peek(self, offset: int = 0) -> Token:
@@ -334,6 +342,14 @@ class SecpolParser:
             inc_path = anchor / inc_path
 
         resolved = inc_path.resolve()
+        if not self.allow_external_includes and self.root_dir is not None:
+            if not resolved.is_relative_to(self.root_dir):
+                raise ParseDiagnostic(
+                    "PARSE_ERROR",
+                    f"Include path '{inc_raw}' escapes policy root directory '{self.root_dir}'",
+                    self.span_of(start, end),
+                )
+
         if resolved in self.include_stack:
             chain = " -> ".join(str(p) for p in (*self.include_stack, resolved))
             raise ParseDiagnostic(
@@ -349,9 +365,13 @@ class SecpolParser:
                 self.span_of(start, end),
             )
 
+        if resolved in self.seen_includes:
+            return
+        self.seen_includes.add(resolved)
+
         try:
             inc_text = inc_path.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, UnicodeDecodeError) as exc:
             raise ParseDiagnostic(
                 "PARSE_ERROR",
                 f"Unable to read included policy file '{inc_path}': {exc}",
@@ -364,7 +384,10 @@ class SecpolParser:
             inc_lines,
             str(inc_path),
             base_dir=resolved.parent,
+            root_dir=self.root_dir,
             include_stack=self.include_stack + (resolved,),
+            seen_includes=self.seen_includes,
+            allow_external_includes=self.allow_external_includes,
         )
         child.parse(ir)
 
@@ -377,13 +400,13 @@ class SecpolParser:
         if name in ir.attributes:
             raise self.error(
                 "PARSE_ERROR",
-                f"Duplicate attribute declaration '{name}' (previously declared at line {ir.attributes[name].span.line})",
+                f"Duplicate attribute declaration '{name}' (previously declared at {ir.attributes[name].span.file} line {ir.attributes[name].span.line})",
                 name_tok,
             )
         if name in ir.types:
             raise self.error(
                 "PARSE_ERROR",
-                f"Conflicting declaration: '{name}' already declared as a type at line {ir.types[name].span.line}",
+                f"Conflicting declaration: '{name}' already declared as a type at {ir.types[name].span.file} line {ir.types[name].span.line}",
                 name_tok,
             )
 
@@ -412,13 +435,13 @@ class SecpolParser:
         if name in ir.types:
             raise self.error(
                 "PARSE_ERROR",
-                f"Duplicate type declaration '{name}' (previously declared at line {ir.types[name].span.line})",
+                f"Duplicate type declaration '{name}' (previously declared at {ir.types[name].span.file} line {ir.types[name].span.line})",
                 name_tok,
             )
         if name in ir.attributes:
             raise self.error(
                 "PARSE_ERROR",
-                f"Conflicting declaration: '{name}' already declared as an attribute at line {ir.attributes[name].span.line}",
+                f"Conflicting declaration: '{name}' already declared as an attribute at {ir.attributes[name].span.file} line {ir.attributes[name].span.line}",
                 name_tok,
             )
 
@@ -437,7 +460,7 @@ class SecpolParser:
         if name in ir.ranges:
             raise self.error(
                 "PARSE_ERROR",
-                f"Duplicate range declaration '{name}' (previously declared at line {ir.ranges[name].span.line})",
+                f"Duplicate range declaration '{name}' (previously declared at {ir.ranges[name].span.file} line {ir.ranges[name].span.line})",
                 name_tok,
             )
         ir.ranges[name] = RangeDecl(name=name, span=self.span_of(start, end))
@@ -458,7 +481,7 @@ class SecpolParser:
             raise self.error(
                 "PARSE_ERROR",
                 f"Duplicate custom ability declaration '{name}' "
-                f"(previously declared at line {ir.custom_abilities[name].span.line})",
+                f"(previously declared at {ir.custom_abilities[name].span.file} line {ir.custom_abilities[name].span.line})",
                 name_tok,
             )
         ir.custom_abilities[name] = CustomAbilityDecl(name=name, span=self.span_of(start, end))
@@ -476,7 +499,7 @@ class SecpolParser:
         if name in ir.classes:
             raise self.error(
                 "PARSE_ERROR",
-                f"Duplicate class declaration '{name}' (previously declared at line {ir.classes[name].span.line})",
+                f"Duplicate class declaration '{name}' (previously declared at {ir.classes[name].span.file} line {ir.classes[name].span.line})",
                 name_tok,
             )
 
@@ -1037,12 +1060,12 @@ def parse_secpol_text(
     return parser.parse()
 
 
-def parse_secpol_file(path: str | Path) -> PolicyIR:
+def parse_secpol_file(path: str | Path, *, allow_external_includes: bool = False) -> PolicyIR:
     """Read and parse a `.secpol` file into `PolicyIR`."""
     p = Path(path)
     try:
         text = p.read_text(encoding="utf-8")
-    except OSError as exc:
+    except (OSError, UnicodeDecodeError) as exc:
         raise ParseDiagnostic(
             "PARSE_ERROR",
             f"Unable to read policy file: {exc}",
@@ -1055,6 +1078,9 @@ def parse_secpol_file(path: str | Path) -> PolicyIR:
         lines,
         str(p),
         base_dir=resolved.parent,
+        root_dir=resolved.parent,
         include_stack=(resolved,),
+        seen_includes={resolved},
+        allow_external_includes=allow_external_includes,
     )
     return parser.parse()

@@ -86,7 +86,7 @@ A clean policy check exits `0`; policy findings exit `1`; command or parsing fai
 
 ## Reproduce the target demonstration
 
-A live rebuild requires QNX SDP 8.0 (`qcc`, `secpolcompile`, `mkifs`) and `qemu-system-x86_64`, together with a valid QNX development environment. The repository's live workflow is `.github/workflows/qemu-sentry.yml`.
+A live rebuild requires QNX SDP 8.0.2+ (`qcc`, `secpolcompile`, `mkifs`, and `libsecpolev` for `secpol_sentry.c`) and `qemu-system-x86_64`, together with a valid QNX development environment. The repository's live workflow is `.github/workflows/qemu-sentry.yml`.
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh

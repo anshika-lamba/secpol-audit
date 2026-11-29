@@ -7,6 +7,9 @@ interface ServiceFinding {
   rule_id?: string;
   severity?: string;
   line?: number;
+  col?: number;
+  end_col?: number;
+  location?: { line?: number; col?: number; end_col?: number };
   message?: string;
   remediation?: string;
 }
@@ -45,24 +48,31 @@ function runServiceJson(args: string[], cwd: string): Promise<Record<string, unk
   });
 }
 
-function renderSafeWebviewHtml(title: string, bodyText: string): string {
-  const nonce = crypto.randomBytes(16).toString("hex");
-  const escaped = bodyText
+function escapeHtml(raw: string): string {
+  return raw
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderSafeWebviewHtml(title: string, bodyText: string): string {
+  const nonce = crypto.randomBytes(16).toString("hex");
+  const escapedTitle = escapeHtml(title);
+  const escapedBody = escapeHtml(bodyText);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}';" />
-  <title>${title}</title>
+  <title>${escapedTitle}</title>
   <style nonce="${nonce}">
     body { font-family: var(--vscode-editor-font-family, monospace); padding: 16px; color: var(--vscode-editor-foreground); background: var(--vscode-editor-background); }
     pre { white-space: pre-wrap; word-break: break-word; line-height: 1.5; }
   </style>
 </head>
-<body><h2>${title}</h2><pre>${escaped}</pre></body>
+<body><h2>${escapedTitle}</h2><pre>${escapedBody}</pre></body>
 </html>`;
 }
 
@@ -85,8 +95,14 @@ export function activate(context: vscode.ExtensionContext): void {
         );
         const findings = (Array.isArray(res.findings) ? res.findings : []) as ServiceFinding[];
         const items = findings.map((f) => {
-          const line = Math.max(0, (f.line ?? 1) - 1);
-          const range = new vscode.Range(line, 0, line, 200);
+          const rawLine = f.location?.line ?? f.line ?? 1;
+          const line = Math.min(Math.max(0, rawLine - 1), Math.max(0, editor.document.lineCount - 1));
+          const lineLen = editor.document.lineAt(line).text.length;
+          const startCol = Math.max(0, (f.location?.col ?? f.col ?? 1) - 1);
+          const endCol = f.location?.end_col
+            ? Math.min(lineLen, Math.max(startCol + 1, f.location.end_col - 1))
+            : lineLen;
+          const range = new vscode.Range(line, Math.min(startCol, lineLen), line, endCol);
           const sev =
             f.severity === "CRITICAL" || f.severity === "HIGH" || f.severity === "ERROR"
               ? vscode.DiagnosticSeverity.Error

@@ -193,8 +193,22 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
     has_typed_launch = any(cmd.on_type is not None for cmd in ifs.commands)
     has_service_launch = any(not cmd.is_builtin for cmd in ifs.commands)
 
+    is_mount_point_only_policy = (
+        policy is not None
+        and bool(policy.mount_point_rules)
+        and not policy.types
+        and not policy.ability_rules
+        and not policy.attach_rules
+        and not policy.connect_rules
+        and not has_typed_launch
+    )
+
     # 1. MISSING_SECPOLPUSH
-    if not ifs.secpolpush_lines and (policy is not None or has_typed_launch or has_service_launch):
+    if (
+        not ifs.secpolpush_lines
+        and not is_mount_point_only_policy
+        and (policy is not None or has_typed_launch or has_service_launch)
+    ):
         first_span = ifs.commands[0].span if ifs.commands else None
         findings.append(
             Finding(
@@ -228,18 +242,19 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
             )
 
     first_push_line = ifs.first_secpolpush_line
+    first_push_idx = next((idx for idx, c in enumerate(ifs.commands) if c.is_secpolpush), None)
     abilities_by_type = collect_type_abilities(policy) if policy is not None else {}
     attaches_by_type = collect_type_attaches(policy) if policy is not None else {}
 
     # Track non-root IFS service identities per declared type for mount ACL checks
     nonroot_services_by_type: dict[str, list[tuple[int, int, str, object]]] = defaultdict(list)
 
-    for cmd in ifs.commands:
+    for cmd_idx, cmd in enumerate(ifs.commands):
         if cmd.is_secpolpush or cmd.is_builtin:
             continue
 
-        # 3. PRE_SECPOLPUSH_LAUNCH
-        if first_push_line is not None and cmd.span.line < first_push_line:
+        # 3. PRE_SECPOLPUSH_LAUNCH (use command index so same-line `svc & secpolpush` is caught)
+        if first_push_idx is not None and cmd_idx < first_push_idx:
             findings.append(
                 Finding(
                     rule_id="PRE_SECPOLPUSH_LAUNCH",
@@ -298,7 +313,21 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
             else:
                 # 6. ROOT_SERVICE_WITHOUT_UID_DROP
                 uid, gid = _parse_uid_gid(cmd.on_user)
-                if uid is None or uid == 0:
+                # Detect QNX daemon internal UID drop (`<cmd> -U <uid>[:<gid>]` after executable)
+                daemon_drops_uid = False
+                if cmd.executable_path and cmd.executable_path in cmd.tokens:
+                    exe_pos = cmd.tokens.index(cmd.executable_path)
+                    exe_args = cmd.tokens[exe_pos + 1 :]
+                    for a_i, arg_tok in enumerate(exe_args):
+                        if arg_tok == "-U" and a_i + 1 < len(exe_args):
+                            d_uid, _ = _parse_uid_gid(exe_args[a_i + 1])
+                            if d_uid is not None and d_uid != 0:
+                                daemon_drops_uid = True
+                        elif arg_tok.startswith("-U") and len(arg_tok) > 2:
+                            d_uid, _ = _parse_uid_gid(arg_tok[2:])
+                            if d_uid is not None and d_uid != 0:
+                                daemon_drops_uid = True
+                if (uid is None or uid == 0) and not daemon_drops_uid:
                     type_specs = [spec for spec, _ in abilities_by_type.get(cmd.on_type, [])]
                     requires_root = any(
                         spec.name == "setuid"
