@@ -90,7 +90,7 @@ def build_manifest(
         "schema_version": 2,
         "capture": {
             "kind": _env("SECPOL_CAPTURE_KIND") or "unspecified",
-            "captured_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "receipt_generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "source_commit": _env("GITHUB_SHA") or _cmd_output(["git", "rev-parse", "HEAD"]),
             "repository": repository,
             "workflow": {
@@ -110,9 +110,9 @@ def build_manifest(
             "qnx_sdp_baseline": _env("QNX_SDP_BASELINE"),
             "qnx_sdp_version": _env("QNX_SDP_VERSION") or "unreported",
             "qnx_target": _env("QNX_TARGET"),
-            "qcc_version": _cmd_output(["qcc", "-V"]),
+            "qcc_version": _cmd_output(["qcc", "--version"]),
             "qemu_version": _cmd_output(["qemu-system-x86_64", "--version"]),
-            "architecture": _env("QNX_HOST") or "not-reported",
+            "qnx_host_toolchain_root": _env("QNX_HOST"),
         },
         "build_command": build_command,
         "policies_sha256": policies,
