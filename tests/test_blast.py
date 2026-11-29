@@ -323,3 +323,73 @@ def test_allow_attach_five_way_errno_classification_and_completeness_gating() ->
     rep_enoent = analyze_blast(policy, log_text=log_enoent, log_path="<enoent>")
     assert rep_enoent.kprobes[0].classification == "SETUP_FAILURE"
     assert rep_enoent.completeness.result == "PARTIAL"
+
+
+def test_channel_connect_enoent_is_inconclusive_not_a_policy_denial() -> None:
+    from secpol_audit.blast import classify_channel_connect_errno
+
+    assert classify_channel_connect_errno(-1, 2, "DENY") == ("INCONCLUSIVE", "NAME_NOT_FOUND")
+    assert classify_channel_connect_errno(-1, 13, "DENY") == ("DENY_POLICY", None)
+    assert classify_channel_connect_errno(-1, 1, "DENY") == ("DENY_ABILITY", None)
+    assert classify_channel_connect_errno(-1, 22, "DENY") == ("SETUP_FAILURE", "INCONCLUSIVE")
+
+    policy = parse_secpol_file(M3_SECPOL)
+    log = (
+        'KPROBE_JSON:{"origin":"ivi_ui_t","op":"channel_connect","target":"can_ctrl",'
+        '"pid":123,"target_id":2,"ret":-1,"outcome":"DENY","errno":2,"errno_name":"ENOENT"}\n'
+    )
+    report = analyze_blast(policy, log_text=log)
+    assert report.kprobes[0].classification == "INCONCLUSIVE"
+    assert report.completeness.result == "PARTIAL"
+
+
+def test_kprobe_stage_separates_settypeid_policy_denial_from_spawn_setup_failure() -> None:
+    from secpol_audit.blast import parse_blast_log_text
+
+    def parse(stage: str, errno: int):
+        line = (
+            'KPROBE_JSON:{"origin":"ivi_ui_t","op":"settypeid","target":"diag_helper_t",'
+            f'"pid":1,"ret":-1,"outcome":"DENY","errno":{errno},"stage":"{stage}"}}\n'
+        )
+        return parse_blast_log_text(line)[0][0]
+
+    attr_error = parse("attr_init", 13)
+    assert attr_error.classification == "SETUP_FAILURE"
+    settypeid_denial = parse("settypeid", 13)
+    assert settypeid_denial.classification == "DENY_POLICY"
+    spawn_error = parse("spawn", 13)
+    assert spawn_error.classification == "SETUP_FAILURE"
+
+
+def test_inconclusive_probe_receipt_does_not_report_policy_mismatch() -> None:
+    policy = parse_secpol_file(M3_SECPOL)
+    log = (
+        'KPROBE_JSON:{"origin":"ivi_ui_t","op":"channel_connect","target":"can_ctrl",'
+        '"pid":123,"target_id":2,"ret":-1,"outcome":"DENY","errno":2,"stage":"name_open"}\n'
+    )
+    report = analyze_blast(policy, log_text=log)
+    receipt = next(r for r in report.all_receipts if r.origin == "ivi_ui_t" and r.op == "channel_connect" and r.target == "can_ctrl")
+    assert receipt.syscall_outcome == "DENY"  # raw API return
+    assert receipt.syscall_classification == "INCONCLUSIVE"
+    assert receipt.syscall_classification_reason == "NAME_NOT_FOUND"
+    assert receipt.mismatch is False
+
+
+def test_unknown_kprobe_stage_is_rejected() -> None:
+    from secpol_audit.blast import parse_blast_log_text
+    from secpol_audit.ir import ParseDiagnostic
+
+    log = (
+        'KPROBE_JSON:{"origin":"ivi_ui_t","op":"settypeid","target":"diag_helper_t",'
+        '"pid":1,"ret":-1,"outcome":"DENY","errno":13,"stage":"pretend_success"}\n'
+    )
+    with pytest.raises(ParseDiagnostic):
+        parse_blast_log_text(log)
+
+
+def test_malformed_embedded_or_trailing_kernel_policy_id_fails_closed() -> None:
+    from secpol_audit.blast import _extract_kernel_policy_id
+
+    assert _extract_kernel_policy_id("SECPOLEV_POLICY_ID: 42\n") == 42
+    assert _extract_kernel_policy_id("prefix SECPOLEV_POLICY_ID: 42\n") is None
+    assert _extract_kernel_policy_id("SECPOLEV_POLICY_ID: 42 trailing\n") is None

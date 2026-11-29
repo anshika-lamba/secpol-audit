@@ -13,7 +13,7 @@ A deterministic QNX 8.0 security-policy auditor that connects static privilege-e
 
 QNX Neutrino 8.0 enforces least privilege through security policies (`.secpol`), IFS boot scripts (`.ifs`), and resource-manager attachment rules (`allow_attach`). In multi-service embedded systems, individual rules can look harmless in isolation while composing into multi-hop privilege-escalation chains—for example, an untrusted UI type (`ivi_ui_t`) spawning an intermediate helper (`diag_helper_t`) that transitions into a privileged hardware-access type (`can_hal_t`).
 
-`secpol-audit` models these transitive paths statically and pairs them with on-target QNX 8.0 kernel telemetry (`libsecpolev`) and independent syscall probes (`kprobe.c`) so every finding is backed by reproducible evidence.
+`secpol-audit` models these transitive paths statically and pairs them with on-target QNX 8.0 kernel telemetry (`libsecpolev`) and independent syscall probes (`kprobe.c`). Static findings remain explicitly static; runtime claims are reported only at the evidence level actually observed and correlated.
 
 ---
 
@@ -25,7 +25,7 @@ QNX Neutrino 8.0 enforces least privilege through security policies (`.secpol`),
    - Multi-hop `settypeid` / `derive_type` / `default_spawn_type` escalation chains toward privileged abilities (`mem_phys`, `io`, `pathspace`, `public_channel`, `trace`, etc.).
    - IFS boot-script wiring defects (`UNTYPED_IFS_SERVICE`, `PRE_SECPOLPUSH_LAUNCH`, `UNDEFINED_IFS_TYPE`) and `allow_attach` / `mount_point` / `PATHSPACE_HIJACK_OVERLAP` checks.
 2. **Syscall probe outcomes (`SYSCALL_ONLY_UNOBSERVABLE`):**
-   - Independent on-target `kprobe.c` results (`KPROBE_JSON:`) for `settypeid`, `channel_connect`, and fresh-path `secpol_resmgr_attach()` (`allow_attach`) with strict 5-way errno classification (`ALLOW`, `DENY_POLICY` `errno=13`, `DENY_ABILITY` `errno=1`, `INCONCLUSIVE` `errno=17`, `SETUP_FAILURE`).
+   - Independent on-target `kprobe.c` results (`KPROBE_JSON:`) for `settypeid`, `channel_connect`, and fresh-path `secpol_resmgr_attach()` (`allow_attach`). `allow_attach` uses five-way errno classification; `channel_connect` treats `ENOENT` as `INCONCLUSIVE` (missing name, not a policy denial), and setup errors cannot be promoted to denials.
 3. **PID-correlated `libsecpolev` telemetry (`OBSERVED_AND_CORRELATED`):**
    - Native microkernel security events captured by `secpol_sentry.c` via `secpolev_wait_event()` and `secpolev_get_pid()`, matched 1-to-1 by PID (`ev.pid == probe.pid` or `LINEAGE_HOP1`/`LINEAGE_HOP2` `parent_pid` -> `child_pid` causal linkage).
 
@@ -65,7 +65,7 @@ Live QNX 8.0 x86_64 TCG images are built and booted via `.github/workflows/qemu-
 
 ## 5. Known limitations
 
-- **QEMU x86_64 TCG only:** All live captures were executed under QEMU x86_64 TCG; no production-readiness or formal security certification claims are made.
+- **QEMU x86_64 TCG only:** All live captures were executed under QEMU x86_64 TCG; no production-readiness or formal security certification claims are made. A SHA-256 manifest detects content drift relative to the manifest, but does not authenticate who captured the logs or when.
 - **`secpolgenerate -N -u` capture scope:** `qnx_demo/secpolgen_capture.ifs` is a dev-time capture on a minimal custom IFS (`slogger2`, `pipe`, `can_server`) where `random` exits under QEMU TCG without hardware RNG.
 - **`dropped=0` scope:** `dropped=0` is only meaningful in independent verification boots without `secpolgenerate` active.
 - **`/dev/secpol_sentry` snapshot semantics:** `/dev/secpol_sentry` provides a per-client frozen snapshot with independent OCB read offsets, not a continuous live event stream.
@@ -79,6 +79,6 @@ Live QNX 8.0 x86_64 TCG images are built and booted via `.github/workflows/qemu-
 | **Static privilege analysis** | `secpol_audit/parser_secpol.py`, `secpol_audit/blast.py`, `evidence/blast/` |
 | **Native QNX telemetry** | `qnx_demo/secpol_sentry.c` (`secpolev_wait_event()`, `secpolev_get_pid()`) |
 | **Process-level transition evidence** | `evidence/qemu_logs/M3_sentry_escalate.log` (329 events: 327 OK, 2 DENIED, 0 dropped); `evidence/qemu_logs/M0_sentry_clean.log` (281 events: 278 OK, 3 DENIED, 0 dropped) |
-| **Resource-manager security enforcement** | `qnx_demo/kprobe.c` (`secpol_resmgr_attach()`), `evidence/blast/M0_blast_completeness.json`, `evidence/blast/M3_blast_completeness.json` (12/12 1-to-1 PID correlated, 1 `ALLOW`, 2 `EACCES`, 0 `EEXIST`, 0 mismatches, `COMPLETE`) |
+| **Resource-manager security enforcement** | `qnx_demo/kprobe.c` (`secpol_resmgr_attach()`), `evidence/blast/M0_blast_completeness.json`, `evidence/blast/M3_blast_completeness.json` (12/12 PID-correlated in the historical captures; the committed logs predate `SECPOLEV_POLICY_ID`, so the strengthened verifier intentionally reports them as `PARTIAL`, not `COMPLETE`) |
 | **Remediation** | `qnx_demo/mutants/M3_sentry_escalate.secpol` vs. `qnx_demo/mutants/M0_sentry_clean.secpol` + raw QEMU logs |
 | **Reproducibility** | `harness/verify_offline.py`, `harness/run_qemu.sh`, `.github/workflows/ci.yml`, `.github/workflows/qemu-sentry.yml`, `evidence/MANIFEST.json` |

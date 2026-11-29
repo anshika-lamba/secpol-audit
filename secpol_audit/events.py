@@ -25,7 +25,7 @@ SYNTHETIC_MARKER_RE = re.compile(r"SYNTHETIC\s+(?:UNIT-TEST\s+)?FIXTURE", re.IGN
 SECPOLEV_JSON_PREFIX = "SECPOLEV_JSON:"
 SECPOLEV_ALERT_PREFIX = "SECPOLEV_ALERT:"
 SECPOLEV_STATS_RE = re.compile(
-    r"SECPOLEV_STATS:\s*ok=(\d+)\s+denied=(\d+)\s+dropped=(\d+)\b"
+    r"^SECPOLEV_STATS:\s*ok=(\d+)\s+denied=(\d+)\s+dropped=(\d+)\s*$"
 )
 LINEAGE_HOP_RE = re.compile(r"\bLINEAGE_HOP([12]):(\{.*\})")
 SENTRY_READ_AUTH_RE = re.compile(r"\b(SENTRY_(?:READ|CLIENT\d+)_AUTH)=(OK|DENIED)\b")
@@ -201,9 +201,26 @@ class EventCorrelationResult:
 def parse_events_text(text: str, source_path: str = "<memory>") -> ParsedEventLog:
     """Parse `SECPOLEV_JSON:`, `SECPOLEV_ALERT:`, and `SECPOLEV_STATS:` lines fail-closed."""
     parsed = ParsedEventLog(source_path=source_path)
+    stats_seen = False
 
     for line_no, raw_line in enumerate(text.splitlines(), start=1):
         line = raw_line.rstrip("\r\n")
+        stripped = line.lstrip()
+        telemetry_prefixes = (SECPOLEV_JSON_PREFIX, SECPOLEV_ALERT_PREFIX, "SECPOLEV_STATS:")
+        for prefix in telemetry_prefixes:
+            if prefix in line and not stripped.startswith(prefix):
+                raise ParseDiagnostic(
+                    "PARSE_ERROR",
+                    f"Telemetry marker '{prefix}' must begin its own line",
+                    SourceSpan(file=source_path, line=line_no, col=line.find(prefix) + 1, snippet=line),
+                )
+        has_telemetry = stripped.startswith(telemetry_prefixes)
+        if stats_seen and has_telemetry:
+            raise ParseDiagnostic(
+                "PARSE_ERROR",
+                "SECPOLEV_STATS must be the final SECPOLEV telemetry record",
+                SourceSpan(file=source_path, line=line_no, col=1, snippet=line),
+            )
         if SYNTHETIC_MARKER_RE.search(line):
             parsed.is_synthetic_fixture = True
 
@@ -239,7 +256,7 @@ def parse_events_text(text: str, source_path: str = "<memory>") -> ParsedEventLo
                     )
                 )
 
-        if SECPOLEV_JSON_PREFIX in line:
+        if stripped.startswith(SECPOLEV_JSON_PREFIX):
             idx = line.find(SECPOLEV_JSON_PREFIX)
             json_str = line[idx + len(SECPOLEV_JSON_PREFIX) :].strip()
             span = SourceSpan(file=source_path, line=line_no, col=idx + 1, snippet=line)
@@ -325,7 +342,7 @@ def parse_events_text(text: str, source_path: str = "<memory>") -> ParsedEventLo
             )
             continue
 
-        if SECPOLEV_ALERT_PREFIX in line:
+        if stripped.startswith(SECPOLEV_ALERT_PREFIX):
             idx = line.find(SECPOLEV_ALERT_PREFIX)
             json_str = line[idx + len(SECPOLEV_ALERT_PREFIX) :].strip()
             span = SourceSpan(file=source_path, line=line_no, col=idx + 1, snippet=line)
@@ -368,14 +385,20 @@ def parse_events_text(text: str, source_path: str = "<memory>") -> ParsedEventLo
             )
             continue
 
-        if "SECPOLEV_STATS:" in line:
+        if stripped.startswith("SECPOLEV_STATS:"):
             idx = line.find("SECPOLEV_STATS:")
             span = SourceSpan(file=source_path, line=line_no, col=idx + 1, snippet=line)
-            m = SECPOLEV_STATS_RE.search(line)
+            m = SECPOLEV_STATS_RE.fullmatch(line.strip())
             if not m:
                 raise ParseDiagnostic(
                     "PARSE_ERROR",
                     "Malformed SECPOLEV_STATS line (expected 'SECPOLEV_STATS: ok=<n> denied=<n> dropped=<n>')",
+                    span,
+                )
+            if parsed.stats is not None:
+                raise ParseDiagnostic(
+                    "PARSE_ERROR",
+                    "Duplicate SECPOLEV_STATS records are not accepted",
                     span,
                 )
             parsed.stats = SecpolStats(
@@ -384,6 +407,7 @@ def parse_events_text(text: str, source_path: str = "<memory>") -> ParsedEventLo
                 dropped=int(m.group(3)),
                 line=line_no,
             )
+            stats_seen = True
 
     if not parsed.events and not parsed.alerts and parsed.stats is None:
         raise ParseDiagnostic(

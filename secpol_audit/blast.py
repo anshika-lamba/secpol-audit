@@ -86,6 +86,44 @@ def classify_allow_attach_errno(
     return "SETUP_FAILURE", "INCONCLUSIVE"
 
 
+def classify_settypeid_errno(
+    ret: int | None,
+    err_num: int,
+    outcome: str = "DENY",
+) -> tuple[str, str | None]:
+    """Classify the settypeid operation; caller-side spawn/setup errors are separate."""
+    if (ret is not None and ret >= 0 and err_num == 0) or (
+        ret is None and outcome == "ALLOW" and err_num == 0
+    ):
+        return "ALLOW", None
+    if err_num == 13:  # EACCES
+        return "DENY_POLICY", None
+    if err_num == 1:  # EPERM
+        return "DENY_ABILITY", None
+    return "SETUP_FAILURE", "INCONCLUSIVE"
+
+
+def classify_channel_connect_errno(
+    ret: int | None,
+    err_num: int,
+    outcome: str = "DENY",
+) -> tuple[str, str | None]:
+    """Classify ``name_open`` results without calling missing names policy denials."""
+    if (ret is not None and ret >= 0 and err_num == 0) or (
+        ret is None and outcome == "ALLOW" and err_num == 0
+    ):
+        return "ALLOW", None
+    if err_num == 13:  # EACCES
+        return "DENY_POLICY", None
+    if err_num == 1:  # EPERM
+        return "DENY_ABILITY", None
+    if err_num == 2:  # ENOENT: name service object is absent, not a policy denial
+        return "INCONCLUSIVE", "NAME_NOT_FOUND"
+    if err_num == 17:  # EEXIST: unexpected for name_open; do not infer a denial
+        return "INCONCLUSIVE", "UNEXPECTED_NAME_OPEN_EEXIST"
+    return "SETUP_FAILURE", "INCONCLUSIVE"
+
+
 @dataclass(frozen=True)
 class KprobeRecord:
     """Single parsed `KPROBE_JSON:` on-target syscall probe result."""
@@ -102,6 +140,7 @@ class KprobeRecord:
     target_id: int | None = None
     ret: int | None = None
     errno_name: str | None = None
+    stage: str | None = None
     classification: str | None = None
     classification_reason: str | None = None
 
@@ -125,6 +164,8 @@ class KprobeRecord:
             d["ret"] = self.ret
         if self.errno_name is not None:
             d["errno_name"] = self.errno_name
+        if self.stage is not None:
+            d["stage"] = self.stage
         if self.classification is not None:
             d["classification"] = self.classification
         if self.classification_reason is not None:
@@ -147,6 +188,8 @@ class EvidenceReceipt:
     static_prediction: str  # "ALLOW" | "DENY"
     syscall_outcome: str | None  # "ALLOW" | "DENY" | None
     syscall_errno: int | None
+    syscall_classification: str | None
+    syscall_classification_reason: str | None
     syscall_line: int | None
     syscall_raw: str | None
     kernel_witness_verdict: str | None  # "OK" | "DENIED" | None
@@ -168,6 +211,8 @@ class EvidenceReceipt:
             "static_prediction": self.static_prediction,
             "syscall_outcome": self.syscall_outcome,
             "syscall_errno": self.syscall_errno,
+            "syscall_classification": self.syscall_classification,
+            "syscall_classification_reason": self.syscall_classification_reason,
             "syscall_line": self.syscall_line,
             "syscall_raw": self.syscall_raw,
             "kernel_witness_verdict": self.kernel_witness_verdict,
@@ -303,14 +348,19 @@ def parse_blast_log_text(
 
     for line_no, raw_line in enumerate(text.splitlines(), start=1):
         line = raw_line.rstrip("\r\n")
-        if (
-            SECPOLEV_JSON_PREFIX in line
-            or SECPOLEV_ALERT_PREFIX in line
-            or "SECPOLEV_STATS:" in line
-        ):
+        stripped = line.lstrip()
+        telemetry_prefixes = (KPROBE_JSON_PREFIX, SECPOLEV_JSON_PREFIX, SECPOLEV_ALERT_PREFIX, "SECPOLEV_STATS:")
+        for prefix in telemetry_prefixes:
+            if prefix in line and not stripped.startswith(prefix):
+                raise ParseDiagnostic(
+                    "PARSE_ERROR",
+                    f"Telemetry marker '{prefix}' must begin its own line",
+                    SourceSpan(file=source_path, line=line_no, col=line.find(prefix) + 1, snippet=line),
+                )
+        if stripped.startswith((SECPOLEV_JSON_PREFIX, SECPOLEV_ALERT_PREFIX, "SECPOLEV_STATS:")):
             has_secpolev = True
 
-        if KPROBE_JSON_PREFIX in line:
+        if stripped.startswith(KPROBE_JSON_PREFIX):
             idx = line.find(KPROBE_JSON_PREFIX)
             payload_str = line[idx + len(KPROBE_JSON_PREFIX) :].strip()
             span = SourceSpan(file=source_path, line=line_no, col=idx + 1, snippet=line)
@@ -339,6 +389,10 @@ def parse_blast_log_text(
             target_id_val = obj.get("target_id")
             err_num = obj.get("errno", 0)
             err_name = obj.get("errno_name")
+            stage = obj.get("stage")
+            valid_stages = {"attr_init", "settypeid", "spawn", "name_open", "dispatch_create", "resmgr_attach"}
+            if stage is not None and (not isinstance(stage, str) or stage not in valid_stages):
+                raise ParseDiagnostic("PARSE_ERROR", f"Invalid KPROBE_JSON stage '{stage}'", span)
             outcome = obj.get("outcome")
             if outcome is None and ret_val is not None:
                 outcome = "ALLOW" if (isinstance(ret_val, int) and not isinstance(ret_val, bool) and ret_val >= 0 and err_num == 0) else "DENY"
@@ -362,12 +416,26 @@ def parse_blast_log_text(
                 raise ParseDiagnostic("PARSE_ERROR", f"Invalid KPROBE_JSON errno '{err_num}'", span)
             classification: str | None = None
             classification_reason: str | None = None
-            if op == "allow_attach":
-                classification, classification_reason = classify_allow_attach_errno(
-                    ret_val if isinstance(ret_val, int) and not isinstance(ret_val, bool) else None,
-                    err_num,
-                    outcome,
+            parsed_ret = ret_val if isinstance(ret_val, int) and not isinstance(ret_val, bool) else None
+            setup_stages = {"attr_init", "dispatch_create"}
+            if stage in setup_stages or (stage == "spawn" and outcome == "DENY"):
+                classification, classification_reason = "SETUP_FAILURE", "INCONCLUSIVE"
+            elif op == "settypeid":
+                classification, classification_reason = classify_settypeid_errno(
+                    parsed_ret, err_num, outcome
                 )
+            elif op == "allow_attach":
+                classification, classification_reason = classify_allow_attach_errno(
+                    parsed_ret, err_num, outcome
+                )
+            elif op == "channel_connect":
+                classification, classification_reason = classify_channel_connect_errno(
+                    parsed_ret, err_num, outcome
+                )
+            if op == "allow_attach" and (
+                not isinstance(path_val, str) or not path_val or path_val.strip() != target.strip()
+            ):
+                classification, classification_reason = "INCONCLUSIVE", "PROBE_PATH_MISSING_OR_MISMATCHED"
             kprobes.append(
                 KprobeRecord(
                     origin=origin,
@@ -382,6 +450,7 @@ def parse_blast_log_text(
                     target_id=target_id_val if isinstance(target_id_val, int) and not isinstance(target_id_val, bool) else None,
                     ret=ret_val if isinstance(ret_val, int) and not isinstance(ret_val, bool) else None,
                     errno_name=err_name if isinstance(err_name, str) and err_name else None,
+                    stage=stage if isinstance(stage, str) and stage else None,
                     classification=classification,
                     classification_reason=classification_reason,
                 )
@@ -533,6 +602,12 @@ def load_expected_probes_manifest(
                     span,
                 )
         elif op == "allow_attach":
+            if any(ch in target for ch in "*?[]"):
+                raise ParseDiagnostic(
+                    "PARSE_ERROR",
+                    f"Manifest probe[{idx}] allow_attach target must be an exact literal path (wildcards are forbidden)",
+                    span,
+                )
             if resolved_t is not None:
                 raise ParseDiagnostic(
                     "PARSE_ERROR",
@@ -597,14 +672,23 @@ def load_expected_probes_manifest(
 
     if ifs is not None:
         scheduled = extract_ifs_scheduled_probes(ifs)
-        if scheduled:
+        if not scheduled:
+            raise ParseDiagnostic(
+                "PARSE_ERROR",
+                f"IFS '{ifs.source_path}' contains no scheduled kprobe operations",
+                span,
+            )
+        from collections import Counter
+        if len(scheduled) != len(set(scheduled)):
+            raise ParseDiagnostic("PARSE_ERROR", f"IFS '{ifs.source_path}' schedules duplicate kprobe tuples", span)
+        if Counter(scheduled) != Counter(specs):
             missing_from_manifest = [t for t in scheduled if t not in seen_tuples]
-            if missing_from_manifest:
-                raise ParseDiagnostic(
-                    "PARSE_ERROR",
-                    f"Manifest '{path}' omits {len(missing_from_manifest)} IFS-scheduled kprobe(s): {missing_from_manifest[:3]}",
-                    span,
-                )
+            extra_in_manifest = [t for t in specs if t not in set(scheduled)]
+            raise ParseDiagnostic(
+                "PARSE_ERROR",
+                f"Manifest/IFS probe schedules differ; missing from manifest={missing_from_manifest[:3]}, extra in manifest={extra_in_manifest[:3]}",
+                span,
+            )
     return tuple(specs)
 
 
@@ -656,12 +740,17 @@ def extract_ifs_scheduled_probes(ifs: IfsIR) -> tuple[tuple[str, str, str], ...]
 def _extract_kernel_policy_id(log_text: str) -> int | None:
     """Extract QNX 8.0 `SECPOLEV_POLICY_ID: <uint32>` emitted by `secpol_get_policy_id()`."""
     import re
-    pid_re = re.compile(r"^SECPOLEV_POLICY_ID:\s*(\d+)\b")
+    pid_re = re.compile(r"^\s*SECPOLEV_POLICY_ID:\s*(\d+)\s*$")
+    found: list[int] = []
     for raw_line in log_text.splitlines():
-        m = pid_re.match(raw_line.rstrip("\r\n"))
-        if m:
-            return int(m.group(1))
-    return None
+        line = raw_line.rstrip("\r\n")
+        if "SECPOLEV_POLICY_ID:" in line:
+            match = pid_re.fullmatch(line)
+            if match is None:
+                return None
+            found.append(int(match.group(1)))
+    # Duplicate, embedded, or malformed IDs are not accepted as independent confirmation.
+    return found[0] if len(found) == 1 else None
 
 
 def generate_expected_probes_manifest(
@@ -792,18 +881,29 @@ def generate_expected_probes_manifest(
 
 
 def _has_valid_post_marker_stats(log_text: str) -> bool:
-    """Return True iff `=== SECPOL_AUDIT_DONE ===` is present AND a strict `SECPOLEV_STATS:` follows it."""
+    """Require one post-DONE stats record and no telemetry after that terminal record."""
     import re
-    stats_re = re.compile(r"^SECPOLEV_STATS:\s*ok=\d+\s+denied=\d+\s+dropped=\d+\s*$")
-    seen_done = False
-    for raw_line in log_text.splitlines():
-        line = raw_line.rstrip("\r\n")
-        if "=== SECPOL_AUDIT_DONE ===" in line:
-            seen_done = True
-            continue
-        if seen_done and stats_re.match(line):
-            return True
-    return False
+
+    stats_re = re.compile(r"^\s*SECPOLEV_STATS:\s*ok=\d+\s+denied=\d+\s+dropped=\d+\s*$")
+    marker_lines: list[int] = []
+    stats_lines: list[int] = []
+    telemetry_lines: list[int] = []
+    prefixes = (KPROBE_JSON_PREFIX, SECPOLEV_JSON_PREFIX, SECPOLEV_ALERT_PREFIX, "SECPOLEV_STATS:")
+    for line_no, raw_line in enumerate(log_text.splitlines(), start=1):
+        line = raw_line.strip()
+        if line == "=== SECPOL_AUDIT_DONE ===":
+            marker_lines.append(line_no)
+        if any(prefix in line for prefix in prefixes):
+            telemetry_lines.append(line_no)
+        if stats_re.fullmatch(raw_line.rstrip("\r\n")):
+            stats_lines.append(line_no)
+    return (
+        len(marker_lines) == 1
+        and len(stats_lines) == 1
+        and marker_lines[0] < stats_lines[0]
+        and telemetry_lines
+        and telemetry_lines[-1] == stats_lines[0]
+    )
 
 
 def _find_kernel_witness(
@@ -853,7 +953,9 @@ def _find_kernel_witness(
                 if ev.range[0] <= target_id <= ev.range[1]:
                     matches.append(ev)
         elif op == "allow_attach":
-            if ev.kind == "attach" and ev.path and _name_matches_path(target, ev.path):
+            # The manifest contract is PID + exact pathname, not a namespace alias,
+            # prefix, or wildcard match. Normalize only surrounding whitespace.
+            if ev.kind == "attach" and ev.path and ev.path.strip() == target.strip():
                 matches.append(ev)
     if len(matches) == 1:
         return matches[0]
@@ -1025,7 +1127,8 @@ def analyze_blast(
         else:
             ev_state = STATE_STATIC_ONLY
 
-        mismatch = kp is not None and (static_pred != kp.outcome)
+        inconclusive_probe = kp is not None and kp.classification in ("INCONCLUSIVE", "SETUP_FAILURE")
+        mismatch = kp is not None and not inconclusive_probe and (static_pred != kp.outcome)
         return EvidenceReceipt(
             receipt_id=_next_id(),
             origin=origin,
@@ -1038,6 +1141,8 @@ def analyze_blast(
             static_prediction=static_pred,
             syscall_outcome=syscall_out,
             syscall_errno=kp.errno if kp is not None else None,
+            syscall_classification=kp.classification if kp is not None else None,
+            syscall_classification_reason=kp.classification_reason if kp is not None else None,
             syscall_line=kp.line if kp is not None else None,
             syscall_raw=kp.raw if kp is not None else None,
             kernel_witness_verdict=witness.verdict if witness is not None else None,
@@ -1228,7 +1333,7 @@ def analyze_blast(
     mismatch_count = 0
     inconclusive_count = 0
     for kp in scoped_kprobes:
-        if kp.op == "allow_attach" and kp.classification in ("INCONCLUSIVE", "SETUP_FAILURE"):
+        if kp.classification in ("INCONCLUSIVE", "SETUP_FAILURE"):
             inconclusive_count += 1
         else:
             static_pred, _ = _static_prediction_for_op(
@@ -1246,12 +1351,20 @@ def analyze_blast(
         and parsed_events is not None
         and parsed_events.stats is not None
         and _has_valid_post_marker_stats(log_text)
-        and len(secpolev_events) == (parsed_events.stats.ok + parsed_events.stats.denied)
+        and sum(1 for ev in secpolev_events if ev.verdict == "OK") == parsed_events.stats.ok
+        and sum(1 for ev in secpolev_events if ev.verdict == "DENIED") == parsed_events.stats.denied
     )
     ifs_scheduled = extract_ifs_scheduled_probes(ifs) if ifs is not None else ()
+    # COMPLETE is a statement about this exact boot image: require a supplied IFS,
+    # non-empty unique schedules, and exact multiset equality with the manifest.
+    from collections import Counter
     manifest_covers_ifs = (
         active_expected_specs is not None
-        and (not ifs_scheduled or set(ifs_scheduled).issubset(set(active_expected_specs)))
+        and ifs is not None
+        and bool(ifs_scheduled)
+        and len(ifs_scheduled) == len(set(ifs_scheduled))
+        and len(active_expected_specs) == len(set(active_expected_specs))
+        and Counter(ifs_scheduled) == Counter(active_expected_specs)
     )
     has_explicit_manifest = (
         active_expected_specs is not None
@@ -1259,15 +1372,9 @@ def analyze_blast(
         and manifest_covers_ifs
     )
     kernel_policy_id = _extract_kernel_policy_id(log_text) if log_text is not None else None
+    policy_id_valid = kernel_policy_id is not None and kernel_policy_id > 0
     if expected_policy_id is not None:
-        policy_id_valid = (
-            kernel_policy_id is not None
-            and kernel_policy_id > 0
-            and kernel_policy_id == expected_policy_id
-        )
-    else:
-        # If the kernel explicitly reported policy_id == 0 (no active policy), fail closed.
-        policy_id_valid = kernel_policy_id is None or kernel_policy_id > 0
+        policy_id_valid = policy_id_valid and kernel_policy_id == expected_policy_id
 
     all_pids_present = all(kp.pid is not None and kp.pid > 0 for kp in scoped_kprobes)
     probe_matrix_exact = (
@@ -1280,6 +1387,8 @@ def analyze_blast(
         log_text is not None
         and has_explicit_manifest
         and has_valid_stats
+        and parsed_events is not None
+        and not parsed_events.is_synthetic_fixture
         and policy_id_valid
         and dropped_events == 0
         and inconclusive_count == 0

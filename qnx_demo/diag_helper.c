@@ -32,8 +32,9 @@ int main(int argc, char **argv) {
     fflush(stdout);
 
     posix_spawnattr_t attr;
-    if (posix_spawnattr_init(&attr) != 0) {
-        int err = errno ? errno : EINVAL;
+    int attr_rc = posix_spawnattr_init(&attr);
+    if (attr_rc != 0) {
+        int err = attr_rc; /* POSIX init returns the error number directly. */
         printf("HOP2_SPAWN=DENIED errno=%d (%s)\n", err, strerror(err));
         printf("LINEAGE_HOP2:{\"parent_pid\":%d,\"child_pid\":-1,\"origin_type\":\"%s\",\"requested_target_type\":\"%s\",\"outcome\":\"DENIED\",\"errno\":%d}\n",
                (int)parent_pid, origin_type, target_type, err);
@@ -66,6 +67,17 @@ int main(int argc, char **argv) {
            (int)parent_pid, (int)child, origin_type, target_type);
     fflush(stdout);
     int status = 0;
-    waitpid(child, &status, 0);
+    pid_t waited;
+    do {
+        waited = waitpid(child, &status, 0);
+    } while (waited == -1 && errno == EINTR);
+    if (waited == -1) {
+        fprintf(stderr, "HOP2_WAIT=ERROR errno=%d (%s)\n", errno, strerror(errno));
+        return 1;
+    }
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        fprintf(stderr, "HOP2_CHILD=NONZERO status=%d\n", status);
+        return 1;
+    }
     return 0;
 }

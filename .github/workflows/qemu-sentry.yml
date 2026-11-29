@@ -99,7 +99,7 @@ jobs:
           print("All blast completeness checks PASSED")
           '
 
-      - name: Build & boot 12-service ADAS QNX 8.0 QEMU verification (16 probes + channel-type override)
+      - name: Build & boot 12-type ADAS policy-model QNX 8.0 QEMU verification (16 probes + channel-type override)
         shell: bash
         run: |
           source /tmp/qnx800/qnxsdp-env.sh
