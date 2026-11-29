@@ -333,3 +333,13 @@ def test_manifest_hashes_generated_images_policies_and_nested_logs(tmp_path: Pat
     assert all(len(value) == 64 for group in (
         manifest["evidence_logs_sha256"], manifest["policies_sha256"], manifest["images_sha256"]
     ) for value in group.values())
+
+
+def test_landing_topology_has_separate_fallback_depth_and_context_recovery() -> None:
+    html = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    assert "topology-fallback" in html
+    assert "fallbackCanvas.getContext('2d')" in html
+    assert "webglcontextlost" in html
+    assert "webglcontextrestored" in html
+    assert "gl.DEPTH_TEST" in html
+    assert "gl.DEPTH_BUFFER_BIT" in html
