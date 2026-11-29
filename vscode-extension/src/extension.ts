@@ -50,14 +50,20 @@ function severity(value?: string): vscode.DiagnosticSeverity {
 
 export function activate(context: vscode.ExtensionContext): void {
   const diagnostics = vscode.languages.createDiagnosticCollection("secpol-audit");
+  const analysisGeneration = new Map<string, number>();
   context.subscriptions.push(diagnostics);
 
   const analyzeDocument = async (doc: vscode.TextDocument): Promise<void> => {
     if (doc.isUntitled || !policyDocument(doc)) return;
     const root = getWorkspaceRoot();
     if (!root) return;
+    const documentKey = doc.uri.toString();
+    const generation = (analysisGeneration.get(documentKey) ?? 0) + 1;
+    const documentVersion = doc.version;
+    analysisGeneration.set(documentKey, generation);
     try {
       const res = await runServiceJson(["check", doc.uri.fsPath, "--json", "--no-secpolcompile"], root);
+      if (analysisGeneration.get(documentKey) !== generation || doc.version !== documentVersion) return;
       const findings = (Array.isArray(res.findings) ? res.findings : []) as ServiceFinding[];
       diagnostics.set(doc.uri, findings.map((f) => {
         const rawLine = f.location?.line ?? f.line ?? 1;
@@ -74,7 +80,9 @@ export function activate(context: vscode.ExtensionContext): void {
         return item;
       }));
     } catch (err) {
-      vscode.window.setStatusBarMessage(`secpol-audit: analysis failed — ${String(err)}`, 5000);
+      if (analysisGeneration.get(documentKey) === generation) {
+        vscode.window.setStatusBarMessage(`secpol-audit: analysis failed — ${String(err)}`, 5000);
+      }
     }
   };
 
@@ -86,6 +94,11 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.workspace.onDidOpenTextDocument((doc) => { void analyzeDocument(doc); }),
     vscode.workspace.onDidSaveTextDocument((doc) => { void analyzeDocument(doc); }),
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      const key = doc.uri.toString();
+      analysisGeneration.set(key, (analysisGeneration.get(key) ?? 0) + 1);
+      diagnostics.delete(doc.uri);
+    }),
     vscode.window.onDidChangeActiveTextEditor((editor) => { if (editor) void analyzeDocument(editor.document); })
   );
 
@@ -107,10 +120,13 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     try {
       const result = await runServiceJson(["check", editor.document.uri.fsPath, "--json", "--no-secpolcompile"], root);
-      const chains = Array.isArray(result.escalation_chains) ? result.escalation_chains as JsonObject[] : [];
+      // `check --format json` exposes this as `escalation_paths` (not the
+      // service-layer `escalation_chains` key). Keep the extension on the CLI contract.
+      const chains = Array.isArray(result.escalation_paths) ? result.escalation_paths as JsonObject[] : [];
       if (!chains.length) { vscode.window.showInformationMessage("No escalation paths reported by static analysis."); return; }
       const picks = chains.map((chain, index) => {
         const nodes = Array.isArray(chain.nodes) ? chain.nodes.join(" → ")
+          : typeof chain.chain === "string" ? chain.chain
           : Array.isArray(chain.types) ? chain.types.join(" → ")
           : JSON.stringify(chain);
         return { label: `Path ${index + 1}`, description: String(nodes).slice(0, 180), detail: JSON.stringify(chain, null, 2) };
@@ -147,15 +163,21 @@ export function activate(context: vscode.ExtensionContext): void {
       vscode.window.showWarningMessage("Open a QNX .secpol file first."); return;
     }
     try {
-      const preview = await runPython(["-c",
-        "import json,sys; from secpol_audit.service import SecpolPlatformService; print(json.dumps(SecpolPlatformService(sys.argv[1]).preview_remediation(sys.argv[2]),indent=2))",
+      const previewRaw = await runPython(["-c",
+        "import json,sys; from secpol_audit.service import SecpolPlatformService; print(json.dumps(SecpolPlatformService(sys.argv[1]).preview_remediation(sys.argv[2])))",
         root, editor.document.uri.fsPath], root);
+      const proposal = JSON.parse(previewRaw) as JsonObject;
+      const unifiedDiff = typeof proposal.unified_diff === "string" ? proposal.unified_diff : "";
+      if (!unifiedDiff.trim()) {
+        vscode.window.showInformationMessage("No remediation diff is required; the policy is already clean or no safe edit was generated.");
+        return;
+      }
       const choice = await vscode.window.showWarningMessage(
-        "Remediation is a proposal only. No policy file has been changed. Review the generated diff before applying anything.",
-        { modal: true }, "Open review");
+        "Remediation is a proposal only. No policy file has been changed. Review the generated unified diff before applying anything.",
+        { modal: true }, "Open diff");
       if (!choice) return;
-      const proposed = await vscode.workspace.openTextDocument({ language: "json", content: preview });
-      await vscode.window.showTextDocument(proposed, { viewColumn: vscode.ViewColumn.Beside, preview: false });
+      const diffDocument = await vscode.workspace.openTextDocument({ language: "diff", content: unifiedDiff });
+      await vscode.window.showTextDocument(diffDocument, { viewColumn: vscode.ViewColumn.Beside, preview: false });
     } catch (err) { vscode.window.showErrorMessage(`Remediation preview failed: ${String(err)}`); }
   }));
 
