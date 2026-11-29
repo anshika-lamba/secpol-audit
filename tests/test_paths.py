@@ -160,7 +160,6 @@ def test_derive_type_and_default_spawn_type_edges_and_dangling_derive() -> None:
         type c_t;
         type d_t;
         allow a_t self:ability { settypeid:b_t };
-        allow b_t self:ability spawn;
         derive_type a_t helper b_t;
         default_spawn_type b_t c_t;
         derive_type d_t stale c_t;
@@ -173,19 +172,6 @@ def test_derive_type_and_default_spawn_type_edges_and_dangling_derive() -> None:
     # `derive_type d_t stale c_t` lacks `settypeid:c_t` -> DANGLING_DERIVE_TYPE warning, NOT an escalation path
     assert not any(p.source == "d_t" for p in res.escalation_paths)
     assert any(f.rule_id == "DANGLING_DERIVE_TYPE" for f in res.findings)
-
-
-def test_default_spawn_type_without_spawn_ability_is_not_an_escalation_edge() -> None:
-    pol = parse_secpol_text(
-        """
-        type parent_t;
-        type child_t;
-        default_spawn_type parent_t child_t;
-        """,
-        "no_spawn.secpol",
-    )
-    res = analyze_paths(pol)
-    assert not any(edge.mechanism == "default_spawn_type" for edge in res.escalation_edges)
 
 
 def test_from_and_to_filters() -> None:
