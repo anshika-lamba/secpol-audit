@@ -88,3 +88,19 @@ def test_diff_identical_policies_clean() -> None:
     res = diff_policies(pol, pol)
     assert res.has_privilege_expansion is False
     assert res.chain_summary_line() == "0 escalation chains (0 remaining)"
+
+
+def test_diff_text_output_reports_attach_and_link_permission_expansion() -> None:
+    from secpol_audit.cli import _format_diff_text
+
+    old = parse_secpol_text("type app_t;\n", "old.secpol")
+    new = parse_secpol_text(
+        "type app_t;\nallow_attach app_t /dev/secure;\nallow_link app_t /lib/loader.so;\n",
+        "new.secpol",
+    )
+    output = _format_diff_text(diff_policies(old, new))
+    assert "Privilege expansion: YES (FAIL)" in output
+    assert "+ Added allow_attach permissions (1)" in output
+    assert "+ Added allow_link permissions (1)" in output
+    assert "/dev/secure" in output
+    assert "/lib/loader.so" in output
