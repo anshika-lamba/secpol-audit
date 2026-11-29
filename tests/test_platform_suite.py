@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from secpol_audit.build_doctor import analyze_build_file
+from harness.generate_manifest import build_manifest
 from secpol_audit.ipc import IpcEdge, analyze_ipc_topology, build_demo_scenarios
 from secpol_audit.perf import summarize_clock_cycles
 from secpol_audit.provenance import BuildWitnessChain
@@ -283,3 +284,78 @@ def test_fastapi_live_api_endpoints_and_security() -> None:
         raise AssertionError("Expected HTTPException(400) on path traversal")
     except HTTPException as exc:
         assert exc.status_code == 400
+
+
+def test_build_doctor_preserves_comma_separated_attribute_values_and_reports_static_confidence(tmp_path: Path) -> None:
+    build = tmp_path / "comma.build"
+    build.write_text(
+        "[virtual=x86_64,bios -compress]\n"
+        "startup-x86\n"
+        "[+script] startup-script = {\n"
+        "  display_msg ready\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    report = analyze_build_file(build)
+    assert "BD-006" not in {diagnostic.rule_id for diagnostic in report.diagnostics}
+    assert all(diagnostic.category != "COMPILER_CONFIRMED" for diagnostic in report.diagnostics)
+    assert all(diagnostic.category in {"STATIC_ANALYSIS", "HEURISTIC"} for diagnostic in report.diagnostics)
+
+
+def test_build_doctor_fails_closed_on_invalid_utf8(tmp_path: Path) -> None:
+    build = tmp_path / "invalid.build"
+    build.write_bytes(b"[+script] startup-script = {\n\xff\n}\n")
+    report = analyze_build_file(build)
+    assert report.error_count == 1
+    assert report.diagnostics[0].rule_id == "BD-015"
+    assert report.diagnostics[0].category == "STATIC_ANALYSIS"
+
+
+def test_manifest_hashes_generated_images_policies_and_nested_logs(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence"
+    policies = tmp_path / "policies"
+    images = tmp_path / "images"
+    (evidence / "nested").mkdir(parents=True)
+    policies.mkdir()
+    images.mkdir()
+    (evidence / "nested" / "M0.log").write_text("kernel event\n", encoding="utf-8")
+    (policies / "M0.secpol").write_text("type app_t;\n", encoding="utf-8")
+    (images / "M0.ifs").write_bytes(b"qnx-ifs-image")
+    (images / "M0.secpol.bin").write_bytes(b"compiled-policy")
+    manifest = build_manifest(
+        evidence_dir=evidence,
+        policies_dir=policies,
+        images_dir=images,
+        build_command="test-build",
+    )
+    assert set(manifest["evidence_logs_sha256"]) == {"nested/M0.log"}
+    assert set(manifest["policies_sha256"]) == {"M0.secpol"}
+    assert set(manifest["images_sha256"]) == {"M0.ifs"}
+    assert set(manifest["compiled_policies_sha256"]) == {"M0.secpol.bin"}
+    assert all(len(value) == 64 for group in (
+        manifest["evidence_logs_sha256"], manifest["policies_sha256"], manifest["images_sha256"], manifest["compiled_policies_sha256"]
+    ) for value in group.values())
+
+
+def test_landing_topology_has_separate_fallback_depth_and_context_recovery() -> None:
+    html = (REPO_ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    assert "topology-fallback" in html
+    assert "fallbackCanvas.getContext('2d')" in html
+    assert "webglcontextlost" in html
+    assert "webglcontextrestored" in html
+    assert "gl.DEPTH_TEST" in html
+    assert "gl.DEPTH_BUFFER_BIT" in html
+
+
+def test_api_serves_packaged_dashboard_when_workspace_has_no_generated_assets(tmp_path: Path) -> None:
+    import pytest
+
+    pytest.importorskip("fastapi", reason="optional [web] extra not installed")
+    from secpol_audit.api_server import create_app
+
+    app = create_app(tmp_path)
+    routes = {r.path: r.endpoint for r in app.routes if hasattr(r, "endpoint")}
+    html = routes["/"]()
+    assert "Workspace health" in html
+    assert "Policy analysis" in html
+    assert "web-dashboard/index.html" not in html
