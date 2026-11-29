@@ -86,12 +86,26 @@ def build_manifest(
         else None
     )
 
+    source_commit = _env("GITHUB_SHA") or _cmd_output(["git", "rev-parse", "HEAD"])
+    receipt_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    qnx_sdp_version = _env("QNX_SDP_VERSION") or "unreported"
+    qcc_version = _cmd_output(["qcc", "--version"])
+    qemu_version = _cmd_output(["qemu-system-x86_64", "--version"])
+
     return {
         "schema_version": 2,
+        # Legacy top-level aliases are retained for existing consumers.
+        # capture_date now explicitly aliases receipt generation time; it is
+        # not a claim that every input was captured at that exact instant.
+        "source_commit": source_commit,
+        "capture_date": receipt_time,
+        "qnx_sdp_version": qnx_sdp_version,
+        "qcc_version": qcc_version,
+        "qemu_version": qemu_version,
         "capture": {
             "kind": _env("SECPOL_CAPTURE_KIND") or "unspecified",
-            "receipt_generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "source_commit": _env("GITHUB_SHA") or _cmd_output(["git", "rev-parse", "HEAD"]),
+            "receipt_generated_at_utc": receipt_time,
+            "source_commit": source_commit,
             "repository": repository,
             "workflow": {
                 "name": _env("GITHUB_WORKFLOW"),
@@ -108,10 +122,10 @@ def build_manifest(
         },
         "environment": {
             "qnx_sdp_baseline": _env("QNX_SDP_BASELINE"),
-            "qnx_sdp_version": _env("QNX_SDP_VERSION") or "unreported",
+            "qnx_sdp_version": qnx_sdp_version,
             "qnx_target": _env("QNX_TARGET"),
-            "qcc_version": _cmd_output(["qcc", "--version"]),
-            "qemu_version": _cmd_output(["qemu-system-x86_64", "--version"]),
+            "qcc_version": qcc_version,
+            "qemu_version": qemu_version,
             "qnx_host_toolchain_root": _env("QNX_HOST"),
         },
         "build_command": build_command,
@@ -122,6 +136,10 @@ def build_manifest(
         "integrity_statement": (
             "SHA-256 hashes detect content drift relative to this receipt. "
             "This unsigned receipt does not authenticate capture origin or time."
+        ),
+        "attestation": (
+            "Unsigned SHA-256 integrity receipt only; it does not authenticate "
+            "who captured the evidence or when."
         ),
     }
 
