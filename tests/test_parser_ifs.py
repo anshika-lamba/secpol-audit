@@ -375,6 +375,21 @@ def test_parse_ifs_file_resolves_explicit_search_attribute_and_mkifs_path(tmp_pa
     root_variable.write_text("[+include] ${SECPOL_CHILD_DIR}/child.build\n", encoding="utf-8")
     assert [c.executable for c in parse_ifs_file(root_variable).commands] == ["childd"]
 
+    second_search = tmp_path / "second-search"
+    second_search.mkdir()
+    second_child = second_search / "second.build"
+    second_child.write_text(
+        "[+script] second-script = {\n"
+        "  on -T second_t /proc/boot/secondd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PFS", ";")
+    monkeypatch.setenv("MKIFS_PATH", f"{search};{second_search}")
+    root_pfs = tmp_path / "pfs.build"
+    root_pfs.write_text("[+include] second.build\n", encoding="utf-8")
+    assert [c.executable for c in parse_ifs_file(root_pfs).commands] == ["secondd"]
+
 
 def test_startup_script_external_modifier_overrides_internal_command_classification() -> None:
     ir = parse_ifs_text(
