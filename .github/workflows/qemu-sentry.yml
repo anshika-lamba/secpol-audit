@@ -196,6 +196,7 @@ jobs:
           doc = json.loads(p.read_text(encoding="utf-8"))
           assert doc["source_commit"] != "unknown"
           assert doc["images_sha256"], "No generated IFS image hashes were recorded"
+          assert doc["compiled_policies_sha256"], "No compiled policy binary hashes were recorded"
           assert doc["evidence_logs_sha256"], "No QNX build/run logs were recorded"
           assert all(len(v) == 64 for v in doc["images_sha256"].values())
           print(f"Provenance manifest verified: {len(doc['images_sha256'])} images, {len(doc['evidence_logs_sha256'])} logs")
