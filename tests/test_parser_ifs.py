@@ -189,6 +189,7 @@ def test_parse_ifs_file_expands_nested_mkifs_includes_in_place(tmp_path: Path) -
         encoding="utf-8",
     )
     grandchild.write_text(
+        "[-include]\n"
         "[+script] grandchild-script = {\n"
         "  on -T grandchild_t /proc/boot/grandchildd\n"
         "}\n",
