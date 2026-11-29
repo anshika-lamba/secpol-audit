@@ -104,3 +104,19 @@ def test_diff_text_output_reports_attach_and_link_permission_expansion() -> None
     assert "+ Added allow_link permissions (1)" in output
     assert "/dev/secure" in output
     assert "/lib/loader.so" in output
+
+
+def test_diff_reports_removed_attach_and_link_permissions_without_expansion() -> None:
+    old = parse_secpol_text(
+        "type app_t; type server_t;\n"
+        "allow_attach app_t /dev/secure;\n"
+        "allow_link app_t /usr/lib/loader.so;\n",
+        "old.secpol",
+    )
+    new = parse_secpol_text("type app_t; type server_t;\n", "new.secpol")
+    res = diff_policies(old, new)
+    assert res.has_privilege_expansion is False
+    assert len(res.removed_attach_permissions) == 1
+    assert len(res.removed_link_permissions) == 1
+    assert res.added_attach_permissions == []
+    assert res.added_link_permissions == []
