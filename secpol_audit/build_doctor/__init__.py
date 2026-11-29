@@ -19,28 +19,12 @@ _OCTAL_RE = re.compile(r"^[0-7]{3,4}$")
 
 KNOWN_BUILD_ATTRS = frozenset(
     {
-        "virtual",
-        "compress",
-        "image",
-        "ram",
-        "paddr_bias",
-        "search",
-        "autoso",
-        "perms",
-        "uid",
-        "gid",
-        "type",
-        "+script",
-        "script",
-        "data",
-        "code",
-        "raw",
-        "optional",
-        "followlink",
-        "dperms",
-        "module",
-        "filter",
-        "prefix",
+        "autolink", "autoso", "big_pages", "bigendian", "cd", "chain", "cksum",
+        "compress", "dperms", "drop", "dupignore", "filter", "followlink", "gid",
+        "ifs_csa", "image", "include", "keeplinked", "keepsection", "linker",
+        "module", "mount", "mtime", "optional", "page_align", "pagesizes", "perms",
+        "phys_align", "physical", "prefix", "ram", "raw", "search", "script",
+        "type", "uid", "virtual", "data", "code", "paddr_bias",
     }
 )
 
@@ -49,7 +33,7 @@ KNOWN_BUILD_ATTRS = frozenset(
 class BuildDiagnostic:
     rule_id: str
     severity: str  # "ERROR" | "WARNING" | "INFO"
-    category: str  # "COMPILER_CONFIRMED" | "HEURISTIC"
+    category: str  # "STATIC_ANALYSIS" | "HEURISTIC"; never implies mkifs was executed
     file: str
     line: int
     message: str
@@ -156,7 +140,6 @@ def analyze_build_file(
 ) -> BuildDoctorReport:
     """Analyze a QNX `.build` / `.ifs` recipe with stable rule IDs `BD-001`..`BD-014`."""
     bp = Path(build_path)
-    text = bp.read_text(encoding="utf-8", errors="replace")
     base_dir = Path(host_root) if host_root is not None else bp.parent
     env_vars = dict(os.environ if env is None else env)
 
@@ -165,6 +148,36 @@ def analyze_build_file(
         secpol_file=str(secpol_path) if secpol_path else None,
     )
     diags = report.diagnostics
+    try:
+        raw_build = bp.read_bytes()
+        text = raw_build.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        line_no = raw_build[:exc.start].count(b"\\n") + 1
+        diags.append(
+            BuildDiagnostic(
+                rule_id="BD-015",
+                severity="ERROR",
+                category="STATIC_ANALYSIS",
+                file=str(bp),
+                line=line_no,
+                message=f"Buildfile is not valid UTF-8 (byte offset {exc.start})",
+                remediation="Save the buildfile as UTF-8 before running static analysis.",
+            )
+        )
+        return report
+    except OSError as exc:
+        diags.append(
+            BuildDiagnostic(
+                rule_id="BD-015",
+                severity="ERROR",
+                category="STATIC_ANALYSIS",
+                file=str(bp),
+                line=1,
+                message=f"Unable to read buildfile: {exc}",
+                remediation="Check that the buildfile exists and is readable.",
+            )
+        )
+        return report
 
     declared_types: set[str] | None = None
     if secpol_path is not None and Path(secpol_path).is_file():
@@ -194,7 +207,7 @@ def analyze_build_file(
                 BuildDiagnostic(
                     rule_id="BD-001",
                     severity="ERROR",
-                    category="COMPILER_CONFIRMED",
+                    category="STATIC_ANALYSIS",
                     file=str(bp),
                     line=line_no,
                     message="Unmatched closing brace '}' in .build recipe",
@@ -207,10 +220,12 @@ def analyze_build_file(
         if am:
             attr_expr = am.group(1)
             rest = am.group(2).strip()
-            for part in re.split(r"[\s,]+", attr_expr.strip()):
+            # mkifs attribute tokens are whitespace-separated. Commas belong
+            # inside values such as virtual=x86_64,bios and pagesizes=4k,16k.
+            for part in re.split(r"\s+", attr_expr.strip()):
                 if not part:
                     continue
-                key = part.split("=", 1)[0].lstrip("+")
+                key = part.split("=", 1)[0].lstrip("+-?")
                 val = part.split("=", 1)[1] if "=" in part else None
                 if part not in KNOWN_BUILD_ATTRS and key not in KNOWN_BUILD_ATTRS:
                     diags.append(
@@ -230,7 +245,7 @@ def analyze_build_file(
                             BuildDiagnostic(
                                 rule_id="BD-005",
                                 severity="ERROR",
-                                category="COMPILER_CONFIRMED",
+                                category="STATIC_ANALYSIS",
                                 file=str(bp),
                                 line=line_no,
                                 message=f"Invalid octal permission '{val}' in [{attr_expr}]",
@@ -257,7 +272,7 @@ def analyze_build_file(
                             BuildDiagnostic(
                                 rule_id="BD-007",
                                 severity="ERROR",
-                                category="COMPILER_CONFIRMED",
+                                category="STATIC_ANALYSIS",
                                 file=str(bp),
                                 line=line_no,
                                 message=f"Invalid {key}='{val}' (expected integer 0..65535)",
@@ -360,7 +375,7 @@ def analyze_build_file(
                             BuildDiagnostic(
                                 rule_id="BD-003",
                                 severity="ERROR",
-                                category="COMPILER_CONFIRMED",
+                                category="STATIC_ANALYSIS",
                                 file=str(bp),
                                 line=line_no,
                                 message=f"Duplicate target path '{lhs}' (first declared at line {report.target_paths[lhs]})",
@@ -411,7 +426,7 @@ def analyze_build_file(
             BuildDiagnostic(
                 rule_id="BD-001",
                 severity="ERROR",
-                category="COMPILER_CONFIRMED",
+                category="STATIC_ANALYSIS",
                 file=str(bp),
                 line=len(lines),
                 message=f"Unclosed '{{' block at end of file (depth={brace_depth})",
@@ -452,7 +467,7 @@ def analyze_build_file(
                     BuildDiagnostic(
                         rule_id="BD-014",
                         severity="ERROR",
-                        category="COMPILER_CONFIRMED",
+                        category="STATIC_ANALYSIS",
                         file=str(bp),
                         line=lno,
                         message=f"Startup script launches 'on -T {tname}', which is not declared in '{secpol_path}'",
