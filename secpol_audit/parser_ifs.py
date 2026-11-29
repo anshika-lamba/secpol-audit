@@ -5,25 +5,18 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import re
+import shlex
 
 from secpol_audit.ir import IfsCommand, IfsIR, ParseDiagnostic, SourceSpan
 
 IFS_BUILTINS = frozenset(
     {
+        # QNX 8.0 mkifs startup-script internal commands. Utilities such as
+        # sleep, echo, and pidin are external executables and must be audited.
         "display_msg",
         "waitfor",
         "procmgr_symlink",
         "reopen",
-        "sleep",
-        "echo",
-        "pidin",
-        "secpolpush",
-        "export",
-        "umask",
-        "cd",
-        "true",
-        "false",
-        "setconf",
     }
 )
 
@@ -534,15 +527,227 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
     return ir
 
 
+_BUILD_ATTR_LINE_RE = re.compile(r"^\s*\[([^\]]*)\]\s*(.*?)\s*$")
+_MAX_INCLUDE_DEPTH = 32
+_MAX_INCLUDE_FILES = 128
+_MAX_INCLUDE_BYTES = 8 * 1024 * 1024
+
+
+def _buildfile_brace_delta(line: str) -> int:
+    """Count structural braces while ignoring quoted/escaped braces and comments."""
+    quote: str | None = None
+    delta = 0
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if ch == "\\" and i + 1 < len(line):
+            i += 2
+            continue
+        if quote is not None:
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            quote = ch
+            i += 1
+            continue
+        if ch == "#" and (i == 0 or line[i - 1].isspace()):
+            break
+        if ch == "{":
+            delta += 1
+        elif ch == "}":
+            delta -= 1
+        i += 1
+    return delta
+
+
+def _include_path_from_line(raw_line: str, source: Path, line_no: int) -> tuple[str | None, bool | None]:
+    """Return (include path, include-mode change) for a top-level mkifs line."""
+    stripped = raw_line.strip()
+    if not stripped or stripped.startswith("#"):
+        return None, None
+    match = _BUILD_ATTR_LINE_RE.match(stripped)
+    if not match:
+        return None, None
+    attrs, rest = match.groups()
+    tokens = attrs.split()
+    has_enable = "+include" in tokens
+    has_disable = "-include" in tokens
+    if has_enable and has_disable:
+        raise ParseDiagnostic(
+            "UNSUPPORTED_CONSTRUCT",
+            "Conflicting +include and -include attributes on one mkifs line",
+            SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
+        )
+    if any(token in ("?+include", "?-include") for token in tokens):
+        raise ParseDiagnostic(
+            "UNSUPPORTED_CONSTRUCT",
+            "Conditional ?include attributes are not supported by the static include resolver",
+            SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
+        )
+    # An attribute with a file on the same line is one-shot; an attribute-only
+    # line changes the global setting until the opposite attribute is seen.
+    mode_change = True if has_enable and not rest else (False if has_disable else None)
+    if has_disable:
+        return None, False
+    if rest:
+        try:
+            parts = shlex.split(rest, comments=True, posix=True)
+        except ValueError as exc:
+            raise ParseDiagnostic(
+                "PARSE_ERROR",
+                f"Malformed quoted mkifs include path: {exc}",
+                SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
+            ) from exc
+        if len(parts) != 1:
+            if has_enable:
+                raise ParseDiagnostic(
+                    "UNSUPPORTED_CONSTRUCT",
+                    "A [+include] directive must name exactly one buildfile",
+                    SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
+                )
+            return None, mode_change
+        return parts[0], mode_change
+    return None, mode_change
+
+
 def parse_ifs_file(path: str | Path) -> IfsIR:
-    """Read and parse a QNX 8.0 `build.ifs` file into `IfsIR`."""
-    p = Path(path)
-    try:
-        text = p.read_text(encoding="utf-8")
-    except OSError as exc:
+    """Parse a QNX 8.0 buildfile and recursively process [+include] buildfiles.
+
+    Includes are expanded in-place, matching mkifs stream order. Resolution is
+    deliberately limited to explicit paths relative to the including buildfile
+    or the current working directory; variable/search-path expansion is rejected
+    rather than silently omitting startup commands.
+    """
+    root = Path(path).expanduser()
+    if not root.exists():
         raise ParseDiagnostic(
             "PARSE_ERROR",
-            f"Unable to read IFS file: {exc}",
-            SourceSpan(file=str(p), line=1, col=1),
-        ) from exc
-    return parse_ifs_text(text, str(p))
+            f"Unable to read IFS file: file does not exist: {root}",
+            SourceSpan(file=str(root), line=1, col=1),
+        )
+    root = root.resolve()
+    active: list[Path] = []
+    seen: set[Path] = set()
+    budget = {"files": 0, "bytes": 0}
+    include_mode = {"enabled": False}
+
+    def visit(current: Path) -> tuple[list[IfsCommand], bool]:
+        current = current.resolve()
+        if current in active:
+            chain = " -> ".join(str(p) for p in (*active, current))
+            raise ParseDiagnostic(
+                "PARSE_ERROR",
+                f"Circular mkifs [+include] detected: {chain}",
+                SourceSpan(file=str(current), line=1, col=1),
+            )
+        if current in seen:
+            # QNX mkifs ignores a repeated inclusion after its first processing.
+            return [], False
+        if len(active) >= _MAX_INCLUDE_DEPTH:
+            raise ParseDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                f"mkifs include nesting exceeds the static-analysis limit ({_MAX_INCLUDE_DEPTH})",
+                SourceSpan(file=str(current), line=1, col=1),
+            )
+        budget["files"] += 1
+        if budget["files"] > _MAX_INCLUDE_FILES:
+            raise ParseDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                f"mkifs include count exceeds the static-analysis limit ({_MAX_INCLUDE_FILES})",
+                SourceSpan(file=str(current), line=1, col=1),
+            )
+        try:
+            raw = current.read_bytes()
+        except OSError as exc:
+            raise ParseDiagnostic(
+                "PARSE_ERROR",
+                f"Unable to read included IFS file: {exc}",
+                SourceSpan(file=str(current), line=1, col=1),
+            ) from exc
+        budget["bytes"] += len(raw)
+        if budget["bytes"] > _MAX_INCLUDE_BYTES:
+            raise ParseDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                f"Combined mkifs buildfiles exceed the static-analysis limit ({_MAX_INCLUDE_BYTES} bytes)",
+                SourceSpan(file=str(current), line=1, col=1),
+            )
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            line_no = raw[:exc.start].count(b"\n") + 1
+            raise ParseDiagnostic(
+                "PARSE_ERROR",
+                f"IFS file is not valid UTF-8 (byte offset {exc.start})",
+                SourceSpan(file=str(current), line=line_no, col=1),
+            ) from exc
+
+        seen.add(current)
+        active.append(current)
+        try:
+            own_ir = parse_ifs_text(text, str(current))
+            own_by_line: dict[int, list[IfsCommand]] = {}
+            for command in own_ir.commands:
+                own_by_line.setdefault(command.span.line, []).append(command)
+            children_by_line: dict[int, list[IfsCommand]] = {}
+            brace_depth = 0
+            lines = text.splitlines()
+            for line_no, raw_line in enumerate(lines, start=1):
+                if brace_depth == 0:
+                    include_path, mode_change = _include_path_from_line(raw_line, current, line_no)
+                    if mode_change is not None:
+                        include_mode["enabled"] = mode_change
+                    # In global include mode, each subsequent file-spec line is
+                    # included until [-include]. Attribute-only lines are not paths.
+                    if include_path is None and include_mode["enabled"]:
+                        stripped = raw_line.strip()
+                        if stripped and not stripped.startswith("#") and not _BUILD_ATTR_LINE_RE.match(stripped):
+                            try:
+                                parts = shlex.split(stripped, comments=True, posix=True)
+                            except ValueError as exc:
+                                raise ParseDiagnostic(
+                                    "PARSE_ERROR",
+                                    f"Malformed quoted mkifs include path: {exc}",
+                                    SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
+                                ) from exc
+                            if len(parts) != 1:
+                                raise ParseDiagnostic(
+                                    "UNSUPPORTED_CONSTRUCT",
+                                    "Global [+include] expects one explicit buildfile path per line",
+                                    SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
+                                )
+                            include_path = parts[0]
+                    if include_path is not None:
+                        if "$" in include_path or include_path.startswith("@"):
+                            raise ParseDiagnostic(
+                                "UNSUPPORTED_CONSTRUCT",
+                                f"Variable-based mkifs include path '{include_path}' cannot be resolved statically",
+                                SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
+                            )
+                        candidate = Path(include_path).expanduser()
+                        candidates = [candidate] if candidate.is_absolute() else [Path.cwd() / candidate, current.parent / candidate]
+                        resolved = next((item.resolve() for item in candidates if item.is_file()), None)
+                        if resolved is None:
+                            raise ParseDiagnostic(
+                                "PARSE_ERROR",
+                                f"mkifs [+include] file not found: '{include_path}'",
+                                SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
+                            )
+                        child_commands, child_has_script = visit(resolved)
+                        children_by_line.setdefault(line_no, []).extend(child_commands)
+                        own_ir.has_startup_script = own_ir.has_startup_script or child_has_script
+                brace_depth = max(0, brace_depth + _buildfile_brace_delta(raw_line))
+
+            merged: list[IfsCommand] = []
+            for line_no in range(1, len(lines) + 1):
+                merged.extend(own_by_line.get(line_no, []))
+                merged.extend(children_by_line.get(line_no, []))
+            return merged, own_ir.has_startup_script
+        finally:
+            active.pop()
+
+    commands, has_script = visit(root)
+    ir = IfsIR(source_path=str(root), has_startup_script=has_script, commands=commands)
+    ir.secpolpush_lines = [cmd.span.line for cmd in commands if cmd.is_secpolpush]
+    return ir
