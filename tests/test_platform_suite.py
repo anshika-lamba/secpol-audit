@@ -299,3 +299,12 @@ def test_build_doctor_preserves_comma_separated_attribute_values_and_reports_sta
     assert "BD-006" not in {diagnostic.rule_id for diagnostic in report.diagnostics}
     assert all(diagnostic.category != "COMPILER_CONFIRMED" for diagnostic in report.diagnostics)
     assert all(diagnostic.category in {"STATIC_ANALYSIS", "HEURISTIC"} for diagnostic in report.diagnostics)
+
+
+def test_build_doctor_fails_closed_on_invalid_utf8(tmp_path: Path) -> None:
+    build = tmp_path / "invalid.build"
+    build.write_bytes(b"[+script] startup-script = {\n\xff\n}\n")
+    report = analyze_build_file(build)
+    assert report.error_count == 1
+    assert report.diagnostics[0].rule_id == "BD-015"
+    assert report.diagnostics[0].category == "STATIC_ANALYSIS"
