@@ -1062,11 +1062,27 @@ def analyze_blast(
                     found.add(ct if ct else tname)
         return tuple(sorted(found))
 
-    # Build one authoritative 1-to-1 PID-enforced correlation mapping for BOTH receipts and completeness.
+    # Correlate only when the probe identity is unique within this log. A PID can
+    # issue the same operation more than once; without a probe-side timestamp or
+    # operation nonce, assigning one of several indistinguishable kernel events to
+    # one of several identical probes would be guesswork. Fail closed for that group.
+    def _probe_identity(kp: KprobeRecord) -> tuple[Any, ...]:
+        operation_target: Any
+        if kp.op in ("settypeid", "derive_type", "default_spawn_type", "channel_connect"):
+            operation_target = kp.target_id
+        else:
+            operation_target = kp.path or kp.target
+        return (kp.pid, kp.origin, kp.op, kp.outcome, operation_target)
+
+    identity_counts: dict[tuple[Any, ...], int] = defaultdict(int)
+    for kp in kprobes:
+        if kp.pid is not None and kp.pid > 0:
+            identity_counts[_probe_identity(kp)] += 1
+
     witness_by_kprobe_line: dict[int, SecpolEvent] = {}
     used_witness_lines: set[int] = set()
     for kp in kprobes:
-        if kp.pid is None or kp.pid <= 0:
+        if kp.pid is None or kp.pid <= 0 or identity_counts[_probe_identity(kp)] != 1:
             continue
         srv_types = _server_types_for_channel(kp.target) if kp.op == "channel_connect" else ()
         w = _find_kernel_witness(
