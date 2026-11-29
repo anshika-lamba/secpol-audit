@@ -47,8 +47,9 @@ such as `sleep`, `echo`, and `pidin` are external executables, not mkifs
 internals. The parser preserves that distinction. Foreground `echo` and
 `pidin` are treated as transient diagnostic utilities by the service-identity
 check; when backgrounded or launched through `on`, they are audited as
-processes. `sleep` is not exempt, so a background `sleep 999 &` cannot vanish
-from the service check.
+processes. Foreground `sleep` is treated as a blocking utility rather than a
+daemon; a background `sleep 999 &` is audited and cannot vanish from the
+service check.
 
 The startup-script grammar is still a constrained static parser. It honors
 `+external` / `-external` modifiers because they change whether the four internal
