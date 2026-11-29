@@ -170,6 +170,7 @@ def _parse_on_command(
     raw: str,
     span: SourceSpan,
     background: bool,
+    force_external: bool = False,
 ) -> IfsCommand:
     """Parse a QNX `on` invocation supporting arbitrary flag order."""
     on_type: str | None = None
@@ -253,7 +254,7 @@ def _parse_on_command(
     exe_path = tokens[idx]
     exe_name = os.path.basename(exe_path)
     is_secpolpush = exe_name == "secpolpush"
-    is_builtin = exe_name in IFS_BUILTINS and not is_secpolpush
+    is_builtin = exe_name in IFS_BUILTINS and not is_secpolpush and not force_external
 
     return IfsCommand(
         raw=raw,
@@ -277,6 +278,7 @@ def _parse_script_command(
     line_no: int,
     col: int,
     raw_line: str,
+    force_external: bool = False,
 ) -> IfsCommand | None:
     tokens = _tokenize_shell_cmd(cmd, source_path, line_no, col, raw_line)
     if not tokens:
@@ -339,9 +341,9 @@ def _parse_script_command(
         )
 
     if head_base == "on":
-        return _parse_on_command(effective_tokens, cmd, span, background)
+        return _parse_on_command(effective_tokens, cmd, span, background, force_external)
 
-    is_builtin = head_base in IFS_BUILTINS
+    is_builtin = head_base in IFS_BUILTINS and not force_external
     return IfsCommand(
         raw=cmd,
         tokens=tuple(tokens),
@@ -358,6 +360,48 @@ def _parse_script_command(
     )
 
 
+def _parse_script_segment(
+    segment: str,
+    source_path: str,
+    line_no: int,
+    col: int,
+    raw_line: str,
+    external_mode: dict[str, bool],
+) -> IfsCommand | None:
+    """Apply QNX startup-script external modifiers before parsing a command."""
+    modifier = re.match(r"^\[([^\]]*)\]\s*(.*)$", segment.strip())
+    if modifier is None:
+        return _parse_script_command(
+            segment, source_path, line_no, col, raw_line, external_mode["enabled"]
+        )
+    modifier_text, command_text = modifier.groups()
+    tokens = modifier_text.split()
+    enable = "+external" in tokens
+    disable = "-external" in tokens
+    if enable and disable:
+        raise ParseDiagnostic(
+            "UNSUPPORTED_CONSTRUCT",
+            "Conflicting +external and -external modifiers on one startup-script line",
+            SourceSpan(file=source_path, line=line_no, col=col, snippet=raw_line.rstrip("\r\n")),
+        )
+    if any(token in ("?+external", "?-external") for token in tokens):
+        raise ParseDiagnostic(
+            "UNSUPPORTED_CONSTRUCT",
+            "Conditional external modifiers are not supported",
+            SourceSpan(file=source_path, line=line_no, col=col, snippet=raw_line.rstrip("\r\n")),
+        )
+    if not command_text.strip():
+        if enable:
+            external_mode["enabled"] = True
+        elif disable:
+            external_mode["enabled"] = False
+        return None
+    force_external = True if enable else (False if disable else external_mode["enabled"])
+    return _parse_script_command(
+        command_text.strip(), source_path, line_no, col, raw_line, force_external
+    )
+
+
 def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
     """Parse QNX 8.0 `build.ifs` text, extracting and validating startup-script blocks."""
     lines = text.splitlines()
@@ -368,6 +412,7 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
     script_open_col = 1
     pending_script_attr = False
     in_other_block = False
+    external_mode = {"enabled": False}
 
     i = 0
     total = len(lines)
@@ -416,7 +461,7 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
                             if "}" in after_brace:
                                 inner, _ = after_brace.split("}", 1)
                                 for seg, seg_col in _strip_comment_and_split_commands(inner, source_path, line_no):
-                                    cmd_obj = _parse_script_command(seg, source_path, line_no, seg_col, raw_line)
+                                    cmd_obj = _parse_script_segment(seg, source_path, line_no, seg_col, raw_line, external_mode)
                                     if cmd_obj is not None:
                                         ir.commands.append(cmd_obj)
                                         if cmd_obj.is_secpolpush:
@@ -424,7 +469,7 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
                                 in_script = False
                             else:
                                 for seg, seg_col in _strip_comment_and_split_commands(after_brace, source_path, line_no):
-                                    cmd_obj = _parse_script_command(seg, source_path, line_no, seg_col, raw_line)
+                                    cmd_obj = _parse_script_segment(seg, source_path, line_no, seg_col, raw_line, external_mode)
                                     if cmd_obj is not None:
                                         ir.commands.append(cmd_obj)
                                         if cmd_obj.is_secpolpush:
@@ -497,14 +542,14 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
             if seg.endswith("}"):
                 inner = seg[:-1].strip()
                 if inner:
-                    cmd_obj = _parse_script_command(inner, source_path, start_line_no, seg_col, raw_line)
+                    cmd_obj = _parse_script_segment(inner, source_path, start_line_no, seg_col, raw_line, external_mode)
                     if cmd_obj is not None:
                         ir.commands.append(cmd_obj)
                         if cmd_obj.is_secpolpush:
                             ir.secpolpush_lines.append(start_line_no)
                 in_script = False
                 break
-            cmd_obj = _parse_script_command(seg, source_path, start_line_no, seg_col, raw_line)
+            cmd_obj = _parse_script_segment(seg, source_path, start_line_no, seg_col, raw_line, external_mode)
             if cmd_obj is not None:
                 ir.commands.append(cmd_obj)
                 if cmd_obj.is_secpolpush:
