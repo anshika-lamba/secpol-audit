@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install secpol-audit with dev dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Run full pytest suite
+        run: pytest -v
+
+      - name: Compile and run host C unit tests for kprobe spec parser
+        run: |
+          gcc -Wall -Wextra -Werror -DKPROBE_HOST_TEST -I qnx_demo -o /tmp/test_kprobe_host tests/test_kprobe_host.c
+          /tmp/test_kprobe_host
+
+      - name: Verify 5/5 MATCH on real QNX 8.0 QEMU logs
+        run: |
+          output="$(make verify-offline)"
+          echo "$output"
+          match_count="$(echo "$output" | grep -c '| MATCH$')"
+          test "$match_count" -eq 5
+          ! echo "$output" | grep -qE 'MISMATCH|SKIPPED'
+
+      - name: Verify 5/5 MATCH on synthetic unit-test fixtures
+        run: |
+          output="$(make verify-fixtures)"
+          echo "$output"
+          match_count="$(echo "$output" | grep -c '| MATCH (fixture)$')"
+          test "$match_count" -eq 5
+          ! echo "$output" | grep -qE 'MISMATCH|SKIPPED'
+
+      - name: CLI smoke-test (fixed ADAS exit 0 + SARIF 2.1.0 validation)
+        run: |
+          secpol-audit check examples/adas_12svc_fixed.secpol --ifs examples/adas_12svc_fixed.ifs
+
+          set +e
+          secpol-audit check examples/adas_12svc.secpol --ifs examples/adas_12svc.ifs --format sarif > /tmp/adas.sarif.json
+          rc=$?
+          set -e
+          test "$rc" -eq 1
+
+          python3 - <<'PY'
+          import json
+          doc = json.load(open("/tmp/adas.sarif.json", encoding="utf-8"))
+          assert doc["version"] == "2.1.0"
+          assert len(doc["runs"]) == 1
+          results = doc["runs"][0]["results"]
+          rule_ids = {r["ruleId"] for r in results}
+          assert {
+              "ESCALATION_CHAIN",
+              "PRE_SECPOLPUSH_LAUNCH",
+              "UNTYPED_IFS_SERVICE",
+              "UNDEFINED_IFS_TYPE",
+          }.issubset(rule_ids)
+          print(f"SARIF 2.1.0 smoke-test passed ({len(results)} results)")
+          PY
+
+      - name: Smoke-test secpol-audit verify-events on synthetic sentry fixtures
+        run: |
+          secpol-audit check qnx_demo/mutants/M0_sentry_clean.secpol --ifs qnx_demo/build_sentry.ifs.in
+          secpol-audit verify-events qnx_demo/mutants/M0_sentry_clean.secpol \
+            --log tests/fixtures/sample_qemu_logs/sentry_M0_clean_fixture.log \
+            --ifs qnx_demo/build_sentry.ifs.in
+
+          set +e
+          secpol-audit verify-events qnx_demo/mutants/M3_sentry_escalate.secpol \
+            --log tests/fixtures/sample_qemu_logs/sentry_M3_2hop_fixture.log \
+            --ifs qnx_demo/build_sentry.ifs.in \
+            --format sarif \
+            --output /tmp/sentry_m3.sarif.json \
+            --html /tmp/sentry_m3.html \
+            --svg /tmp/sentry_m3.svg
+          rc=$?
+          set -e
+          test "$rc" -eq 1
+
+          python3 - <<'PY'
+          import json
+          doc = json.load(open("/tmp/sentry_m3.sarif.json", encoding="utf-8"))
+          assert doc["version"] == "2.1.0"
+          rule_ids = {r["ruleId"] for r in doc["runs"][0]["results"]}
+          assert "KERNEL_TRACE_ESCALATION_OBSERVED" in rule_ids
+          html_doc = open("/tmp/sentry_m3.html", encoding="utf-8").read()
+          svg_doc = open("/tmp/sentry_m3.svg", encoding="utf-8").read()
+          assert "KERNEL TRACE VERIFIED" in html_doc
+          assert "KERNEL TRACE VERIFIED" in svg_doc
+          assert "http://" not in html_doc and "https://" not in html_doc
+          print("verify-events smoke-test passed (SARIF + offline HTML/SVG KERNEL TRACE VERIFIED)")
+          PY
+
+      - name: Verify real QNX 8.0 libsecpolev telemetry logs (M0_sentry_clean + M3_sentry_escalate)
+        run: |
+          secpol-audit verify-events qnx_demo/mutants/M0_sentry_clean.secpol \
+            --log evidence/qemu_logs/M0_sentry_clean.log \
+            --ifs qnx_demo/build_sentry.ifs.in
+
+          set +e
+          secpol-audit verify-events qnx_demo/mutants/M3_sentry_escalate.secpol \
+            --log evidence/qemu_logs/M3_sentry_escalate.log \
+            --ifs qnx_demo/build_sentry.ifs.in \
+            --format sarif \
+            --output /tmp/real_sentry_m3.sarif.json
+          rc=$?
+          set -e
+          test "$rc" -eq 1
+
+          python3 - <<'PY'
+          import json
+          doc = json.load(open("/tmp/real_sentry_m3.sarif.json", encoding="utf-8"))
+          assert doc["version"] == "2.1.0"
+          results = doc["runs"][0]["results"]
+          assert [r["ruleId"] for r in results] == ["KERNEL_TRACE_ESCALATION_OBSERVED"]
+          assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in results[0]["message"]["text"]
+          print("Real QNX 8.0 libsecpolev verification passed (M0 exit 0, M3 exit 1)")
+          PY
+
+      - name: Smoke-test secpol-audit fix (Edmonds-Karp min-cut auto-remediation)
+        run: |
+          secpol-audit fix examples/adas_12svc.secpol --out /tmp/adas_fixed_auto.secpol --format json > /tmp/adas_fix.json
+          secpol-audit paths /tmp/adas_fixed_auto.secpol
+
+          secpol-audit fix qnx_demo/mutants/M3_2hop_escalate.secpol --out /tmp/m3_fixed_auto.secpol --patch
+          secpol-audit paths /tmp/m3_fixed_auto.secpol
+
+          python3 - <<'PY'
+          import json
+          res = json.load(open("/tmp/adas_fix.json", encoding="utf-8"))
+          assert res["verified_zero_escalation"] is True
+          assert res["before_escalation_chains"] == 1
+          assert res["after_escalation_chains"] == 0
+          print("secpol-audit fix smoke-test passed (0 escalation chains verified)")
+          PY
+
+      - name: Lock real stock QNX 8.0 secpolgenerate policy into parser & check
+        run: |
+          set +e
+          secpol-audit check evidence/secpolgenerate/qnx8_generated.secpol
+          rc=$?
+          set -e
+          test "$rc" -ne 2
+          echo "qnx8_generated.secpol parsed with 0 parse errors (exit=$rc)"
+
+

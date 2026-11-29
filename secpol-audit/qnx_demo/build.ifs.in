@@ -1,0 +1,36 @@
+[virtual=x86_64,multiboot] boot = {
+    startup-x86 -D 8250
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib procnto-smp-instr
+}
+
+[+script] startup-script = {
+    PATH=/proc/boot:/bin:/usr/bin
+    LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
+    reopen /dev/text
+
+    display_msg "=== SECPOL_AUDIT_MUTANT=@MUTANT_NAME@ ==="
+    secpolpush /proc/boot/secpol.bin
+
+    @CAN_SERVER_CMD@
+    waitfor /dev/name/local/can_ctrl 5
+
+    display_msg "=== PIDIN_BEGIN ==="
+    pidin -f a_n
+    display_msg "=== PIDIN_END ==="
+
+    on -T ivi_ui_t -u 31:31 /proc/boot/ivi_exploit
+    display_msg "=== SECPOL_AUDIT_DONE ==="
+}
+
+/proc/boot/secpol.bin=@SECPOL_BIN@
+
+[autoso=add]
+/usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
+libc.so.6
+libsecpol.so
+/proc/boot/secpolpush=secpolpush
+/proc/boot/on=on
+/proc/boot/pidin=pidin
+/proc/boot/can_server=build/can_server
+/proc/boot/diag_helper=build/diag_helper
+/proc/boot/ivi_exploit=build/ivi_exploit
