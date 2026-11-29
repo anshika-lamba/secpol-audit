@@ -20,6 +20,10 @@ class PolicyDiffResult:
     added_abilities: list[dict[str, Any]] = field(default_factory=list)
     removed_abilities: list[dict[str, Any]] = field(default_factory=list)
     added_privileged_abilities: list[dict[str, Any]] = field(default_factory=list)
+    added_attach_permissions: list[dict[str, Any]] = field(default_factory=list)
+    removed_attach_permissions: list[dict[str, Any]] = field(default_factory=list)
+    added_link_permissions: list[dict[str, Any]] = field(default_factory=list)
+    removed_link_permissions: list[dict[str, Any]] = field(default_factory=list)
     added_escalation_edges: list[dict[str, Any]] = field(default_factory=list)
     removed_escalation_edges: list[dict[str, Any]] = field(default_factory=list)
     added_escalation_chains: list[dict[str, Any]] = field(default_factory=list)
@@ -36,6 +40,8 @@ class PolicyDiffResult:
         return bool(
             self.added_escalation_chains
             or self.added_privileged_abilities
+            or self.added_attach_permissions
+            or self.added_link_permissions
             or self.added_escalation_edges
         )
 
@@ -64,6 +70,10 @@ class PolicyDiffResult:
             "added_abilities": self.added_abilities,
             "removed_abilities": self.removed_abilities,
             "added_privileged_abilities": self.added_privileged_abilities,
+            "added_attach_permissions": self.added_attach_permissions,
+            "removed_attach_permissions": self.removed_attach_permissions,
+            "added_link_permissions": self.added_link_permissions,
+            "removed_link_permissions": self.removed_link_permissions,
             "added_escalation_edges": self.added_escalation_edges,
             "removed_escalation_edges": self.removed_escalation_edges,
             "added_escalation_chains": self.added_escalation_chains,
@@ -88,6 +98,40 @@ def _collect_ability_set(policy: PolicyIR) -> dict[tuple[str, str], dict[str, An
     return result
 
 
+def _collect_attach_set(policy: PolicyIR) -> dict[tuple[str, str, str, str], dict[str, Any]]:
+    """Expand allow_attach permissions to concrete types for semantic policy diffs."""
+    result: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    for rule in policy.attach_rules:
+        for subject in rule.types:
+            for type_name, _via in policy.expand_subject(subject, allow_default_rules=False):
+                if type_name not in policy.types:
+                    continue
+                for path in rule.paths:
+                    ftype = path.ftype or ""
+                    channel_type = rule.channel_type or ""
+                    key = (type_name, ftype, path.path, channel_type)
+                    result[key] = {
+                        "type": type_name,
+                        "file_type": path.ftype,
+                        "path": path.path,
+                        "channel_type": rule.channel_type,
+                    }
+    return result
+
+
+def _collect_link_set(policy: PolicyIR) -> dict[tuple[str, str], dict[str, Any]]:
+    """Expand allow_link permissions to concrete types for semantic policy diffs."""
+    result: dict[tuple[str, str], dict[str, Any]] = {}
+    for rule in policy.link_rules:
+        for subject in rule.types:
+            for type_name, _via in policy.expand_subject(subject, allow_default_rules=False):
+                if type_name not in policy.types:
+                    continue
+                for path in rule.paths:
+                    result[(type_name, path)] = {"type": type_name, "path": path}
+    return result
+
+
 def diff_policies(old_policy: PolicyIR, new_policy: PolicyIR) -> PolicyDiffResult:
     """Compare two parsed QNX 8.0 policies and detect any privilege/escalation expansion."""
     old_types = set(old_policy.types.keys())
@@ -99,6 +143,16 @@ def diff_policies(old_policy: PolicyIR, new_policy: PolicyIR) -> PolicyDiffResul
     added_ab = [new_ab[k] for k in sorted(set(new_ab) - set(old_ab))]
     removed_ab = [old_ab[k] for k in sorted(set(old_ab) - set(new_ab))]
     added_priv_ab = [item for item in added_ab if item["privileged"]]
+
+    old_attach = _collect_attach_set(old_policy)
+    new_attach = _collect_attach_set(new_policy)
+    added_attach = [new_attach[k] for k in sorted(set(new_attach) - set(old_attach))]
+    removed_attach = [old_attach[k] for k in sorted(set(old_attach) - set(new_attach))]
+
+    old_links = _collect_link_set(old_policy)
+    new_links = _collect_link_set(new_policy)
+    added_links = [new_links[k] for k in sorted(set(new_links) - set(old_links))]
+    removed_links = [old_links[k] for k in sorted(set(old_links) - set(new_links))]
 
     old_paths = analyze_paths(old_policy)
     new_paths = analyze_paths(new_policy)
@@ -127,6 +181,10 @@ def diff_policies(old_policy: PolicyIR, new_policy: PolicyIR) -> PolicyDiffResul
         added_abilities=added_ab,
         removed_abilities=removed_ab,
         added_privileged_abilities=added_priv_ab,
+        added_attach_permissions=added_attach,
+        removed_attach_permissions=removed_attach,
+        added_link_permissions=added_links,
+        removed_link_permissions=removed_links,
         added_escalation_edges=added_edges,
         removed_escalation_edges=removed_edges,
         added_escalation_chains=added_chains,
