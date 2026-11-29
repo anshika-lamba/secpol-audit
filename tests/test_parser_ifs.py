@@ -280,3 +280,35 @@ def test_parse_ifs_file_rejects_workspace_include_escape(tmp_path: Path) -> None
     outside.write_text("[+script] external = {\n  display_msg outside\n}\n", encoding="utf-8")
     with pytest.raises(ParseDiagnostic, match="escapes workspace root"):
         parse_ifs_file(root, workspace_root=workspace)
+
+
+def test_parse_ifs_file_rejects_invalid_utf8(tmp_path: Path) -> None:
+    root = tmp_path / "invalid.build"
+    root.write_bytes(b"[+script] startup-script = {\n\xff\n}\n")
+    with pytest.raises(ParseDiagnostic, match="not valid UTF-8"):
+        parse_ifs_file(root)
+
+
+def test_parse_ifs_file_rejects_missing_include(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    root.write_text("[+include] missing.build\n", encoding="utf-8")
+    with pytest.raises(ParseDiagnostic, match="file not found"):
+        parse_ifs_file(root)
+
+
+def test_parse_ifs_file_ignores_repeated_include_after_first_expansion(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    child = tmp_path / "child.build"
+    root.write_text(
+        "[+include] child.build\n"
+        "[+include] child.build\n",
+        encoding="utf-8",
+    )
+    child.write_text(
+        "[+script] child-script = {\n"
+        "  on -T child_t /proc/boot/childd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    ir = parse_ifs_file(root)
+    assert [command.executable for command in ir.commands] == ["childd"]
