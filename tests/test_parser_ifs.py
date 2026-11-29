@@ -44,6 +44,8 @@ def test_parse_valid_ifs_with_arbitrary_on_flag_order() -> None:
         ("slogger2", "slogger2_t", "20:20", False),
         ("io-sock", "io_sock_t", "21:21", False),
         ("can_hal", "can_hal_t", None, True),
+        ("echo", None, None, False),
+        ("pidin", None, None, False),
     ]
 
 
@@ -66,7 +68,7 @@ def test_parse_builtins_vs_services() -> None:
     """
     ir = parse_ifs_text(src, "builtins.ifs")
     services = [c.executable for c in ir.commands if not c.is_builtin and not c.is_secpolpush]
-    assert services == ["can_server", "ota_agent"]
+    assert services == ["sleep", "echo", "pidin", "can_server", "ota_agent"]
 
 
 def test_fail_closed_on_missing_T_argument() -> None:
@@ -161,3 +163,55 @@ def test_on_attached_flags_and_env_prefix_and_unsupported_flag() -> None:
         )
     assert excinfo.value.code == "UNSUPPORTED_CONSTRUCT"
 
+
+
+def test_parse_ifs_file_expands_nested_mkifs_includes_in_place(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    child = tmp_path / "child.build"
+    grandchild = tmp_path / "grandchild.build"
+    root.write_text(
+        "[+script] startup-script = {\n"
+        "  secpolpush /etc/secpol.bin\n"
+        "}\n"
+        "[+include] child.build\n"
+        "[+script] root-after = {\n"
+        "  on -T root_t /proc/boot/rootd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    child.write_text(
+        "[+include]\n"
+        "grandchild.build\n"
+        "[-include]\n"
+        "[+script] child-script = {\n"
+        "  on -T child_t /proc/boot/childd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    grandchild.write_text(
+        "[+script] grandchild-script = {\n"
+        "  on -T grandchild_t /proc/boot/grandchildd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    ir = parse_ifs_file(root)
+    assert [c.executable for c in ir.commands] == ["secpolpush", "grandchildd", "childd", "rootd"]
+    assert [Path(c.span.file).name for c in ir.commands] == [
+        "root.build", "grandchild.build", "child.build", "root.build"
+    ]
+
+
+def test_parse_ifs_file_rejects_circular_mkifs_include(tmp_path: Path) -> None:
+    a = tmp_path / "a.build"
+    b = tmp_path / "b.build"
+    a.write_text("[+include] b.build\n", encoding="utf-8")
+    b.write_text("[+include] a.build\n", encoding="utf-8")
+    with pytest.raises(ParseDiagnostic, match="Circular mkifs"):
+        parse_ifs_file(a)
+
+
+def test_parse_ifs_file_fails_closed_on_unresolved_variable_include(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    root.write_text("[+include] " + "$" + "{QNX_TARGET}/etc/child.build\n", encoding="utf-8")
+    with pytest.raises(ParseDiagnostic, match="cannot be resolved statically"):
+        parse_ifs_file(root)
