@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from secpol_audit.build_doctor import analyze_build_file
+from harness.generate_manifest import build_manifest
 from secpol_audit.ipc import IpcEdge, analyze_ipc_topology, build_demo_scenarios
 from secpol_audit.perf import summarize_clock_cycles
 from secpol_audit.provenance import BuildWitnessChain
@@ -308,3 +309,27 @@ def test_build_doctor_fails_closed_on_invalid_utf8(tmp_path: Path) -> None:
     assert report.error_count == 1
     assert report.diagnostics[0].rule_id == "BD-015"
     assert report.diagnostics[0].category == "STATIC_ANALYSIS"
+
+
+def test_manifest_hashes_generated_images_policies_and_nested_logs(tmp_path: Path) -> None:
+    evidence = tmp_path / "evidence"
+    policies = tmp_path / "policies"
+    images = tmp_path / "images"
+    (evidence / "nested").mkdir(parents=True)
+    policies.mkdir()
+    images.mkdir()
+    (evidence / "nested" / "M0.log").write_text("kernel event\n", encoding="utf-8")
+    (policies / "M0.secpol").write_text("type app_t;\n", encoding="utf-8")
+    (images / "M0.ifs").write_bytes(b"qnx-ifs-image")
+    manifest = build_manifest(
+        evidence_dir=evidence,
+        policies_dir=policies,
+        images_dir=images,
+        build_command="test-build",
+    )
+    assert set(manifest["evidence_logs_sha256"]) == {"nested/M0.log"}
+    assert set(manifest["policies_sha256"]) == {"M0.secpol"}
+    assert set(manifest["images_sha256"]) == {"M0.ifs"}
+    assert all(len(value) == 64 for group in (
+        manifest["evidence_logs_sha256"], manifest["policies_sha256"], manifest["images_sha256"]
+    ) for value in group.values())
