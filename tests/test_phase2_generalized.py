@@ -150,3 +150,45 @@ def test_p2_4_adas_16_probe_channel_override_boot_reaches_complete() -> None:
     assert rep.completeness.probes_completed == 16
     assert rep.completeness.kernel_events_correlated == 16
     assert rep.completeness.kernel_policy_id == 7
+
+
+def test_p2_5_real_committed_adas_12svc_logs_complete_with_policy_ids() -> None:
+    """Verify committed live QNX 8.0 12-type ADAS logs reach 16/16 COMPLETE with distinct policy IDs."""
+    from secpol_audit.blast import analyze_blast, load_expected_probes_manifest
+    from secpol_audit.parser_ifs import parse_ifs_file
+    from secpol_audit.parser_secpol import parse_secpol_file
+
+    ifs = parse_ifs_file(REPO_ROOT / "qnx_demo" / "build_adas_blast.ifs.in")
+    manifest = load_expected_probes_manifest(REPO_ROOT / "qnx_demo" / "adas_expected_probes.json")
+
+    vuln_log = REPO_ROOT / "evidence" / "adas_blast" / "ADAS_12svc_blast.log"
+    fixed_log = REPO_ROOT / "evidence" / "adas_blast" / "ADAS_12svc_fixed_blast.log"
+
+    vuln = analyze_blast(
+        parse_secpol_file(REPO_ROOT / "qnx_demo" / "mutants" / "ADAS_12svc_blast.secpol"),
+        ifs=ifs,
+        log_text=vuln_log.read_text(encoding="utf-8", errors="replace"),
+        log_path=str(vuln_log),
+        expected_probe_specs=manifest,
+    )
+    fixed = analyze_blast(
+        parse_secpol_file(REPO_ROOT / "qnx_demo" / "mutants" / "ADAS_12svc_fixed_blast.secpol"),
+        ifs=ifs,
+        log_text=fixed_log.read_text(encoding="utf-8", errors="replace"),
+        log_path=str(fixed_log),
+        expected_probe_specs=manifest,
+    )
+    assert vuln.completeness.result == "COMPLETE"
+    assert vuln.completeness.probes_completed == 16
+    assert vuln.completeness.kernel_events_correlated == 16
+    assert vuln.completeness.mismatches == 0
+    assert vuln.completeness.dropped_events == 0
+    assert vuln.completeness.kernel_policy_id == 2418320052
+
+    assert fixed.completeness.result == "COMPLETE"
+    assert fixed.completeness.probes_completed == 16
+    assert fixed.completeness.kernel_events_correlated == 16
+    assert fixed.completeness.mismatches == 0
+    assert fixed.completeness.dropped_events == 0
+    assert fixed.completeness.kernel_policy_id == 3119197131
+    assert vuln.completeness.kernel_policy_id != fixed.completeness.kernel_policy_id

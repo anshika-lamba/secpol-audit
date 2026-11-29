@@ -10,5 +10,6 @@
   "unobservable_operations": 0,
   "dropped_events": 0,
   "mismatches": 0,
-  "result": "PARTIAL"
+  "result": "COMPLETE",
+  "kernel_policy_id": 4059372418
 }

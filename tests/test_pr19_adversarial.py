@@ -246,22 +246,21 @@ def test_real_committed_m0_and_m3_blast_logs_still_complete() -> None:
         log_path=str(REAL_M0_BLAST_LOG),
         expected_probe_specs=EXPECTED_BLAST_PROBES,
     )
-    # These historical captures predate the SECPOLEV_POLICY_ID record. They retain
-    # 12/12 PID-correlated events, but are PARTIAL under the strengthened policy-identity gate.
-    assert m3.completeness.result == "PARTIAL"
+    # Fresh QNX 8.0 QEMU captures from unified commit a6b4f653 with live SECPOLEV_POLICY_ID.
+    assert m3.completeness.result == "COMPLETE"
     assert m3.completeness.probes_completed == 12
     assert m3.completeness.kernel_events_correlated == 12
     assert m3.completeness.unobservable_operations == 0
     assert m3.completeness.mismatches == 0
     assert m3.completeness.dropped_events == 0
-    assert m3.completeness.kernel_policy_id is None
-    assert m0.completeness.result == "PARTIAL"
+    assert m3.completeness.kernel_policy_id == 4059372418
+    assert m0.completeness.result == "COMPLETE"
     assert m0.completeness.probes_completed == 12
     assert m0.completeness.kernel_events_correlated == 12
     assert m0.completeness.unobservable_operations == 0
     assert m0.completeness.mismatches == 0
     assert m0.completeness.dropped_events == 0
-    assert m0.completeness.kernel_policy_id is None
+    assert m0.completeness.kernel_policy_id == 2811413371
 
 
 # ---------------------------------------------------------------------------

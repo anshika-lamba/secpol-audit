@@ -44,10 +44,11 @@ QNX architecture or add unrelated product features.
   implying twelve independent production services were launched.
 - The codelab uses the fresh QEMU blast log for its complete-evidence walkthrough
   and contains an executable fixed-policy rebuild sequence.
-- Historical `evidence/blast` completeness sidecars were regenerated from the
-  actual committed logs. Those logs contain 12/12 PID-correlated probes but
-  predate the policy-ID marker, so their correct result is `PARTIAL`, not
-  `COMPLETE`.
+- All committed QNX 8.0 QEMU logs (`evidence/qemu_logs/`, `evidence/blast/`,
+  `evidence/adas_blast/`, `evidence/secpolgenerate/`) were freshly captured
+  from commit `a6b4f653b7693f01468e8c2328485a1f505021ea` and re-verified as
+  `COMPLETE` (12/12 M0 & M3, 16/16 ADAS vulnerable & fixed) with live
+  `SECPOLEV_POLICY_ID` markers.
 
 ## Verification performed in this environment
 
