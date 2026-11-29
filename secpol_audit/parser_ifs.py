@@ -799,10 +799,10 @@ def parse_ifs_file(
                                     )
                                 include_path = parts[0]
                     if include_path is not None:
-                        if "$" in include_path or include_path.startswith("@"):
+                        if include_path.startswith("@"):
                             raise ParseDiagnostic(
                                 "UNSUPPORTED_CONSTRUCT",
-                                f"Variable-based mkifs include path '{include_path}' cannot be resolved statically",
+                                f"Macro-based mkifs include path '{include_path}' cannot be resolved statically",
                                 SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line),
                             )
                         expanded_include = os.path.expanduser(os.path.expandvars(include_path))
