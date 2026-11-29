@@ -22,7 +22,7 @@ try {
   const page = await webglBrowser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
-  await page.goto(htmlUrl, { waitUntil: "load" });
+  await page.goto(pathToFileURL(resolve("docs/workbench.html")).href, { waitUntil: "load" });
   await page.waitForFunction(() => typeof window.updateTopologyScene === "function");
   const initial = await page.evaluate(() => {
     const canvas = document.querySelector("#topology-canvas");
