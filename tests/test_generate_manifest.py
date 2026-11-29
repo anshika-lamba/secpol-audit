@@ -57,6 +57,9 @@ def test_build_manifest_records_hashes_and_ci_run_identity(tmp_path, monkeypatch
     )
 
     assert manifest["schema_version"] == 2
+    assert manifest["source_commit"] == "a" * 40
+    assert manifest["capture_date"] == manifest["capture"]["receipt_generated_at_utc"]
+    assert manifest["qnx_sdp_version"] == "QNX SDP 8.0 baseline"
     capture = manifest["capture"]
     assert capture["kind"] == "fresh_qemu"
     assert capture["source_commit"] == "a" * 40
