@@ -150,6 +150,7 @@ SECPOLEV_JSON:{"pid":28676,"verdict":"OK","type":"diag_helper_t","kind":"ability
  const canvas=document.getElementById('topology-canvas'); if(!canvas)return;
  const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
  const frame=canvas.parentElement;
+ const fallbackCanvas=document.createElement('canvas');fallbackCanvas.className='topology-canvas topology-fallback';fallbackCanvas.setAttribute('aria-hidden','true');fallbackCanvas.style.visibility='hidden';frame.appendChild(fallbackCanvas);
  let gl=null,raf=0,visible=true,active=!document.hidden,w=0,h=0,dpr=1;
  let pointer={x:0,y:0},scrollMix=0,start=performance.now(),program=null,scenario='m3';
  const vertex=`attribute vec3 a_position; attribute float a_size; uniform vec2 u_resolution; uniform float u_time; uniform vec2 u_pointer; uniform float u_scroll; varying float v_depth; void main(){
@@ -162,7 +163,8 @@ SECPOLEV_JSON:{"pid":28676,"verdict":"OK","type":"diag_helper_t","kind":"ability
    float depth=max(2.2,4.2+p.z); float focal=1.75;
    float aspect=max(0.55,u_resolution.x/max(1.0,u_resolution.y));
    vec2 projected=vec2((p.x*focal/depth)/aspect+0.30,p.y*focal/depth);
-   gl_Position=vec4(projected,0.0,1.0);
+   float clipDepth=clamp(((depth-2.2)/4.0)*2.0-1.0,-1.0,1.0);
+   gl_Position=vec4(projected,clipDepth,1.0);
    gl_PointSize=clamp(a_size*(u_resolution.y/560.0)/depth,3.0,18.0);
    v_depth=clamp((p.z+1.8)/3.6,0.0,1.0);
  }`;
@@ -171,7 +173,7 @@ SECPOLEV_JSON:{"pid":28676,"verdict":"OK","type":"diag_helper_t","kind":"ability
  function initGL(){try{gl=canvas.getContext('webgl',{alpha:true,antialias:false,powerPreference:'low-power'});if(!gl)return false;
    program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vertex));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fragment));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
    for(const [k,n] of [['a','a_position'],['size','a_size'],['res','u_resolution'],['time','u_time'],['pointer','u_pointer'],['scroll','u_scroll'],['color','u_color'],['round','u_round']])program[k]=k==='a'||k==='size'?gl.getAttribLocation(program,n):gl.getUniformLocation(program,n);
-   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);return true;
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearDepth(1.0);return true;
   }catch(e){console.warn('Topology WebGL unavailable; using 2D perspective fallback.',e);gl=null;return false;}}
  const lattice=[];const route=[];const nodes=[[-1.35,-.12,-.05],[0,.2,.68],[1.35,-.1,-.05]];
  function appendLine(target,a,b){target.push(...a,...b);}
@@ -180,9 +182,9 @@ SECPOLEV_JSON:{"pid":28676,"verdict":"OK","type":"diag_helper_t","kind":"ability
  appendLine(route,nodes[0],nodes[1]);appendLine(route,nodes[1],nodes[2]);
  let latticeBuffer=null,routeBuffer=null,dotBuffer=null;
  function upload(buf,data,usage=gl.STATIC_DRAW){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),usage);}
- function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,1.35);w=Math.max(1,r.width);h=Math.max(1,r.height);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);if(gl){gl.viewport(0,0,canvas.width,canvas.height);upload(latticeBuffer,lattice);upload(routeBuffer,route);}}
+ function resize(){const r=frame.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,1.35);w=Math.max(1,r.width);h=Math.max(1,r.height);canvas.width=fallbackCanvas.width=Math.round(w*dpr);canvas.height=fallbackCanvas.height=Math.round(h*dpr);if(gl){gl.viewport(0,0,canvas.width,canvas.height);if(latticeBuffer&&routeBuffer){upload(latticeBuffer,lattice);upload(routeBuffer,route);}}}
  function project(x,y,z,W,H){const depth=4.2+z;const aspect=W/Math.max(1,H);const k=1.75/Math.max(2.2,depth);return [W*.5+(x*k/aspect+.30)*W*.5,H*.5-y*k*H*.5+z*H*.018];}
- function draw2DFallback(){const c=canvas.getContext('2d');if(!c)return;const W=canvas.width=Math.max(1,Math.round(canvas.clientWidth*dpr)),H=canvas.height=Math.max(1,Math.round(canvas.clientHeight*dpr));c.clearRect(0,0,W,H);
+ function draw2DFallback(){const c=fallbackCanvas.getContext('2d');if(!c)return;const W=fallbackCanvas.width=Math.max(1,Math.round(w*dpr)),H=fallbackCanvas.height=Math.max(1,Math.round(h*dpr));c.clearRect(0,0,W,H);
    c.lineWidth=Math.max(1,dpr*.75);c.strokeStyle='rgba(164,190,177,.28)';
    for(let z=-1.1;z<=1.11;z+=.35){c.beginPath();for(let x=-2;x<=2.01;x+=.06){const [px,py]=project(x,Math.sin(x*1.7+z)*.12,z,W,H);if(x===-2)c.moveTo(px,py);else c.lineTo(px,py);}c.stroke();}
    for(let x=-2;x<=2.01;x+=.35){c.beginPath();for(let z=-1.1;z<=1.11;z+=.05){const [px,py]=project(x,Math.sin(x*1.7+z)*.12,z,W,H);if(z<=-1.1+.001)c.moveTo(px,py);else c.lineTo(px,py);}c.stroke();}
@@ -191,7 +193,7 @@ SECPOLEV_JSON:{"pid":28676,"verdict":"OK","type":"diag_helper_t","kind":"ability
    if(!reduce.matches){const phase=((performance.now()*.00013)%1);const a=pts[0],b=pts[1],x=a[0]+(b[0]-a[0])*phase,y=a[1]+(b[1]-a[1])*phase;c.beginPath();c.arc(x,y,3.5*dpr,0,Math.PI*2);c.fillStyle=good?'#efffc8':'#ffd0cb';c.fill();}
  }
  function bindPositions(data){gl.bindBuffer(gl.ARRAY_BUFFER,dotBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(program.a);gl.vertexAttribPointer(program.a,3,gl.FLOAT,false,0,0);}
- function render(t){if(!gl){draw2DFallback();return;}gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);gl.uniform2f(program.res,canvas.width,canvas.height);gl.uniform1f(program.time,reduce.matches?0:t-start);gl.uniform2f(program.pointer,reduce.matches?0:pointer.x,reduce.matches?0:pointer.y);gl.uniform1f(program.scroll,reduce.matches?0:scrollMix);
+ function render(t){if(!gl){canvas.style.visibility='hidden';fallbackCanvas.style.visibility='visible';draw2DFallback();return;}canvas.style.visibility='visible';fallbackCanvas.style.visibility='hidden';gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);gl.uniform2f(program.res,canvas.width,canvas.height);gl.uniform1f(program.time,reduce.matches?0:t-start);gl.uniform2f(program.pointer,reduce.matches?0:pointer.x,reduce.matches?0:pointer.y);gl.uniform1f(program.scroll,reduce.matches?0:scrollMix);
    gl.bindBuffer(gl.ARRAY_BUFFER,latticeBuffer);gl.enableVertexAttribArray(program.a);gl.vertexAttribPointer(program.a,3,gl.FLOAT,false,0,0);gl.disableVertexAttribArray(program.size);gl.vertexAttrib1f(program.size,1);gl.uniform4f(program.color,.56,.69,.62,.48);gl.uniform1f(program.round,0);gl.drawArrays(gl.LINES,0,lattice.length/3);
    gl.bindBuffer(gl.ARRAY_BUFFER,routeBuffer);gl.vertexAttribPointer(program.a,3,gl.FLOAT,false,0,0);gl.uniform4f(program.color,scenario==='m3'?.78:1,scenario==='m3'?.93:.51,scenario==='m3'?.47:.47,.98);gl.drawArrays(gl.LINES,0,scenario==='m3'?4:2);
    const packet=[];if(!reduce.matches){const phase=((t*.00013)%1);const a=nodes[0],b=nodes[1];packet.push(a[0]+(b[0]-a[0])*phase,a[1]+(b[1]-a[1])*phase,a[2]+(b[2]-a[2])*phase);if(scenario==='m3'){const phase2=((t*.00013+.48)%1);const q=nodes[1],r=nodes[2];packet.push(q[0]+(r[0]-q[0])*phase2,q[1]+(r[1]-q[1])*phase2,q[2]+(r[2]-q[2])*phase2);}}
@@ -200,6 +202,9 @@ SECPOLEV_JSON:{"pid":28676,"verdict":"OK","type":"diag_helper_t","kind":"ability
  function tick(t){raf=0;if(!active||!visible||reduce.matches)return;render(t);raf=requestAnimationFrame(tick);}
  function play(){if(!raf&&active&&visible&&!reduce.matches)raf=requestAnimationFrame(tick);}
  function stop(){if(raf){cancelAnimationFrame(raf);raf=0;}}
+ function createBuffers(){latticeBuffer=gl.createBuffer();routeBuffer=gl.createBuffer();dotBuffer=gl.createBuffer();resize();}
+ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();stop();gl=null;canvas.dataset.fallback='2d';canvas.style.visibility='hidden';fallbackCanvas.style.visibility='visible';resize();draw2DFallback();if(!reduce.matches)play();});
+ canvas.addEventListener('webglcontextrestored',()=>{if(initGL()){canvas.dataset.fallback='';createBuffers();canvas.style.visibility='visible';fallbackCanvas.style.visibility='hidden';if(reduce.matches)render(performance.now());else play();}else{canvas.dataset.fallback='2d';canvas.style.visibility='hidden';fallbackCanvas.style.visibility='visible';resize();draw2DFallback();}});
  window.updateTopologyScene=which=>{scenario=which==='m0'?'m0':'m3';if(reduce.matches||!gl)render(performance.now());};
  const io=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible)play();else stop();});io.observe(frame);
  document.addEventListener('visibilitychange',()=>{active=!document.hidden;if(active)play();else stop();});
@@ -207,7 +212,7 @@ SECPOLEV_JSON:{"pid":28676,"verdict":"OK","type":"diag_helper_t","kind":"ability
  let scrollQueued=false;window.addEventListener('scroll',()=>{if(scrollQueued)return;scrollQueued=true;requestAnimationFrame(()=>{const r=frame.getBoundingClientRect();scrollMix=Math.max(-1,Math.min(1,(innerHeight*.5-r.top)/Math.max(1,innerHeight)));scrollQueued=false;});},{passive:true});
  reduce.addEventListener?.('change',()=>{if(reduce.matches){stop();render(performance.now());}else play();});
  new ResizeObserver(()=>{resize();if(reduce.matches||!gl)render(performance.now());}).observe(frame);
- if(initGL()){latticeBuffer=gl.createBuffer();routeBuffer=gl.createBuffer();dotBuffer=gl.createBuffer();resize();if(reduce.matches)render(performance.now());else play();}else{canvas.dataset.fallback='2d';resize();draw2DFallback();if(!reduce.matches)play();}
+ if(initGL()){createBuffers();if(reduce.matches)render(performance.now());else play();}else{canvas.dataset.fallback='2d';canvas.style.visibility='hidden';fallbackCanvas.style.visibility='visible';resize();draw2DFallback();if(!reduce.matches)play();}
 })();
 const scenarioData={
  m3:{label:'M3 · Vulnerable',caption:'ivi_ui_t → diag_helper_t → can_hal_t',result:'2 HOPS OBSERVED',state:'PATH OBSERVED',probes:'12/12',events:'12',node2:'Transition allowed',node3:'Transition allowed',path:['ok','ok','ok'],arrows:['',''],demoPath:['ok','ok','ok'],demoEdges:['ok','ok'],receiptCount:'2 PATH RECEIPTS',receipts:[{id:'R-010',main:'ivi_ui_t → diag_helper_t · settypeid',sub:'KPROBE ret=0 · PID 16388 · SECPOLEV OK',outcome:'ALLOW',deny:false},{id:'R-011',main:'diag_helper_t → can_hal_t · settypeid',sub:'KPROBE ret=0 · PID 28676 · SECPOLEV OK',outcome:'ALLOW',deny:false}],raw:'KPROBE_JSON:{"origin":"ivi_ui_t","op":"settypeid","target":"diag_helper_t","path":"","target_id":4,"pid":16388,"ret":0,"outcome":"ALLOW","errno":0,"errno_name":"OK","stage":"spawn"}\nSECPOLEV_JSON:{"pid":16388,"verdict":"OK","proc":"proc/boot/kprobe","type":"ivi_ui_t","kind":"ability","ability":"settypeid","root":false}\n\nKPROBE_JSON:{"origin":"diag_helper_t","op":"settypeid","target":"can_hal_t","path":"","target_id":2,"pid":28676,"ret":0,"outcome":"ALLOW","errno":0,"errno_name":"OK","stage":"spawn"}\nSECPOLEV_JSON:{"pid":28676,"verdict":"OK","proc":"proc/boot/kprobe","type":"diag_helper_t","kind":"ability","ability":"settypeid","root":false}',completeness:'M3 CAPTURE · COMPLETE AGAINST THE DECLARED 12-PROBE SCHEDULE · 0 DROPPED EVENTS · 0 MISMATCHES'},
