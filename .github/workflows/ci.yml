@@ -24,7 +24,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install secpol-audit with dev and web dependencies
-        run: pip install -e ".[dev,web]"
+        run: pip install -e ".[dev,web,mcp-test]"
 
       - name: Run full pytest suite
         run: pytest -v
