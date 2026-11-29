@@ -49,7 +49,7 @@ KNOWN_BUILD_ATTRS = frozenset(
 class BuildDiagnostic:
     rule_id: str
     severity: str  # "ERROR" | "WARNING" | "INFO"
-    category: str  # "COMPILER_CONFIRMED" | "HEURISTIC"
+    category: str  # "STATIC_ANALYSIS" | "HEURISTIC"; never implies mkifs was executed
     file: str
     line: int
     message: str
@@ -194,7 +194,7 @@ def analyze_build_file(
                 BuildDiagnostic(
                     rule_id="BD-001",
                     severity="ERROR",
-                    category="COMPILER_CONFIRMED",
+                    category="STATIC_ANALYSIS",
                     file=str(bp),
                     line=line_no,
                     message="Unmatched closing brace '}' in .build recipe",
@@ -207,7 +207,9 @@ def analyze_build_file(
         if am:
             attr_expr = am.group(1)
             rest = am.group(2).strip()
-            for part in re.split(r"[\s,]+", attr_expr.strip()):
+            # mkifs attribute tokens are whitespace-separated. Commas belong
+            # inside values such as virtual=x86_64,bios and pagesizes=4k,16k.
+            for part in re.split(r"\s+", attr_expr.strip()):
                 if not part:
                     continue
                 key = part.split("=", 1)[0].lstrip("+")
@@ -230,7 +232,7 @@ def analyze_build_file(
                             BuildDiagnostic(
                                 rule_id="BD-005",
                                 severity="ERROR",
-                                category="COMPILER_CONFIRMED",
+                                category="STATIC_ANALYSIS",
                                 file=str(bp),
                                 line=line_no,
                                 message=f"Invalid octal permission '{val}' in [{attr_expr}]",
@@ -257,7 +259,7 @@ def analyze_build_file(
                             BuildDiagnostic(
                                 rule_id="BD-007",
                                 severity="ERROR",
-                                category="COMPILER_CONFIRMED",
+                                category="STATIC_ANALYSIS",
                                 file=str(bp),
                                 line=line_no,
                                 message=f"Invalid {key}='{val}' (expected integer 0..65535)",
@@ -360,7 +362,7 @@ def analyze_build_file(
                             BuildDiagnostic(
                                 rule_id="BD-003",
                                 severity="ERROR",
-                                category="COMPILER_CONFIRMED",
+                                category="STATIC_ANALYSIS",
                                 file=str(bp),
                                 line=line_no,
                                 message=f"Duplicate target path '{lhs}' (first declared at line {report.target_paths[lhs]})",
@@ -411,7 +413,7 @@ def analyze_build_file(
             BuildDiagnostic(
                 rule_id="BD-001",
                 severity="ERROR",
-                category="COMPILER_CONFIRMED",
+                category="STATIC_ANALYSIS",
                 file=str(bp),
                 line=len(lines),
                 message=f"Unclosed '{{' block at end of file (depth={brace_depth})",
@@ -452,7 +454,7 @@ def analyze_build_file(
                     BuildDiagnostic(
                         rule_id="BD-014",
                         severity="ERROR",
-                        category="COMPILER_CONFIRMED",
+                        category="STATIC_ANALYSIS",
                         file=str(bp),
                         line=lno,
                         message=f"Startup script launches 'on -T {tname}', which is not declared in '{secpol_path}'",
