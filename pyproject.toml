@@ -27,6 +27,8 @@ dev = ["pytest>=7.0"]
 
 [project.scripts]
 secpol-audit = "secpol_audit.cli:main"
+secpol-audit-mcp = "secpol_audit.mcp_server:main"
+secpol-audit-tui = "secpol_audit.tui:main"
 
 [tool.setuptools.packages.find]
 include = ["secpol_audit*"]
