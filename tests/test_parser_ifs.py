@@ -370,6 +370,11 @@ def test_parse_ifs_file_resolves_explicit_search_attribute_and_mkifs_path(tmp_pa
     root_env.write_text("[+include] child.build\n", encoding="utf-8")
     assert [c.executable for c in parse_ifs_file(root_env).commands] == ["childd"]
 
+    monkeypatch.setenv("SECPOL_CHILD_DIR", str(search))
+    root_variable = tmp_path / "variable.build"
+    root_variable.write_text("[+include] ${SECPOL_CHILD_DIR}/child.build\n", encoding="utf-8")
+    assert [c.executable for c in parse_ifs_file(root_variable).commands] == ["childd"]
+
 
 def test_startup_script_external_modifier_overrides_internal_command_classification() -> None:
     ir = parse_ifs_text(
