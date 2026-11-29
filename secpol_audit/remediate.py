@@ -119,6 +119,8 @@ def _edmonds_karp_min_cut(
     capacities: dict[tuple[str, str], int],
     super_src: str,
     super_snk: str,
+    *,
+    inf_capacity: int | None = None,
 ) -> tuple[int, list[tuple[str, str]]]:
     """Run Edmonds-Karp max-flow / min-cut and return `(max_flow, cut_edges)`.
 
@@ -154,14 +156,16 @@ def _edmonds_karp_min_cut(
         if not found:
             break
 
-        # Find bottleneck capacity along augmenting path
-        bottleneck = _INF_CAPACITY
+        # Find bottleneck capacity along augmenting path (unbounded Python int)
+        bottleneck: int | None = None
         v = super_snk
         while v != super_src:
             u = parent[v]
             assert u is not None
-            bottleneck = min(bottleneck, residual[u][v])
+            cap_uv = residual[u][v]
+            bottleneck = cap_uv if bottleneck is None else min(bottleneck, cap_uv)
             v = u
+        assert bottleneck is not None
 
         # Update residual graph
         v = super_snk
@@ -184,9 +188,10 @@ def _edmonds_karp_min_cut(
                 queue.append(nxt)
 
     # S-T cut edges: original finite-capacity edges crossing from S to V \ S
+    effective_inf = inf_capacity if inf_capacity is not None else _INF_CAPACITY
     cut_edges: list[tuple[str, str]] = []
     for (u, v), cap in sorted(capacities.items()):
-        if cap <= 0 or cap >= _INF_CAPACITY:
+        if cap <= 0 or cap >= effective_inf:
             continue
         if u in reachable and v not in reachable:
             cut_edges.append((u, v))
@@ -229,6 +234,10 @@ def _reachable_nodes(adj: dict[str, set[str]], start: str) -> set[str]:
 def compute_min_cut_edges(
     policy: PolicyIR,
     path_res: PathAnalysisResult,
+    *,
+    protected_edges: set[tuple[str, str]] | None = None,
+    custom_weights: dict[tuple[str, str], int] | None = None,
+    cost_model_version: str = "v1",
 ) -> list[CutEdge]:
     """Compute minimum-weight escalation edges to disconnect all escalation chains.
 
@@ -327,17 +336,34 @@ def compute_min_cut_edges(
             if not tier_sources:
                 break
 
-        # Build Edmonds-Karp capacity map
+        # Build Edmonds-Karp capacity map with mathematically safe infinity bound:
+        # safe_inf = sum(all finite active edge weights) + 1 guarantees protected/terminal
+        # edges can NEVER be selected in a minimum cut even when weights exceed 10**9.
+        prot = protected_edges or set()
+        cw = custom_weights or {}
+        finite_weights: dict[tuple[str, str], int] = {}
+        for pair in sorted(active_pairs):
+            if pair in prot:
+                continue
+            w = cw.get(pair, _edge_weight(pair))
+            if w <= 0:
+                w = 1
+            finite_weights[pair] = w
+        safe_inf = sum(finite_weights.values()) + 1
+
         capacities: dict[tuple[str, str], int] = {}
         for u in sorted(tier_sources):
-            capacities[(super_src, u)] = _INF_CAPACITY
+            capacities[(super_src, u)] = safe_inf
         for s in sorted(tier_sinks):
-            capacities[(s, super_snk)] = _INF_CAPACITY
-        for u, v in sorted(active_pairs):
-            capacities[(u, v)] = _edge_weight((u, v))
+            capacities[(s, super_snk)] = safe_inf
+        for pair in sorted(active_pairs):
+            capacities[pair] = safe_inf if pair in prot else finite_weights[pair]
 
-        _flow, cut = _edmonds_karp_min_cut(capacities, super_src, super_snk)
-        if not cut:
+        flow, cut = _edmonds_karp_min_cut(
+            capacities, super_src, super_snk, inf_capacity=safe_inf
+        )
+        if flow >= safe_inf or not cut:
+            # Remaining paths pass exclusively through protected edges (unrepairable under constraints)
             break
         for pair in cut:
             if pair in active_pairs:

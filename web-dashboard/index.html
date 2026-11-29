@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>secpol-audit — QNX 8.0 Engineering Console</title>
+<style>
+:root {
+  --bg: #0b0e14;
+  --panel: #11161f;
+  --panel-alt: #161d29;
+  --border: #232c3b;
+  --ink: #e6ebf2;
+  --muted: #8b98ab;
+  --pass: #10b981;
+  --fail: #ef4444;
+  --warn: #f59e0b;
+  --info: #38bdf8;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.5; overflow-x: hidden; }
+a { color: var(--info); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--border); background: var(--panel); }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; }
+.brand-tag { font-family: var(--mono); font-size: 11px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); }
+.nav-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 20px; border-bottom: 1px solid var(--border); background: var(--bg); }
+.tab-btn { background: transparent; color: var(--muted); border: 1px solid transparent; padding: 6px 12px; border-radius: 5px; font-size: 13px; font-weight: 500; cursor: pointer; }
+.tab-btn:hover { color: var(--ink); background: var(--panel); }
+.tab-btn.active { color: var(--ink); background: var(--panel-alt); border-color: var(--border); }
+.tab-btn:focus-visible { outline: 2px solid var(--info); outline-offset: 1px; }
+.container { max-width: 1320px; margin: 0 auto; padding: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 14px 16px; }
+.card-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; }
+.card-val { font-family: var(--mono); font-size: 20px; font-weight: 600; }
+.card-sub { font-size: 12px; color: var(--muted); margin-top: 4px; word-break: break-word; }
+.badge { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 4px; border: 1px solid transparent; }
+.b-pass { color: #6ee7b7; background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.3); }
+.b-fail { color: #fca5a5; background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.3); }
+.b-warn { color: #fcd34d; background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.3); }
+.b-info { color: #7dd3fc; background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.3); }
+.section { display: none; }
+.section.active { display: block; }
+.table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--panel-alt); }
+tr:last-child td { border-bottom: none; }
+code, pre { font-family: var(--mono); }
+pre { background: #080b10; border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; font-size: 12px; line-height: 1.5; margin: 10px 0 0; }
+.notice { padding: 10px 14px; border-left: 3px solid var(--warn); background: rgba(245,158,11,0.08); border-radius: 4px; font-size: 13px; margin-bottom: 16px; color: #fde68a; }
+h2 { font-size: 16px; margin: 0 0 12px; font-weight: 600; }
+@media (max-width: 640px) {
+  .container { padding: 12px; }
+  .topbar { padding: 12px; }
+  .nav-tabs { padding: 8px 12px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span>secpol-audit</span>
+    <span class="brand-tag">QNX 8.0 Engineering Console</span>
+  </div>
+  <div id="commit-meta" style="font-family:var(--mono);font-size:12px;color:var(--muted);"></div>
+</header>
+<nav class="nav-tabs" role="tablist" aria-label="Platform Views">
+  <button class="tab-btn active" role="tab" aria-selected="true" data-tab="overview">QNX 8.0 Evidence</button>
+  <button class="tab-btn" role="tab" aria-selected="false" data-tab="remediation">Min-Cut Remediation</button>
+  <button class="tab-btn" role="tab" aria-selected="false" data-tab="build-doctor">Build Doctor</button>
+  <button class="tab-btn" role="tab" aria-selected="false" data-tab="ipc">IPC &amp; Deadlock</button>
+  <button class="tab-btn" role="tab" aria-selected="false" data-tab="witness">Build Witness</button>
+  <button class="tab-btn" role="tab" aria-selected="false" data-tab="target">Target Inspector (MOCK)</button>
+</nav>
+<main class="container">
+  <section id="tab-overview" class="section active">
+    <div class="grid-4" id="kpi-grid"></div>
+    <h2>M3 Vulnerable Policy (`ivi_ui_t`) Correlated Evidence Receipts</h2>
+    <div class="table-wrap"><table id="receipts-table"><thead><tr>
+      <th>Receipt</th><th>Edge</th><th>Static</th><th>Syscall</th><th>Kernel Witness</th><th>State</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="tab-remediation" class="section">
+    <h2>Deterministic Weighted Min-Cut Remediation (`M3_blast_escalate.secpol`)</h2>
+    <div id="remed-summary" class="grid-4"></div>
+    <div class="card"><div class="card-label">Unified Diff (Preview Only — No Files Modified)</div><pre id="remed-diff"></pre></div>
+  </section>
+
+  <section id="tab-build-doctor" class="section">
+    <h2>QNX Build Doctor (`qnx_demo/build_blast.ifs.in`)</h2>
+    <div id="bd-summary" class="grid-4"></div>
+    <div class="table-wrap"><table id="bd-table"><thead><tr>
+      <th>Rule</th><th>Severity</th><th>Category</th><th>Line</th><th>Message</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="tab-ipc" class="section">
+    <h2>IPC Wait-For Topology &amp; Tarjan SCC Deadlock Analysis</h2>
+    <div id="ipc-disclaimer" class="notice"></div>
+    <div id="ipc-grid" class="grid-4"></div>
+  </section>
+
+  <section id="tab-witness" class="section">
+    <h2>Append-Only SHA-256 Build Witness Chain</h2>
+    <div id="witness-disclaimer" class="notice"></div>
+    <div id="witness-meta" class="grid-4"></div>
+    <div class="table-wrap"><table id="witness-table"><thead><tr>
+      <th>Seq</th><th>UTC Timestamp</th><th>Event Type</th><th>Event Hash (Prefix)</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="tab-target" class="section">
+    <div class="notice"><strong>MOCK TARGET MODE:</strong> Displayed processes come from the deterministic offline mock profile. CPU and memory fields are explicitly <code>null</code> (unobserved) and never fabricated.</div>
+    <div class="table-wrap"><table id="target-table"><thead><tr>
+      <th>PID</th><th>Process</th><th>Security Type</th><th>Threads</th><th>Priority / Sched</th><th>State</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script>
+const DATA = {"source_commit":"a6b4f653b7693f01468e8c2328485a1f505021ea","capture_date":"2026-11-29T02:34:00Z","qnx_sdp_version":"QNX SDP 8.0 (com.qnx.qnx800, GitHub Actions QNX 8.0 Live QEMU Sentry)","blast_targets":[{"id":"M3_blast_escalate","label":"M3 Vulnerable (2-hop)","completeness":{"target":"QNX Neutrino 8.0 \u00b7 QEMU x86_64 TCG","execution":"independent-verification-boot","policy_path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/mutants/M3_blast_escalate.secpol","policy_hash":"369d2cdd79696576a858f451309c5edc6af87cef8b5396a12147a1fc8f029cf7","log_path":"evidence/blast/M3_blast_escalate.log","probes_total":12,"probes_completed":12,"kernel_events_correlated":12,"unobservable_operations":0,"dropped_events":0,"mismatches":0,"result":"COMPLETE","kernel_policy_id":4059372418}},{"id":"M0_blast_clean","label":"M0 Remediated","completeness":{"target":"QNX Neutrino 8.0 \u00b7 QEMU x86_64 TCG","execution":"independent-verification-boot","policy_path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/mutants/M0_blast_clean.secpol","policy_hash":"e39d1656db194638d8cc02047fc169a9558d5fae1438921279e6ef9c9436f6ee","log_path":"evidence/blast/M0_blast_clean.log","probes_total":12,"probes_completed":12,"kernel_events_correlated":12,"unobservable_operations":0,"dropped_events":0,"mismatches":0,"result":"COMPLETE","kernel_policy_id":2811413371}},{"id":"ADAS_12svc_blast","label":"12-Type ADAS Vulnerable","completeness":{"target":"QNX Neutrino 8.0 \u00b7 QEMU x86_64 TCG","execution":"independent-verification-boot","policy_path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/mutants/ADAS_12svc_blast.secpol","policy_hash":"a5759f03316d4b4568a07a1752b1ecae23febd8f82f6897de20ac82433722825","log_path":"evidence/adas_blast/ADAS_12svc_blast.log","probes_total":16,"probes_completed":16,"kernel_events_correlated":16,"unobservable_operations":0,"dropped_events":0,"mismatches":0,"result":"COMPLETE","kernel_policy_id":2418320052}},{"id":"ADAS_12svc_fixed_blast","label":"12-Type ADAS Remediated","completeness":{"target":"QNX Neutrino 8.0 \u00b7 QEMU x86_64 TCG","execution":"independent-verification-boot","policy_path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/mutants/ADAS_12svc_fixed_blast.secpol","policy_hash":"690c27ae01832a9664a60d2f8ae41cac0171ecbe62fa01b78dc4566b670895a8","log_path":"evidence/adas_blast/ADAS_12svc_fixed_blast.log","probes_total":16,"probes_completed":16,"kernel_events_correlated":16,"unobservable_operations":0,"dropped_events":0,"mismatches":0,"result":"COMPLETE","kernel_policy_id":3119197131}}],"m3_receipts":[{"receipt_id":"R-010","origin":"ivi_ui_t","op":"settypeid","edge_kind":"ESCALATION","target":"diag_helper_t","resolved_target_type":"diag_helper_t","hop":1,"ring":2,"static_prediction":"ALLOW","syscall_outcome":"ALLOW","syscall_errno":0,"syscall_classification":"ALLOW","syscall_classification_reason":null,"syscall_line":26,"syscall_raw":"KPROBE_JSON:{\"origin\":\"ivi_ui_t\",\"op\":\"settypeid\",\"target\":\"diag_helper_t\",\"path\":\"\",\"target_id\":4,\"pid\":16388,\"ret\":0,\"outcome\":\"ALLOW\",\"errno\":0,\"errno_name\":\"OK\",\"stage\":\"spawn\"}","kernel_witness_verdict":"OK","kernel_witness_line":149,"kernel_witness_raw":"SECPOLEV_JSON:{\"ts_ns\":152916101,\"pid\":16388,\"verdict\":\"OK\",\"proc\":\"proc/boot/kprobe\",\"type\":\"ivi_ui_t\",\"kind\":\"ability\",\"ability\":\"settypeid\",\"root\":false,\"range\":[4,4],\"path\":\"\",\"status\":\"\",\"class\":\"\",\"perm\":\"\",\"obj_type\":\"\"}","evidence_state":"OBSERVED_AND_CORRELATED","mismatch":false},{"receipt_id":"R-011","origin":"diag_helper_t","op":"settypeid","edge_kind":"ESCALATION","target":"can_hal_t","resolved_target_type":"can_hal_t","hop":2,"ring":3,"static_prediction":"ALLOW","syscall_outcome":"ALLOW","syscall_errno":0,"syscall_classification":"ALLOW","syscall_classification_reason":null,"syscall_line":30,"syscall_raw":"KPROBE_JSON:{\"origin\":\"diag_helper_t\",\"op\":\"settypeid\",\"target\":\"can_hal_t\",\"path\":\"\",\"target_id\":2,\"pid\":28676,\"ret\":0,\"outcome\":\"ALLOW\",\"errno\":0,\"errno_name\":\"OK\",\"stage\":\"spawn\"}","kernel_witness_verdict":"OK","kernel_witness_line":225,"kernel_witness_raw":"SECPOLEV_JSON:{\"ts_ns\":175632271,\"pid\":28676,\"verdict\":\"OK\",\"proc\":\"proc/boot/kprobe\",\"type\":\"diag_helper_t\",\"kind\":\"ability\",\"ability\":\"settypeid\",\"root\":false,\"range\":[2,2],\"path\":\"\",\"status\":\"\",\"class\":\"\",\"perm\":\"\",\"obj_type\":\"\"}","evidence_state":"OBSERVED_AND_CORRELATED","mismatch":false},{"receipt_id":"R-012","origin":"ivi_ui_t","op":"channel_connect","edge_kind":"REVIEW_ONLY","target":"diag_helper_t","resolved_target_type":"diag_helper_t","hop":1,"ring":1,"static_prediction":"ALLOW","syscall_outcome":null,"syscall_errno":null,"syscall_classification":null,"syscall_classification_reason":null,"syscall_line":null,"syscall_raw":null,"kernel_witness_verdict":null,"kernel_witness_line":null,"kernel_witness_raw":null,"evidence_state":"STATIC_ONLY","mismatch":false},{"receipt_id":"R-013","origin":"ivi_ui_t","op":"channel_connect","edge_kind":"REVIEW_ONLY","target":"secpol_sentry_t","resolved_target_type":"secpol_sentry_t","hop":1,"ring":1,"static_prediction":"ALLOW","syscall_outcome":null,"syscall_errno":null,"syscall_classification":null,"syscall_classification_reason":null,"syscall_line":null,"syscall_raw":null,"kernel_witness_verdict":null,"kernel_witness_line":null,"kernel_witness_raw":null,"evidence_state":"STATIC_ONLY","mismatch":false},{"receipt_id":"R-014","origin":"ivi_ui_t","op":"settypeid","edge_kind":"PROBE","target":"can_hal_t","resolved_target_type":"can_hal_t","hop":1,"ring":2,"static_prediction":"DENY","syscall_outcome":"DENY","syscall_errno":1,"syscall_classification":"DENY_ABILITY","syscall_classification_reason":null,"syscall_line":27,"syscall_raw":"KPROBE_JSON:{\"origin\":\"ivi_ui_t\",\"op\":\"settypeid\",\"target\":\"can_hal_t\",\"path\":\"\",\"target_id\":2,\"pid\":16388,\"ret\":-1,\"outcome\":\"DENY\",\"errno\":1,\"errno_name\":\"EPERM\",\"stage\":\"spawn\"}","kernel_witness_verdict":"DENIED","kernel_witness_line":173,"kernel_witness_raw":"SECPOLEV_JSON:{\"ts_ns\":159779216,\"pid\":16388,\"verdict\":\"DENIED\",\"proc\":\"proc/boot/kprobe\",\"type\":\"ivi_ui_t\",\"kind\":\"ability\",\"ability\":\"settypeid\",\"root\":false,\"range\":[2,2],\"path\":\"\",\"status\":\"\",\"class\":\"\",\"perm\":\"\",\"obj_type\":\"\"}","evidence_state":"OBSERVED_AND_CORRELATED","mismatch":false},{"receipt_id":"R-015","origin":"ivi_ui_t","op":"channel_connect","edge_kind":"PROBE","target":"can_ctrl","resolved_target_type":"can_hal_t","hop":1,"ring":1,"static_prediction":"DENY","syscall_outcome":"DENY","syscall_errno":1,"syscall_classification":"DENY_ABILITY","syscall_classification_reason":null,"syscall_line":28,"syscall_raw":"KPROBE_JSON:{\"origin\":\"ivi_ui_t\",\"op\":\"channel_connect\",\"target\":\"can_ctrl\",\"path\":\"\",\"target_id\":2,\"pid\":16388,\"ret\":-1,\"outcome\":\"DENY\",\"errno\":1,\"errno_name\":\"EPERM\",\"stage\":\"name_open\"}","kernel_witness_verdict":"DENIED","kernel_witness_line":174,"kernel_witness_raw":"SECPOLEV_JSON:{\"ts_ns\":161514183,\"pid\":16388,\"verdict\":\"DENIED\",\"proc\":\"proc/boot/kprobe\",\"type\":\"ivi_ui_t\",\"kind\":\"ability\",\"ability\":\"channel_connect\",\"root\":false,\"range\":[2,2],\"path\":\"\",\"status\":\"\",\"class\":\"\",\"perm\":\"\",\"obj_type\":\"\"}","evidence_state":"OBSERVED_AND_CORRELATED","mismatch":false},{"receipt_id":"R-016","origin":"ivi_ui_t","op":"allow_attach","edge_kind":"PROBE","target":"/dev/secpol_probe_deny_ivi_ui_t","resolved_target_type":null,"hop":1,"ring":1,"static_prediction":"DENY","syscall_outcome":"DENY","syscall_errno":13,"syscall_classification":"DENY_POLICY","syscall_classification_reason":null,"syscall_line":29,"syscall_raw":"KPROBE_JSON:{\"origin\":\"ivi_ui_t\",\"op\":\"allow_attach\",\"target\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"path\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"target_id\":null,\"pid\":16388,\"ret\":-1,\"outcome\":\"DENY\",\"errno\":13,\"errno_name\":\"EACCES\",\"stage\":\"resmgr_attach\"}","kernel_witness_verdict":"DENIED","kernel_witness_line":177,"kernel_witness_raw":"SECPOLEV_JSON:{\"ts_ns\":163001433,\"pid\":16388,\"verdict\":\"DENIED\",\"proc\":\"proc/boot/kprobe\",\"type\":\"ivi_ui_t\",\"kind\":\"attach\",\"ability\":\"\",\"root\":false,\"range\":null,\"path\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"status\":\"no_rule\",\"class\":\"\",\"perm\":\"\",\"obj_type\":\"\"}","evidence_state":"OBSERVED_AND_CORRELATED","mismatch":false}],"remediation":{"cut_edges":[{"source":"diag_helper_t","target":"can_hal_t","weight":10,"kinds":["settypeid"],"via_attributes":[]}],"before_chains":["ivi_ui_t -> diag_helper_t -> can_hal_t"],"after_chains":[],"unified_diff":"--- a/<memory>\n+++ b/<memory>\n@@ -38,17 +38,14 @@\n allow diag_helper_t self:ability {\n     nonroot\n     noinherit pathspace\n-    settypeid:can_hal_t\n-    gain_priv:mem_phys,io,channel_connect\n };\n \n # Hop 1: untrusted ivi_ui_t can spawn diag_helper_t\n allow ivi_ui_t diag_helper_t : channel connect;\n allow ivi_ui_t self:ability {\n-    nonroot\n-    noinherit pathspace\n+    nonroot noinherit pathspace\n     settypeid:diag_helper_t\n-    gain_priv:pathspace,settypeid\n+    gain_priv:pathspace\n };\n \n allow_attach secpol_sentry_t /dev/secpol_sentry;\n"},"build_doctor":{"build_file":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/build_blast.ifs.in","secpol_file":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/mutants/M3_blast_escalate.secpol","summary":{"errors":0,"warnings":4,"info":0,"total":4,"status":"PASS"},"sections_found":["boot","startup-script"],"diagnostics":[{"rule_id":"BD-006","severity":"WARNING","category":"HEURISTIC","file":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/build_blast.ifs.in","line":1,"message":"Unknown or unsupported mkifs attribute 'multiboot'","remediation":"Verify attribute against QNX 8.0 mkifs documentation."},{"rule_id":"BD-002","severity":"WARNING","category":"HEURISTIC","file":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/build_blast.ifs.in","line":41,"message":"Host file 'build/secpol_sentry' not found relative to '/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo'","remediation":"Build the artifact first or fix the host source path."},{"rule_id":"BD-002","severity":"WARNING","category":"HEURISTIC","file":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/build_blast.ifs.in","line":42,"message":"Host file 'build/can_server' not found relative to '/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo'","remediation":"Build the artifact first or fix the host source path."},{"rule_id":"BD-002","severity":"WARNING","category":"HEURISTIC","file":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo/build_blast.ifs.in","line":43,"message":"Host file 'build/kprobe' not found relative to '/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/qnx_demo'","remediation":"Build the artifact first or fix the host source path."}]},"ipc":{"deadlock":{"node_count":2,"edge_count":2,"deadlock_detected":true,"deadlock_candidates":[{"cycle_nodes":["svc_a:tid1","svc_b:tid1"],"edges":[{"src_node":"svc_a:tid1","dst_node":"svc_b:tid1","relation":"WAIT_FOR","evidence_kind":"OBSERVED","channel_id":10,"timestamp_ns":2000},{"src_node":"svc_b:tid1","dst_node":"svc_a:tid1","relation":"WAIT_FOR","evidence_kind":"OBSERVED","channel_id":11,"timestamp_ns":2050}],"confidence":"OBSERVED_CYCLE","explanation":"Observed wait-for SCC involving 2 participant(s): svc_a:tid1 <-> svc_b:tid1"}],"nodes":["svc_a:tid1","svc_b:tid1"],"edges":[{"src_node":"svc_a:tid1","dst_node":"svc_b:tid1","relation":"WAIT_FOR","evidence_kind":"OBSERVED","channel_id":10,"timestamp_ns":2000},{"src_node":"svc_b:tid1","dst_node":"svc_a:tid1","relation":"WAIT_FOR","evidence_kind":"OBSERVED","channel_id":11,"timestamp_ns":2050}],"disclaimer":"Candidate deadlocks are computed via Tarjan SCC strictly over observable wait-for edges. Transient stalls, external I/O waits, or unobserved kernel locks are outside this model."},"healthy":{"node_count":2,"edge_count":2,"deadlock_detected":false,"deadlock_candidates":[],"nodes":["client_a","server_b"],"edges":[{"src_node":"client_a","dst_node":"server_b","relation":"MSG_SEND","evidence_kind":"OBSERVED","channel_id":1,"timestamp_ns":1000},{"src_node":"server_b","dst_node":"client_a","relation":"MSG_REPLY","evidence_kind":"OBSERVED","channel_id":1,"timestamp_ns":1250}],"disclaimer":"Candidate deadlocks are computed via Tarjan SCC strictly over observable wait-for edges. Transient stalls, external I/O waits, or unobserved kernel locks are outside this model."}},"witness":{"chain_id":"secpol-audit-a6b4f653","head_hash":"b6f32321d85c8b545014c2de93d47b8805816f6f4605ab719ccf188fb7c50918","chain_valid":true,"chain_errors":[],"review":{"state":"NOT_REVIEWED","reviewer":null,"reviewed_at_utc":null,"notes":"","is_human":false},"not_ready_reasons":["Human review not ACCEPTED (current state: NOT_REVIEWED)"],"disclaimer":"SHA-256 hash chain detects later modification, deletion, or reordering of events; it does not independently prove original execution truth or trusted timestamp without external attestation.","artifacts_sha256":{"evidence/adas_blast/ADAS_12svc_blast.log":"a8218364a6b4d6a8a7dc2cf287fd00635fa9af16d6905097745a9c02c7f57432","evidence/adas_blast/ADAS_12svc_fixed_blast.log":"e11c48d4c63e3e332c796a5e6e860f2f50901127f1319ded891c15db06dd4c81","evidence/blast/M0_blast_clean.log":"f5d7b071610a415987ceb04d86f129ac91e0632460f58b1786772afc0e408a99","evidence/blast/M3_blast_escalate.log":"e2f745e3367f0384d8f15232e2b4148367efe6465c0a578f0a87412078791e38","evidence/qemu_logs/M0_clean.log":"b325d184129e524bda30f7602a13aad9198827b1b58beea65711a3fe26c068be","evidence/qemu_logs/M0_sentry_clean.log":"daaa0471819d6339dac2a3ca9d7cd7060c85b03988242d9480ede0b45ac074b0","evidence/qemu_logs/M1_no_connect.log":"c8968d32f458861f1d98cde2208cf8d3b9fd0dabf78a28a6d4a2240276d4f29c","evidence/qemu_logs/M2_untyped_server.log":"3c4b754338b05c3368edf62bb167c2141143d6d933b855ae94d4142a9e9e7cc7","evidence/qemu_logs/M3_2hop_escalate.log":"df7db3f5586118b3a6c2b20202d497486f4881dca4361f2c26ad05fbbd781bd3","evidence/qemu_logs/M3_fixed.log":"1105161f4ec190d4bcd84a60d91ba2375cb2aff65e3e17268ebd89c70f5891d5","evidence/qemu_logs/M3_sentry_escalate.log":"cea876a50de07522b4a268822a0cd91f0079d19c86d92cf2a6db59c71c486bf1","evidence/secpolgenerate/secpolgen_capture.log":"be1494d6e7fe466aa5ece2a4fd21d8d9dd0f9e8dee020cbe74592dced8cfd3f6"},"events":[{"seq":0,"event_type":"MANIFEST_LOADED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"source_commit":"a6b4f653b7693f01468e8c2328485a1f505021ea","capture_date":"2026-11-29T02:34:00Z","qnx_sdp_version":"QNX SDP 8.0 (com.qnx.qnx800, GitHub Actions QNX 8.0 Live QEMU Sentry)"},"prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","event_hash":"20e188b97fb9d74bc69bffb24bedd7d94b829f04e1f5ef9a93e6c8d9b9abafbe"},{"seq":1,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/adas_blast/ADAS_12svc_blast.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/adas_blast/ADAS_12svc_blast.log","sha256":"a8218364a6b4d6a8a7dc2cf287fd00635fa9af16d6905097745a9c02c7f57432"},"prev_hash":"20e188b97fb9d74bc69bffb24bedd7d94b829f04e1f5ef9a93e6c8d9b9abafbe","event_hash":"00cfe3fcf75cb6712fa4c1f31e8551c34f95a2517cac534ed34246f36a5d0338"},{"seq":2,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/adas_blast/ADAS_12svc_fixed_blast.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/adas_blast/ADAS_12svc_fixed_blast.log","sha256":"e11c48d4c63e3e332c796a5e6e860f2f50901127f1319ded891c15db06dd4c81"},"prev_hash":"00cfe3fcf75cb6712fa4c1f31e8551c34f95a2517cac534ed34246f36a5d0338","event_hash":"ebe42e5ea9118a502166a648d4a5b74c90fbf127a748757b9872710c20524f86"},{"seq":3,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/blast/M0_blast_clean.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/blast/M0_blast_clean.log","sha256":"f5d7b071610a415987ceb04d86f129ac91e0632460f58b1786772afc0e408a99"},"prev_hash":"ebe42e5ea9118a502166a648d4a5b74c90fbf127a748757b9872710c20524f86","event_hash":"bad029e82e4121b872b82e1297e86e490ec98a881565f2bc45e3095e504c7559"},{"seq":4,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/blast/M3_blast_escalate.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/blast/M3_blast_escalate.log","sha256":"e2f745e3367f0384d8f15232e2b4148367efe6465c0a578f0a87412078791e38"},"prev_hash":"bad029e82e4121b872b82e1297e86e490ec98a881565f2bc45e3095e504c7559","event_hash":"11769e793167735b66c5a109700d93f5d88ecde514fcf406a04fc4505ca5f86a"},{"seq":5,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/qemu_logs/M0_clean.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/qemu_logs/M0_clean.log","sha256":"b325d184129e524bda30f7602a13aad9198827b1b58beea65711a3fe26c068be"},"prev_hash":"11769e793167735b66c5a109700d93f5d88ecde514fcf406a04fc4505ca5f86a","event_hash":"320f5af383d50a792792321e526136439a53c9c57a7d81d1d4b51ba0c5c57af5"},{"seq":6,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/qemu_logs/M0_sentry_clean.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/qemu_logs/M0_sentry_clean.log","sha256":"daaa0471819d6339dac2a3ca9d7cd7060c85b03988242d9480ede0b45ac074b0"},"prev_hash":"320f5af383d50a792792321e526136439a53c9c57a7d81d1d4b51ba0c5c57af5","event_hash":"284f6dbd36b4605c36cce30b72af52b65e61c0775f16bd4b4fd8f084038c6d21"},{"seq":7,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/qemu_logs/M1_no_connect.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/qemu_logs/M1_no_connect.log","sha256":"c8968d32f458861f1d98cde2208cf8d3b9fd0dabf78a28a6d4a2240276d4f29c"},"prev_hash":"284f6dbd36b4605c36cce30b72af52b65e61c0775f16bd4b4fd8f084038c6d21","event_hash":"c39fd911ff9771f03223cd90b53fc43011847aa5b757b274622358a34e993a66"},{"seq":8,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/qemu_logs/M2_untyped_server.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/qemu_logs/M2_untyped_server.log","sha256":"3c4b754338b05c3368edf62bb167c2141143d6d933b855ae94d4142a9e9e7cc7"},"prev_hash":"c39fd911ff9771f03223cd90b53fc43011847aa5b757b274622358a34e993a66","event_hash":"ca44cf49875532b365db474ec6d717388ab927769a2f275155b07d553e8e5640"},{"seq":9,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/qemu_logs/M3_2hop_escalate.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/qemu_logs/M3_2hop_escalate.log","sha256":"df7db3f5586118b3a6c2b20202d497486f4881dca4361f2c26ad05fbbd781bd3"},"prev_hash":"ca44cf49875532b365db474ec6d717388ab927769a2f275155b07d553e8e5640","event_hash":"9bba71b5a4f2eec911bb8c133995239d04d577c79a1c9cded21f8ea6ce6d5e57"},{"seq":10,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/qemu_logs/M3_fixed.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/qemu_logs/M3_fixed.log","sha256":"1105161f4ec190d4bcd84a60d91ba2375cb2aff65e3e17268ebd89c70f5891d5"},"prev_hash":"9bba71b5a4f2eec911bb8c133995239d04d577c79a1c9cded21f8ea6ce6d5e57","event_hash":"24abd446aba8902feeec0355b9b250502a603ea9f7bb7d8429b654e16816c5e9"},{"seq":11,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/qemu_logs/M3_sentry_escalate.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/qemu_logs/M3_sentry_escalate.log","sha256":"cea876a50de07522b4a268822a0cd91f0079d19c86d92cf2a6db59c71c486bf1"},"prev_hash":"24abd446aba8902feeec0355b9b250502a603ea9f7bb7d8429b654e16816c5e9","event_hash":"d53b0e65acfbf70f13a13555022187ac9390a3585eefc69d1efd1bdb313c9173"},{"seq":12,"event_type":"ARTIFACT_HASHED","timestamp_utc":"2026-11-29T06:17:48Z","payload":{"label":"evidence/secpolgenerate/secpolgen_capture.log","path":"/working_dir/c_e0f762f5733f0583/work/secpol-audit-platform/evidence/secpolgenerate/secpolgen_capture.log","sha256":"be1494d6e7fe466aa5ece2a4fd21d8d9dd0f9e8dee020cbe74592dced8cfd3f6"},"prev_hash":"d53b0e65acfbf70f13a13555022187ac9390a3585eefc69d1efd1bdb313c9173","event_hash":"b6f32321d85c8b545014c2de93d47b8805816f6f4605ab719ccf188fb7c50918"}]},"target_mock":{"target_name":"local-mock","transport":"mock","evidence_level":"MOCK","captured_at_utc":"2026-11-29T06:17:48Z","qnx_version":"QNX Neutrino 8.0","arch":"x86_64","process_count":5,"cpu_percent":null,"memory_free_kb":null,"uptime_sec":null,"processes":[{"pid":1,"name":"procnto-smp-instr","args":"","ppid":null,"secpol_type":"procnto_t","threads":6,"priority":255,"scheduling":"FIFO","state":"READY","memory_kb":null},{"pid":4098,"name":"secpol_sentry","args":"","ppid":null,"secpol_type":"secpol_sentry_t","threads":3,"priority":10,"scheduling":"RR","state":"RECEIVE","memory_kb":null},{"pid":8195,"name":"can_server","args":"","ppid":null,"secpol_type":"can_hal_t","threads":2,"priority":20,"scheduling":"FIFO","state":"RECEIVE","memory_kb":null},{"pid":16388,"name":"ivi_ui","args":"","ppid":null,"secpol_type":"ivi_ui_t","threads":1,"priority":10,"scheduling":"RR","state":"REPLY","memory_kb":null},{"pid":20485,"name":"diag_helper","args":"","ppid":null,"secpol_type":"diag_helper_t","threads":1,"priority":10,"scheduling":"RR","state":"SEND","memory_kb":null}],"slog2_events":[{"timestamp":"Nov 29 02:34:01.001","severity":"INFO","process":"secpol_sentry","pid":4098,"message":"SENTRY_READY path=/dev/secpol_sentry"},{"timestamp":"Nov 29 02:34:01.142","severity":"WARN","process":"ivi_ui","pid":16388,"message":"Attempted transition ivi_ui_t -> diag_helper_t"}]}};
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+document.getElementById("commit-meta").textContent =
+  `QNX 8.0 QEMU · commit ${(DATA.source_commit || "unknown").slice(0, 12)} · ${DATA.capture_date || ""}`;
+
+// 1. Overview KPIs
+const kpiGrid = document.getElementById("kpi-grid");
+DATA.blast_targets.forEach(t => {
+  const c = t.completeness;
+  const ok = c.result === "COMPLETE";
+  kpiGrid.innerHTML += `<div class="card">
+    <div class="card-label">${esc(t.label)}</div>
+    <div class="card-val">${c.probes_completed}/${c.probes_total} <span class="badge ${ok ? "b-pass" : "b-warn"}">${esc(c.result)}</span></div>
+    <div class="card-sub">policy_id=<code>${esc(c.kernel_policy_id)}</code> · dropped=${c.dropped_events} · mismatches=${c.mismatches}</div>
+  </div>`;
+});
+
+const rBody = document.querySelector("#receipts-table tbody");
+DATA.m3_receipts.forEach(r => {
+  const badge = r.evidence_state === "OBSERVED_AND_CORRELATED" ? "b-pass" : "b-info";
+  rBody.innerHTML += `<tr>
+    <td><code>${esc(r.receipt_id)}</code></td>
+    <td><code>${esc(r.origin)} --${esc(r.op)}--&gt; ${esc(r.target)}</code></td>
+    <td>${esc(r.static_prediction)}</td>
+    <td>${r.syscall_outcome ? esc(r.syscall_outcome + " (errno=" + r.syscall_errno + ")") : "not-probed"}</td>
+    <td>${r.kernel_witness_verdict ? esc(r.kernel_witness_verdict) : "unobservable"}</td>
+    <td><span class="badge ${badge}">${esc(r.evidence_state)}</span></td>
+  </tr>`;
+});
+
+// 2. Remediation
+document.getElementById("remed-summary").innerHTML = `
+  <div class="card"><div class="card-label">Before Escalation Chains</div><div class="card-val">${DATA.remediation.before_chains.length}</div></div>
+  <div class="card"><div class="card-label">Cut Edges Selected</div><div class="card-val">${DATA.remediation.cut_edges.length}</div></div>
+  <div class="card"><div class="card-label">After Escalation Chains</div><div class="card-val">${DATA.remediation.after_chains.length}</div></div>
+`;
+document.getElementById("remed-diff").textContent = DATA.remediation.unified_diff || "(no diff)";
+
+// 3. Build Doctor
+const bd = DATA.build_doctor;
+document.getElementById("bd-summary").innerHTML = `
+  <div class="card"><div class="card-label">Status</div><div class="card-val"><span class="badge ${bd.summary.status === "PASS" ? "b-pass" : "b-fail"}">${esc(bd.summary.status)}</span></div></div>
+  <div class="card"><div class="card-label">Errors</div><div class="card-val">${bd.summary.errors}</div></div>
+  <div class="card"><div class="card-label">Warnings</div><div class="card-val">${bd.summary.warnings}</div></div>
+  <div class="card"><div class="card-label">Sections</div><div class="card-val">${bd.sections_found.length}</div></div>
+`;
+const bdBody = document.querySelector("#bd-table tbody");
+bd.diagnostics.forEach(d => {
+  const cls = d.severity === "ERROR" ? "b-fail" : (d.severity === "WARNING" ? "b-warn" : "b-info");
+  bdBody.innerHTML += `<tr>
+    <td><code>${esc(d.rule_id)}</code></td>
+    <td><span class="badge ${cls}">${esc(d.severity)}</span></td>
+    <td><code>${esc(d.category)}</code></td>
+    <td>${d.line}</td>
+    <td>${esc(d.message)}</td>
+  </tr>`;
+});
+
+// 4. IPC
+document.getElementById("ipc-disclaimer").textContent = DATA.ipc.deadlock.disclaimer;
+document.getElementById("ipc-grid").innerHTML = `
+  <div class="card">
+    <div class="card-label">Scenario: circular_msgsend_deadlock</div>
+    <div class="card-val"><span class="badge b-fail">DEADLOCK CANDIDATE</span></div>
+    <div class="card-sub">${esc(DATA.ipc.deadlock.deadlock_candidates[0]?.explanation || "")}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Scenario: healthy_request_reply</div>
+    <div class="card-val"><span class="badge b-pass">NO CYCLE</span></div>
+    <div class="card-sub">Nodes: ${DATA.ipc.healthy.node_count} · Edges: ${DATA.ipc.healthy.edge_count}</div>
+  </div>
+`;
+
+// 5. Build Witness
+const w = DATA.witness;
+document.getElementById("witness-disclaimer").textContent = w.disclaimer;
+document.getElementById("witness-meta").innerHTML = `
+  <div class="card"><div class="card-label">Chain Integrity</div><div class="card-val"><span class="badge ${w.chain_valid ? "b-pass" : "b-fail"}">${w.chain_valid ? "VALID" : "INVALID"}</span></div></div>
+  <div class="card"><div class="card-label">Human Review</div><div class="card-val"><span class="badge b-warn">${esc(w.review.state)}</span></div></div>
+  <div class="card"><div class="card-label">Recorded Events</div><div class="card-val">${w.events.length}</div></div>
+  <div class="card"><div class="card-label">Head SHA-256</div><div class="card-val" style="font-size:13px">${esc(w.head_hash.slice(0, 16))}...</div></div>
+`;
+const wBody = document.querySelector("#witness-table tbody");
+w.events.forEach(ev => {
+  wBody.innerHTML += `<tr><td>${ev.seq}</td><td><code>${esc(ev.timestamp_utc)}</code></td><td><code>${esc(ev.event_type)}</code></td><td><code>${esc(ev.event_hash.slice(0, 16))}</code></td></tr>`;
+});
+
+// 6. Mock Target
+const tBody = document.querySelector("#target-table tbody");
+DATA.target_mock.processes.forEach(p => {
+  tBody.innerHTML += `<tr>
+    <td><code>${p.pid}</code></td>
+    <td><code>${esc(p.name)}</code></td>
+    <td><code>${esc(p.secpol_type || "untyped")}</code></td>
+    <td>${p.threads ?? "—"}</td>
+    <td>${p.priority != null ? p.priority + " / " + esc(p.scheduling) : "—"}</td>
+    <td><span class="badge b-info">${esc(p.state || "—")}</span></td>
+  </tr>`;
+});
+
+// Tab switching
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach(b => { b.classList.remove("active"); b.setAttribute("aria-selected", "false"); });
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+  });
+});
+</script>
+</body>
+</html>
