@@ -104,7 +104,7 @@ try {
   const page = await workbenchBrowser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [];
   page.on("pageerror", error => errors.push(String(error)));
-  await page.goto(pathToFileURL(resolve("docs/workbench.html")).href, { waitUntil: "load" });
+  await page.goto(htmlUrl, { waitUntil: "load" });
   // Scenario controls live on the Overview page, not inside Blast Analysis.
   // M3 is the default scenario; inspect it first, then switch to M0 on Overview.
   await page.locator('[data-page="blast"]').click();
