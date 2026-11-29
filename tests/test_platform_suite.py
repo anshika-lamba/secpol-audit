@@ -288,7 +288,7 @@ def test_fastapi_live_api_endpoints_and_security() -> None:
 def test_build_doctor_preserves_comma_separated_attribute_values_and_reports_static_confidence(tmp_path: Path) -> None:
     build = tmp_path / "comma.build"
     build.write_text(
-        "[virtual=x86_64,bios +compress]\n"
+        "[virtual=x86_64,bios -compress]\n"
         "startup-x86\n"
         "[+script] startup-script = {\n"
         "  display_msg ready\n"
