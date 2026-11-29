@@ -210,8 +210,8 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
         )
 
     # 2. DUPLICATE_SECPOLPUSH
-    if len(ifs.secpolpush_lines) > 1:
-        push_cmds = [c for c in ifs.commands if c.is_secpolpush]
+    push_cmds = [c for c in ifs.commands if c.is_secpolpush]
+    if len(push_cmds) > 1:
         for extra_cmd in push_cmds[1:]:
             findings.append(
                 Finding(
@@ -228,18 +228,19 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
             )
 
     first_push_line = ifs.first_secpolpush_line
+    first_push_index = next((i for i, command in enumerate(ifs.commands) if command.is_secpolpush), None)
     abilities_by_type = collect_type_abilities(policy) if policy is not None else {}
     attaches_by_type = collect_type_attaches(policy) if policy is not None else {}
 
     # Track non-root IFS service identities per declared type for mount ACL checks
     nonroot_services_by_type: dict[str, list[tuple[int, int, str, object]]] = defaultdict(list)
 
-    for cmd in ifs.commands:
+    for command_index, cmd in enumerate(ifs.commands):
         if cmd.is_secpolpush or cmd.is_builtin:
             continue
 
         # 3. PRE_SECPOLPUSH_LAUNCH
-        if first_push_line is not None and cmd.span.line < first_push_line:
+        if first_push_index is not None and command_index < first_push_index:
             findings.append(
                 Finding(
                     rule_id="PRE_SECPOLPUSH_LAUNCH",
