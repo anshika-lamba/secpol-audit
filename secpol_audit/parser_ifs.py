@@ -739,8 +739,13 @@ def _include_options_from_line(
                 f"Variable-based mkifs search path '{value}' cannot be resolved statically",
                 SourceSpan(file=str(source), line=line_no, col=1, snippet=raw_line),
             )
-        search_paths = [Path(part).expanduser() for part in expanded.split(os.pathsep if os.pathsep != ":" else ":") if part]
+        search_paths = [Path(part).expanduser() for part in expanded.split(_mkifs_path_separator()) if part]
     return one_shot_optional, global_optional_change, search_paths
+
+
+def _mkifs_path_separator() -> str:
+    """Use QNX's PFS separator override, falling back to the host path separator."""
+    return os.environ.get("PFS") or os.pathsep
 
 
 def _default_mkifs_search_paths() -> list[Path]:
@@ -748,7 +753,8 @@ def _default_mkifs_search_paths() -> list[Path]:
     raw = os.environ.get("MKIFS_PATH", "")
     if not raw:
         return []
-    return [Path(os.path.expanduser(os.path.expandvars(part))) for part in raw.split(os.pathsep) if part]
+    separator = _mkifs_path_separator()
+    return [Path(os.path.expanduser(os.path.expandvars(part))) for part in raw.split(separator) if part]
 
 
 def parse_ifs_file(
