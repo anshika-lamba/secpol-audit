@@ -42,6 +42,26 @@ def test_dashboard_scenarios_retain_runtime_evidence_boundaries() -> None:
     assert any(r["evidence_state"] == "STATIC_ONLY" for r in m3["receipts"])
 
 
+def test_dashboard_embeds_the_shared_policy_analysis_contract() -> None:
+    from secpol_audit.service import SecpolPlatformService
+
+    payload = build_dashboard_payload(ROOT)
+    scenarios = {item["id"]: item for item in payload["scenarios"]}
+    service = SecpolPlatformService(ROOT)
+    for scenario_id, scenario in scenarios.items():
+        analysis = scenario["policy_analysis"]
+        expected = service.analyze_policy(
+            scenario["policy_path"], ifs_path=scenario["ifs_path"]
+        )
+        assert analysis == expected
+
+    m3 = scenarios["M3_blast_escalate"]["policy_analysis"]
+    m0 = scenarios["M0_blast_clean"]["policy_analysis"]
+    assert any(path["chain"] == "ivi_ui_t -> diag_helper_t -> can_hal_t"
+               for path in m3["escalation_chains"])
+    assert m0["escalation_chains"] == []
+
+
 def test_dashboard_snapshot_does_not_leak_workspace_absolute_paths() -> None:
     payload = build_dashboard_payload(ROOT)
     serialized = json.dumps(payload)

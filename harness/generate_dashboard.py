@@ -78,6 +78,7 @@ def _relativize_paths(value: Any, root: Path) -> Any:
 
 
 def _scenario_payload(svc: SecpolPlatformService, spec: dict[str, str]) -> dict[str, Any]:
+    policy_analysis = svc.analyze_policy(spec["policy"], ifs_path=spec["ifs"])
     report = svc.analyze_blast_radius(
         spec["policy"],
         ifs_path=spec["ifs"],
@@ -103,6 +104,7 @@ def _scenario_payload(svc: SecpolPlatformService, spec: dict[str, str]) -> dict[
         "log_path": spec["log"],
         "expected_probes_path": spec["expected"],
         "policy_hash": report.get("policy_hash"),
+        "policy_analysis": policy_analysis,
         "selected_origin": report.get("selected_origin", "ivi_ui_t"),
         "completeness": report.get("completeness", {}),
         "origins": origins,
