@@ -64,13 +64,13 @@ def test_diff_detects_new_settypeid_edge_as_expansion() -> None:
 
 def test_diff_detects_added_allow_attach_and_allow_link_permissions() -> None:
     old = parse_secpol_text(
-        "type app_t; type server_t;\\n",
+        "type app_t; type server_t;\n",
         "old.secpol",
     )
     new = parse_secpol_text(
-        "type app_t; type server_t;\\n"
-        "allow_attach app_t /dev/secure;\\n"
-        "allow_link app_t /usr/lib/ldqnx-64.so.2;\\n",
+        "type app_t; type server_t;\n"
+        "allow_attach app_t /dev/secure;\n"
+        "allow_link app_t /usr/lib/ldqnx-64.so.2;\n",
         "new.secpol",
     )
     res = diff_policies(old, new)
