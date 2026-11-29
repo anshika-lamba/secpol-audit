@@ -3,6 +3,11 @@ name: QNX 8.0 Live QEMU Sentry
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  attestations: write
+  id-token: write
+
 jobs:
   qemu-sentry:
     runs-on: ubuntu-latest
@@ -207,6 +212,11 @@ jobs:
           assert capture["kind"] == "fresh_qemu"
           assert capture["workflow"]["run_id"] == os.environ["GITHUB_RUN_ID"]
           assert capture["workflow"]["run_url"].endswith("/" + os.environ["GITHUB_RUN_ID"])
+          assert capture["workflow"]["run_attempt"] == os.environ["GITHUB_RUN_ATTEMPT"]
+          assert capture["workflow"]["event"] == os.environ["GITHUB_EVENT_NAME"]
+          assert capture["repository"] == os.environ["GITHUB_REPOSITORY"]
+          assert capture["runner"]["os"] == os.environ["RUNNER_OS"]
+          assert capture["runner"]["architecture"] == os.environ["RUNNER_ARCH"]
           for key in ("policies_sha256", "images_sha256", "compiled_policies_sha256", "evidence_logs_sha256"):
               values = doc[key]
               assert values, f"No {key} entries were recorded"
@@ -218,6 +228,12 @@ jobs:
               f"{len(doc['evidence_logs_sha256'])} logs"
           )
           PY
+
+      - name: Create GitHub-signed build provenance attestation for receipt
+        if: success()
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: qnx_demo/build/PROVENANCE_MANIFEST.json
 
       - name: Upload QNX 8.0 image binaries and provenance manifest
         if: always()
