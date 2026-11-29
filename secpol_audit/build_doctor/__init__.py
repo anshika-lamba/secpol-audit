@@ -140,7 +140,6 @@ def analyze_build_file(
 ) -> BuildDoctorReport:
     """Analyze a QNX `.build` / `.ifs` recipe with stable rule IDs `BD-001`..`BD-014`."""
     bp = Path(build_path)
-    text = bp.read_text(encoding="utf-8", errors="replace")
     base_dir = Path(host_root) if host_root is not None else bp.parent
     env_vars = dict(os.environ if env is None else env)
 
@@ -149,6 +148,36 @@ def analyze_build_file(
         secpol_file=str(secpol_path) if secpol_path else None,
     )
     diags = report.diagnostics
+    try:
+        raw_build = bp.read_bytes()
+        text = raw_build.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        line_no = raw_build[:exc.start].count(b"\\n") + 1
+        diags.append(
+            BuildDiagnostic(
+                rule_id="BD-015",
+                severity="ERROR",
+                category="STATIC_ANALYSIS",
+                file=str(bp),
+                line=line_no,
+                message=f"Buildfile is not valid UTF-8 (byte offset {exc.start})",
+                remediation="Save the buildfile as UTF-8 before running static analysis.",
+            )
+        )
+        return report
+    except OSError as exc:
+        diags.append(
+            BuildDiagnostic(
+                rule_id="BD-015",
+                severity="ERROR",
+                category="STATIC_ANALYSIS",
+                file=str(bp),
+                line=1,
+                message=f"Unable to read buildfile: {exc}",
+                remediation="Check that the buildfile exists and is readable.",
+            )
+        )
+        return report
 
     declared_types: set[str] | None = None
     if secpol_path is not None and Path(secpol_path).is_file():
