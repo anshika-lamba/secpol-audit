@@ -321,6 +321,7 @@ def test_manifest_hashes_generated_images_policies_and_nested_logs(tmp_path: Pat
     (evidence / "nested" / "M0.log").write_text("kernel event\n", encoding="utf-8")
     (policies / "M0.secpol").write_text("type app_t;\n", encoding="utf-8")
     (images / "M0.ifs").write_bytes(b"qnx-ifs-image")
+    (images / "M0.secpol.bin").write_bytes(b"compiled-policy")
     manifest = build_manifest(
         evidence_dir=evidence,
         policies_dir=policies,
@@ -330,8 +331,9 @@ def test_manifest_hashes_generated_images_policies_and_nested_logs(tmp_path: Pat
     assert set(manifest["evidence_logs_sha256"]) == {"nested/M0.log"}
     assert set(manifest["policies_sha256"]) == {"M0.secpol"}
     assert set(manifest["images_sha256"]) == {"M0.ifs"}
+    assert set(manifest["compiled_policies_sha256"]) == {"M0.secpol.bin"}
     assert all(len(value) == 64 for group in (
-        manifest["evidence_logs_sha256"], manifest["policies_sha256"], manifest["images_sha256"]
+        manifest["evidence_logs_sha256"], manifest["policies_sha256"], manifest["images_sha256"], manifest["compiled_policies_sha256"]
     ) for value in group.values())
 
 
