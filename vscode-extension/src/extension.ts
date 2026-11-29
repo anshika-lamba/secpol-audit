@@ -20,12 +20,16 @@ function runPython(args: string[], cwd: string, timeout = 15000): Promise<string
   return new Promise((resolve, reject) => execFile(getPythonBin(), args, { cwd, timeout, maxBuffer: 4 * 1024 * 1024 },
     (err, stdout, stderr) => err ? reject(new Error(stderr || err.message)) : resolve(stdout)));
 }
-function runServiceJson(args: string[], cwd: string): Promise<JsonObject> {
-  return runPython(["-m", "secpol_audit", ...args], cwd).then((stdout) => {
-    const start = stdout.indexOf("{");
-    if (start < 0) throw new Error("secpol-audit returned no JSON object.");
-    return JSON.parse(stdout.slice(start)) as JsonObject;
+function runPlatformJson(script: string, args: string[], cwd: string): Promise<JsonObject> {
+  return runPython(["-c", script, ...args], cwd).then((stdout) => {
+    try { return JSON.parse(stdout) as JsonObject; }
+    catch { throw new Error("secpol-audit service returned invalid JSON."); }
   });
+}
+function analyzePolicy(policyPath: string, workspaceRoot: string): Promise<JsonObject> {
+  return runPlatformJson(
+    "import json,sys; from secpol_audit.service import SecpolPlatformService; print(json.dumps(SecpolPlatformService(sys.argv[1]).analyze_policy(sys.argv[2])))",
+    [workspaceRoot, policyPath], workspaceRoot);
 }
 function escapeHtml(raw: string): string {
   return raw.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -62,7 +66,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const documentVersion = doc.version;
     analysisGeneration.set(documentKey, generation);
     try {
-      const res = await runServiceJson(["check", doc.uri.fsPath, "--json", "--no-secpolcompile"], root);
+      const res = await analyzePolicy(doc.uri.fsPath, root);
       if (analysisGeneration.get(documentKey) !== generation || doc.version !== documentVersion) return;
       const findings = (Array.isArray(res.findings) ? res.findings : []) as ServiceFinding[];
       diagnostics.set(doc.uri, findings.map((f) => {
@@ -119,10 +123,9 @@ export function activate(context: vscode.ExtensionContext): void {
       vscode.window.showWarningMessage("Open a QNX .secpol file inside a workspace first."); return;
     }
     try {
-      const result = await runServiceJson(["check", editor.document.uri.fsPath, "--json", "--no-secpolcompile"], root);
-      // `check --format json` exposes this as `escalation_paths` (not the
-      // service-layer `escalation_chains` key). Keep the extension on the CLI contract.
-      const chains = Array.isArray(result.escalation_paths) ? result.escalation_paths as JsonObject[] : [];
+      const result = await analyzePolicy(editor.document.uri.fsPath, root);
+      // VS Code and MCP consume the same shared service-layer contract.
+      const chains = Array.isArray(result.escalation_chains) ? result.escalation_chains as JsonObject[] : [];
       if (!chains.length) { vscode.window.showInformationMessage("No escalation paths reported by static analysis."); return; }
       const picks = chains.map((chain, index) => {
         const nodes = Array.isArray(chain.nodes) ? chain.nodes.join(" → ")
@@ -149,8 +152,8 @@ export function activate(context: vscode.ExtensionContext): void {
     }
     try {
       const stdout = await runPython(["-c",
-        "import json,sys; from secpol_audit.build_doctor import analyze_build_file; print(json.dumps(analyze_build_file(sys.argv[1]).to_dict(),indent=2))",
-        editor.document.uri.fsPath], root);
+        "import json,sys; from secpol_audit.service import SecpolPlatformService; print(json.dumps(SecpolPlatformService(sys.argv[1]).run_build_doctor(sys.argv[2]),indent=2))",
+        root, editor.document.uri.fsPath], root);
       const panel = vscode.window.createWebviewPanel("secpolBuildDoctor", "secpol-audit: Build Doctor",
         vscode.ViewColumn.Beside, { enableScripts: false });
       panel.webview.html = renderSafeWebviewHtml("QNX Build Doctor Diagnostics", stdout);
@@ -197,7 +200,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const stdout = await runPython(["-c",
         "import json,sys; from secpol_audit.mcp_server import SecpolMcpServer; s=SecpolMcpServer(sys.argv[1]); print(json.dumps(s.handle_request({'jsonrpc':'2.0','id':1,'method':'initialize','params':{}})))",
         root], root, 10000);
-      vscode.window.showInformationMessage(`MCP server ready: ${stdout.trim().slice(0, 120)}`);
+      vscode.window.showInformationMessage(`MCP protocol handler initialized: ${stdout.trim().slice(0, 120)}`);
     } catch (err) { vscode.window.showErrorMessage(`MCP validation failed: ${String(err)}`); }
   }));
 
