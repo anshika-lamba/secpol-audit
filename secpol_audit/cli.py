@@ -88,6 +88,22 @@ def _format_diff_text(res: PolicyDiffResult) -> str:
         lines.append(f"  + Added privileged abilities ({len(res.added_privileged_abilities)}):")
         for a in res.added_privileged_abilities:
             lines.append(f"      + {a['type']}: {a['ability']}")
+    if res.added_attach_permissions:
+        lines.append(f"  + Added allow_attach permissions ({len(res.added_attach_permissions)}):")
+        for permission in res.added_attach_permissions:
+            lines.append(f"      + {permission['type']}: {permission['path']}")
+    if res.removed_attach_permissions:
+        lines.append(f"  - Removed allow_attach permissions ({len(res.removed_attach_permissions)}):")
+        for permission in res.removed_attach_permissions:
+            lines.append(f"      - {permission['type']}: {permission['path']}")
+    if res.added_link_permissions:
+        lines.append(f"  + Added allow_link permissions ({len(res.added_link_permissions)}):")
+        for permission in res.added_link_permissions:
+            lines.append(f"      + {permission['type']}: {permission['path']}")
+    if res.removed_link_permissions:
+        lines.append(f"  - Removed allow_link permissions ({len(res.removed_link_permissions)}):")
+        for permission in res.removed_link_permissions:
+            lines.append(f"      - {permission['type']}: {permission['path']}")
     if res.added_escalation_chains:
         lines.append(f"  + Added escalation chains ({len(res.added_escalation_chains)}):")
         for c in res.added_escalation_chains:
