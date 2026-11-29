@@ -9,6 +9,7 @@ import re
 from secpol_audit.ir import (
     RESERVED_TYPES,
     Finding,
+    IfsCommand,
     IfsIR,
     MountPointRule,
     PathAnalysisResult,
