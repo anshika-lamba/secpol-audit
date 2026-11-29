@@ -613,7 +613,9 @@ def _include_path_from_line(raw_line: str, source: Path, line_no: int) -> tuple[
     return None, mode_change
 
 
-def parse_ifs_file(path: str | Path) -> IfsIR:
+def parse_ifs_file(
+    path: str | Path, *, workspace_root: str | Path | None = None
+) -> IfsIR:
     """Parse a QNX 8.0 buildfile and recursively process [+include] buildfiles.
 
     Includes are expanded in-place, matching mkifs stream order. Resolution is
@@ -629,6 +631,16 @@ def parse_ifs_file(path: str | Path) -> IfsIR:
             SourceSpan(file=str(root), line=1, col=1),
         )
     root = root.resolve()
+    allowed_root = Path(workspace_root).resolve() if workspace_root is not None else None
+    if allowed_root is not None:
+        try:
+            root.relative_to(allowed_root)
+        except ValueError as exc:
+            raise ParseDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                f"IFS root '{root}' escapes workspace root '{allowed_root}'",
+                SourceSpan(file=str(root), line=1, col=1),
+            ) from exc
     active: list[Path] = []
     seen: set[Path] = set()
     budget = {"files": 0, "bytes": 0}
@@ -636,6 +648,15 @@ def parse_ifs_file(path: str | Path) -> IfsIR:
 
     def visit(current: Path) -> tuple[list[IfsCommand], bool]:
         current = current.resolve()
+        if allowed_root is not None:
+            try:
+                current.relative_to(allowed_root)
+            except ValueError as exc:
+                raise ParseDiagnostic(
+                    "UNSUPPORTED_CONSTRUCT",
+                    f"mkifs include '{current}' escapes workspace root '{allowed_root}'",
+                    SourceSpan(file=str(current), line=1, col=1),
+                ) from exc
         if current in active:
             chain = " -> ".join(str(p) for p in (*active, current))
             raise ParseDiagnostic(
