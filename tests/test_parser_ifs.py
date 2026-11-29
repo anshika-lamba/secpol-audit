@@ -312,3 +312,56 @@ def test_parse_ifs_file_ignores_repeated_include_after_first_expansion(tmp_path:
     )
     ir = parse_ifs_file(root)
     assert [command.executable for command in ir.commands] == ["childd"]
+
+
+def test_parse_ifs_file_skips_missing_optional_include(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    root.write_text(
+        "[+include +optional] absent.build\n"
+        "[+script] root-script = {\n"
+        "  on -T root_t /proc/boot/rootd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    ir = parse_ifs_file(root)
+    assert [command.executable for command in ir.commands] == ["rootd"]
+
+
+def test_parse_ifs_file_honors_global_optional_include_mode(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    root.write_text(
+        "[+optional]\n"
+        "[+include]\n"
+        "absent.build\n"
+        "[-include]\n"
+        "[+script] root-script = {\n"
+        "  on -T root_t /proc/boot/rootd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    ir = parse_ifs_file(root)
+    assert [command.executable for command in ir.commands] == ["rootd"]
+
+
+def test_parse_ifs_file_resolves_explicit_search_attribute_and_mkifs_path(tmp_path: Path, monkeypatch) -> None:
+    search = tmp_path / "search"
+    search.mkdir()
+    child = search / "child.build"
+    child.write_text(
+        "[+script] child-script = {\n"
+        "  on -T child_t /proc/boot/childd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    root_search_attr = tmp_path / "search-attr.build"
+    root_search_attr.write_text(
+        f"[search={search}]\n"
+        "[+include] child.build\n",
+        encoding="utf-8",
+    )
+    assert [c.executable for c in parse_ifs_file(root_search_attr).commands] == ["childd"]
+
+    monkeypatch.setenv("MKIFS_PATH", str(search))
+    root_env = tmp_path / "mkifs-path.build"
+    root_env.write_text("[+include] child.build\n", encoding="utf-8")
+    assert [c.executable for c in parse_ifs_file(root_env).commands] == ["childd"]
