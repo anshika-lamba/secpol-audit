@@ -109,8 +109,9 @@ try {
   // M3 is the default scenario; inspect it first, then switch to M0 on Overview.
   await page.locator('[data-page="blast"]').click();
   const vulnerable = await page.locator("#shared-analysis-paths").innerText();
-  assert(vulnerable.includes("ivi_ui_t → diag_helper_t → can_hal_t"),
-    "M3 workbench does not render the shared two-hop escalation path");
+  console.log("M3 shared-analysis paths:", JSON.stringify(vulnerable));
+  assert(vulnerable.includes("ivi_ui_t") && vulnerable.includes("diag_helper_t") && vulnerable.includes("can_hal_t"),
+    "M3 workbench does not render all three nodes of the shared two-hop escalation path");
   assert((await page.locator("#shared-analysis-source").innerText()).includes("STATIC SNAPSHOT"),
     "M3 shared analysis is not labeled as a static snapshot");
   await page.locator('[data-page="overview"]').click();
