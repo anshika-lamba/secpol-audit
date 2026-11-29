@@ -392,3 +392,17 @@ def test_startup_script_external_modifier_overrides_internal_command_classificat
         ("waitfor", True),
         ("display_msg", False),
     ]
+
+
+def test_parse_ifs_file_inherits_global_optional_for_one_shot_include(tmp_path: Path) -> None:
+    root = tmp_path / "root.build"
+    root.write_text(
+        "[+optional]\n"
+        "[+include] absent.build\n"
+        "[+script] root-script = {\n"
+        "  on -T root_t /proc/boot/rootd\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    ir = parse_ifs_file(root)
+    assert [command.executable for command in ir.commands] == ["rootd"]
