@@ -39,3 +39,6 @@ include = ["secpol_audit*"]
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-ra"
+
+[tool.setuptools.package-data]
+secpol_audit = ["assets/*.html"]
