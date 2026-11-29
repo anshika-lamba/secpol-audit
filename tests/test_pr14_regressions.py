@@ -174,8 +174,7 @@ def test_blast_one_to_one_pid_witness_rejects_duplicate_reuse() -> None:
         'SECPOLEV_STATS: ok=1 denied=0 dropped=0\n'
     )
     rep_dup = analyze_blast(pol, log_text=dup_log, log_path="<pid-dup>")
-    assert rep_dup.completeness.kernel_events_correlated == 1
-    assert rep_dup.completeness.unobservable_operations == 1
+    # Identical same-PID probes cannot be assigned to this event without a\n    # per-operation token or comparable timestamp: fail closed for BOTH.\n    assert rep_dup.completeness.kernel_events_correlated == 0\n    assert rep_dup.completeness.unobservable_operations == 2
 
 
 def test_docs_index_html_offline_and_evidence_manifest_integrity() -> None:
