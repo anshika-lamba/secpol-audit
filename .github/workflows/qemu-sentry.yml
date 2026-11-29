@@ -183,23 +183,40 @@ jobs:
       - name: Generate image and capture provenance manifest
         if: success()
         shell: bash
+        env:
+          SECPOL_CAPTURE_KIND: fresh_qemu
+          QNX_SDP_BASELINE: com.qnx.qnx800
+          QNX_SDP_VERSION: QNX SDP 8.0 baseline (patch level not independently reported)
         run: |
+          source /tmp/qnx800/qnxsdp-env.sh
           python3 harness/generate_manifest.py \
             --out qnx_demo/build/PROVENANCE_MANIFEST.json \
             --evidence-dir qnx_demo/build \
             --policies-dir qnx_demo/mutants \
-            --images-dir qnx_demo/build
+            --images-dir qnx_demo/build \
+            --build-command "make qemu-sentry qemu-blast qemu-adas-blast secpolgen-image"
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
+
           p = Path("qnx_demo/build/PROVENANCE_MANIFEST.json")
           doc = json.loads(p.read_text(encoding="utf-8"))
-          assert doc["source_commit"] != "unknown"
-          assert doc["images_sha256"], "No generated IFS image hashes were recorded"
-          assert doc["compiled_policies_sha256"], "No compiled policy binary hashes were recorded"
-          assert doc["evidence_logs_sha256"], "No QNX build/run logs were recorded"
-          assert all(len(v) == 64 for v in doc["images_sha256"].values())
-          print(f"Provenance manifest verified: {len(doc['images_sha256'])} images, {len(doc['evidence_logs_sha256'])} logs")
+          capture = doc["capture"]
+          assert capture["source_commit"] == os.environ["GITHUB_SHA"]
+          assert capture["kind"] == "fresh_qemu"
+          assert capture["workflow"]["run_id"] == os.environ["GITHUB_RUN_ID"]
+          assert capture["workflow"]["run_url"].endswith("/" + os.environ["GITHUB_RUN_ID"])
+          for key in ("policies_sha256", "images_sha256", "compiled_policies_sha256", "evidence_logs_sha256"):
+              values = doc[key]
+              assert values, f"No {key} entries were recorded"
+              assert all(len(value) == 64 for value in values.values()), f"Malformed SHA-256 in {key}"
+          print(
+              "Provenance receipt verified: "
+              f"{len(doc['images_sha256'])} images, "
+              f"{len(doc['compiled_policies_sha256'])} compiled policies, "
+              f"{len(doc['evidence_logs_sha256'])} logs"
+          )
           PY
 
       - name: Upload QNX 8.0 image binaries and provenance manifest
