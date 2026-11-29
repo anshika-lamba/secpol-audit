@@ -216,7 +216,8 @@ def test_parse_ifs_file_rejects_circular_mkifs_include(tmp_path: Path) -> None:
         parse_ifs_file(a)
 
 
-def test_parse_ifs_file_fails_closed_on_unresolved_variable_include(tmp_path: Path) -> None:
+def test_parse_ifs_file_fails_closed_on_unresolved_variable_include(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("QNX_TARGET", raising=False)
     root = tmp_path / "root.build"
     root.write_text("[+include] " + "$" + "{QNX_TARGET}/etc/child.build\n", encoding="utf-8")
     with pytest.raises(ParseDiagnostic, match="cannot be resolved statically"):
