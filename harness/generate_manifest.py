@@ -61,9 +61,12 @@ def build_manifest(
             policies[p.name] = _sha256_file(p)
 
     images: dict[str, str] = {}
+    compiled_policies: dict[str, str] = {}
     if img_dir.is_dir():
         for p in sorted(img_dir.glob("*.ifs")):
             images[p.name] = _sha256_file(p)
+        for p in sorted(img_dir.glob("*.secpol.bin")):
+            compiled_policies[p.name] = _sha256_file(p)
 
     return {
         "source_commit": _cmd_output(["git", "rev-parse", "HEAD"]),
@@ -73,6 +76,7 @@ def build_manifest(
         "qemu_version": _cmd_output(["qemu-system-x86_64", "--version"]),
         "build_command": build_command,
         "policies_sha256": policies,
+        "compiled_policies_sha256": compiled_policies,
         "images_sha256": images,
         "evidence_logs_sha256": raw_logs,
     }
