@@ -1,0 +1,100 @@
+import { chromium } from "playwright";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+
+const htmlUrl = pathToFileURL(resolve("docs/index.html")).href;
+const screenshots = "/tmp";
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function checkNoPageErrors(page, errors, label) {
+  await page.waitForTimeout(350);
+  assert(errors.length === 0, label + " page errors: " + errors.join(" | "));
+}
+
+const webglBrowser = await chromium.launch({
+  headless: true,
+  args: ["--enable-webgl", "--ignore-gpu-blocklist", "--use-gl=angle", "--use-angle=swiftshader"],
+});
+try {
+  const page = await webglBrowser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  await page.goto(htmlUrl, { waitUntil: "load" });
+  await page.waitForFunction(() => typeof window.updateTopologyScene === "function");
+  const initial = await page.evaluate(() => {
+    const canvas = document.querySelector("#topology-canvas");
+    const fallback = canvas?.parentElement?.querySelector(".topology-fallback");
+    const gl = canvas?.getContext("webgl");
+    return {
+      hasCanvas: Boolean(canvas),
+      hasFallback: Boolean(fallback),
+      hasWebGL: Boolean(gl),
+      depthEnabled: Boolean(gl && gl.isEnabled(gl.DEPTH_TEST)),
+      canvasVisibility: canvas?.style.visibility,
+      fallbackVisibility: fallback?.style.visibility,
+    };
+  });
+  assert(initial.hasCanvas && initial.hasFallback, "WebGL canvas/fallback canvas missing");
+  assert(initial.hasWebGL, "Chromium SwiftShader did not provide WebGL");
+  assert(initial.depthEnabled, "Depth testing is not enabled in WebGL renderer");
+  assert(initial.canvasVisibility === "visible", "WebGL canvas is not visible");
+  assert(initial.fallbackVisibility === "hidden", "2D fallback should be hidden while WebGL is active");
+  await page.screenshot({ path: screenshots + "/secpol-topology-webgl.png", fullPage: true });
+
+  const canLose = await page.evaluate(() => {
+    const canvas = document.querySelector("#topology-canvas");
+    const gl = canvas.getContext("webgl");
+    const ext = gl.getExtension("WEBGL_lose_context");
+    if (!ext) return false;
+    window.__topologyLoseContext = ext;
+    ext.loseContext();
+    return true;
+  });
+  assert(canLose, "WEBGL_lose_context extension unavailable");
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("#topology-canvas");
+    const fallback = canvas.parentElement.querySelector(".topology-fallback");
+    return canvas.style.visibility === "hidden" && fallback.style.visibility === "visible";
+  }, null, { timeout: 5000 });
+  await page.evaluate(() => window.__topologyLoseContext.restoreContext());
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("#topology-canvas");
+    const fallback = canvas.parentElement.querySelector(".topology-fallback");
+    return canvas.style.visibility === "visible" && fallback.style.visibility === "hidden";
+  }, null, { timeout: 7000 });
+  await checkNoPageErrors(page, errors, "WebGL");
+  console.log("PASS: WebGL depth, loss fallback, restoration, and no page errors");
+} finally {
+  await webglBrowser.close();
+}
+
+const fallbackBrowser = await chromium.launch({
+  headless: true,
+  args: ["--disable-webgl", "--disable-3d-apis"],
+});
+try {
+  const page = await fallbackBrowser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  await page.goto(htmlUrl, { waitUntil: "load" });
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector("#topology-canvas");
+    const fallback = canvas.parentElement.querySelector(".topology-fallback");
+    return canvas.dataset.fallback === "2d" && fallback.style.visibility === "visible";
+  }, null, { timeout: 5000 });
+  const fallback = await page.evaluate(() => {
+    const canvas = document.querySelector("#topology-canvas");
+    const overlay = canvas.parentElement.querySelector(".topology-fallback");
+    const ctx = overlay.getContext("2d");
+    return { hasContext: Boolean(ctx), width: overlay.width, height: overlay.height };
+  });
+  assert(fallback.hasContext && fallback.width > 0 && fallback.height > 0, "2D fallback context/buffer unavailable");
+  await page.screenshot({ path: screenshots + "/secpol-topology-fallback.png", fullPage: true });
+  await checkNoPageErrors(page, errors, "2D fallback");
+  console.log("PASS: separate 2D fallback renders without WebGL and no page errors");
+} finally {
+  await fallbackBrowser.close();
+}

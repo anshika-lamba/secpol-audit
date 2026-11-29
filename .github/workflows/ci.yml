@@ -29,6 +29,37 @@ jobs:
       - name: Run full pytest suite
         run: pytest -v
 
+      - name: Build wheel and verify packaged dashboard asset
+        run: |
+          python -m pip install -q setuptools wheel
+          python -m pip wheel . --no-deps --no-build-isolation --wheel-dir /tmp/secpol-wheel
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          wheels = list(Path("/tmp/secpol-wheel").glob("secpol_audit-*.whl"))
+          assert len(wheels) == 1, wheels
+          with ZipFile(wheels[0]) as wheel:
+              names = set(wheel.namelist())
+          assert "secpol_audit/assets/fallback_dashboard.html" in names
+          print("Wheel contains packaged fallback dashboard")
+          PY
+
+      - name: Syntax-check landing page JavaScript
+        run: |
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+          html = Path("docs/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S | re.I)
+          assert scripts, "No inline scripts found"
+          for i, script in enumerate(scripts):
+              path = Path(f"/tmp/secpol-landing-{i}.js")
+              path.write_text(script, encoding="utf-8")
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Syntax-checked {len(scripts)} landing-page script block(s)")
+          PY
+
       - name: Compile and run host C unit tests for kprobe spec parser
         run: |
           gcc -Wall -Wextra -Werror -DKPROBE_HOST_TEST -I qnx_demo -o /tmp/test_kprobe_host tests/test_kprobe_host.c
@@ -193,3 +224,24 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run compile
+
+  landing-browser-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Playwright
+        run: npm install --no-save --no-audit --no-fund playwright@1.54.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Verify WebGL, context recovery, and no-WebGL fallback
+        run: node tests/browser_smoke.mjs
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: landing-browser-smoke
+          path: /tmp/secpol-topology-*.png
+          if-no-files-found: warn

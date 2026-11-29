@@ -9,6 +9,7 @@ import re
 from secpol_audit.ir import (
     RESERVED_TYPES,
     Finding,
+    IfsCommand,
     IfsIR,
     MountPointRule,
     PathAnalysisResult,
@@ -183,6 +184,20 @@ def _wildcard_path_overlaps(wild_path: str, target_path: str) -> bool:
     return False
 
 
+def _is_audited_service_command(cmd: IfsCommand) -> bool:
+    """Return whether a startup command needs daemon/service identity checks.
+
+    QNX mkifs internal commands and secpolpush are not daemon launches.
+    Foreground echo/pidin/sleep are transient diagnostics or blocking utilities;
+    when backgrounded or launched through on, they become processes to audit.
+    """
+    if cmd.is_builtin or cmd.is_secpolpush:
+        return False
+    if not cmd.is_on and not cmd.background and cmd.executable in {"echo", "pidin", "sleep"}:
+        return False
+    return True
+
+
 def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
     """Run QNX 8.0 `build.ifs` startup-script security wiring checks."""
     findings: list[Finding] = []
@@ -191,7 +206,7 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
         return findings
 
     has_typed_launch = any(cmd.on_type is not None for cmd in ifs.commands)
-    has_service_launch = any(not cmd.is_builtin for cmd in ifs.commands)
+    has_service_launch = any(_is_audited_service_command(cmd) for cmd in ifs.commands)
 
     is_mount_point_only_policy = (
         policy is not None
@@ -250,7 +265,7 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
     nonroot_services_by_type: dict[str, list[tuple[int, int, str, object]]] = defaultdict(list)
 
     for cmd_idx, cmd in enumerate(ifs.commands):
-        if cmd.is_secpolpush or cmd.is_builtin:
+        if not _is_audited_service_command(cmd):
             continue
 
         # 3. PRE_SECPOLPUSH_LAUNCH (use command index so same-line `svc & secpolpush` is caught)
