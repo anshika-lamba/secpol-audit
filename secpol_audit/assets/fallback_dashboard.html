@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>secpol-audit · Workspace console</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1115;--panel:#121c21;--line:#26373b;--text:#e6efeb;--muted:#91a39e;--lime:#c7ee78;--red:#ff8179}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#1c302b 0,transparent 45%),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
+main{width:min(100% - 36px,980px);margin:56px auto}header{display:flex;justify-content:space-between;gap:20px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:22px}
+h1{font-size:clamp(30px,5vw,48px);line-height:1.05;letter-spacing:-.04em;margin:0}h1 span{color:var(--lime)}p{color:var(--muted)}
+.pill{border:1px solid var(--line);border-radius:99px;padding:6px 12px;color:var(--muted);font-size:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}.card{background:rgba(18,28,33,.92);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+h2{font-size:16px;margin:0 0 12px}label{display:block;color:var(--muted);font-size:12px;margin:12px 0 5px}
+select,input,button{font:inherit;color:var(--text);background:#0d1519;border:1px solid var(--line);border-radius:7px;padding:10px;width:100%}
+button{cursor:pointer;background:rgba(199,238,120,.12);border-color:rgba(199,238,120,.35);color:var(--lime);font-weight:650;margin-top:12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#091014;border:1px solid var(--line);border-radius:8px;padding:14px;min-height:100px;color:#d5e4dd;font:12px/1.55 ui-monospace,monospace}
+.notice{border-left:3px solid var(--lime);padding:10px 14px;background:rgba(199,238,120,.06);margin:22px 0;color:var(--muted)}
+footer{margin-top:24px;color:var(--muted);font-size:12px}
+@media(max-width:680px){main{margin:30px auto}.grid{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}}
+</style>
+</head>
+<body>
+<main>
+<header><div><h1>secpol<span>-audit</span></h1><p>QNX Neutrino 8.0 · Read-only workspace console</p></div><span class="pill" id="status">Checking API…</span></header>
+<div class="notice">The full visual workbench is not present in this workspace. This packaged console provides safe API access without returning a 404. To generate the full workbench in a source checkout, run <code>python harness/generate_dashboard.py</code>.</div>
+<div class="grid">
+<section class="card"><h2>Workspace health</h2><p>API and toolchain availability.</p><button id="refresh">Refresh status</button><pre id="health">Waiting for API…</pre></section>
+<section class="card"><h2>Policy analysis</h2><label for="policy">Policy file</label><select id="policy"><option value="">Loading policies…</option></select><label for="ifs">Optional buildfile</label><select id="ifs"><option value="">No buildfile</option></select><button id="analyze">Analyze selected files</button><pre id="result">Select a policy and run analysis.</pre></section>
+</div>
+<footer>Static findings are not compiler confirmation. QNX mkifs and secpolcompile remain the target-side authorities. The server is read-only and should remain bound to loopback unless authenticated deployment controls are added.</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+async function get(path){const r=await fetch(path,{headers:{Accept:'application/json'}});if(!r.ok)throw new Error('HTTP '+r.status+' '+r.statusText);return r.json();}
+async function refresh(){try{const d=await get('/api/health');$('status').textContent='API ONLINE';$('health').textContent=JSON.stringify(d,null,2);const f=await get('/api/policies');$('policy').replaceChildren();for(const p of f.policies){const o=document.createElement('option');o.value=p;o.textContent=p;$('policy').append(o);}if(!f.policies.length){const o=document.createElement('option');o.textContent='No .secpol files found';o.value='';$('policy').append(o);} $('ifs').replaceChildren();const none=document.createElement('option');none.value='';none.textContent='No buildfile';$('ifs').append(none);for(const p of f.build_files){const o=document.createElement('option');o.value=p;o.textContent=p;$('ifs').append(o);}}catch(e){$('status').textContent='API UNAVAILABLE';$('health').textContent=String(e);}}
+async function analyze(){const policy=$('policy').value;if(!policy){$('result').textContent='No policy selected.';return;}const q=new URLSearchParams({policy_path:policy});if($('ifs').value)q.set('ifs_path',$('ifs').value);$('result').textContent='Analyzing…';try{$('result').textContent=JSON.stringify(await get('/api/analyze?'+q.toString()),null,2);}catch(e){$('result').textContent=String(e);}}
+$('refresh').addEventListener('click',refresh);$('analyze').addEventListener('click',analyze);refresh();
+</script>
+</body>
+</html>
