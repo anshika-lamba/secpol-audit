@@ -7,8 +7,8 @@
 (`[+include] child.build`) and global include mode
 (`[+include]`, subsequent file-specification lines, then `[-include]`).
 Nested includes are expanded at the point where they occur. Repeated files
-are ignored after their first inclusion, matching mkifs behavior; a cycle is
-a parse error.
+are ignored after their first inclusion; a cycle is a parse error. QNX emits a
+diagnostic for repeated includes; this parser currently suppresses that warning.
 
 The resolver preserves the original file and line for each startup command.
 The cross-file launch-order check compares the merged stream order, not
@@ -16,22 +16,23 @@ per-file line numbers. This matters when a service in an included file appears
 before a `secpolpush` in the parent file.
 
 The resolver applies defensive limits: 32 nested include levels, 128 distinct
-files, and 8 MiB of combined buildfile input. Invalid UTF-8, missing includes,
-cycles, and resource-limit exhaustion are structured parse failures. A path
-containing a variable (for example `${QNX_TARGET}`) is rejected rather than
-silently omitted from the analysis.
+files, and 8 MiB of combined buildfile input. Invalid UTF-8, required missing
+includes, cycles, and resource-limit exhaustion are structured parse failures.
+A missing include marked `+optional` is skipped, as mkifs specifies. Defined
+host variables in include/search paths are expanded; unresolved variables are
+rejected rather than silently omitted from the analysis.
 
 ## Deliberate compatibility boundary
 
 This is a security-oriented static subset, not a replacement for QNX `mkifs`.
-QNX 8.0 also supports include lookup through `search` attributes, root/build
-directories, and the QNX target tree. The host resolver currently checks the
-process working directory and the including file's directory; it does not
-evaluate mkifs variables, `search` attributes, or QNX SDK search roots.
-Conditional include attributes are also rejected. If a build uses one of these
-features, the parser returns an unsupported/parse diagnostic: do not treat
-that result as a successful audit. Resolve the path explicitly for analysis,
-or validate the complete build with the actual QNX 8.0 `mkifs` toolchain.
+The resolver checks the process working directory, explicit `search=` paths,
+the host `MKIFS_PATH` environment variable, and the including file's directory.
+It does not model the `mkifs -r` root-directory option or every SDK-specific
+search rule. Conditional `?+include` / `?-include` attributes and unresolved
+variables are rejected. If a build relies on an unsupported search mechanism,
+the parser returns an unsupported/parse diagnostic: do not treat that result
+as a successful audit. Validate the complete build with the actual QNX 8.0
+`mkifs` toolchain.
 
 When called through the workspace service, recursive includes must resolve
 inside the configured workspace root. This prevents a workspace buildfile from
@@ -49,10 +50,12 @@ check; when backgrounded or launched through `on`, they are audited as
 processes. `sleep` is not exempt, so a background `sleep 999 &` cannot vanish
 from the service check.
 
-The startup-script grammar is still a constrained static parser. It does not
-emulate every mkifs modifier, variable expansion, or target-side execution
-behavior. Unsupported syntax must remain visible as a limitation rather than
-being interpreted as proof that the build is safe.
+The startup-script grammar is still a constrained static parser. It honors
+`+external` / `-external` modifiers because they change whether the four internal
+commands are executed as external programs. Other mkifs modifiers and
+ target-side execution behavior are not fully emulated. Unsupported syntax
+must remain visible as a limitation rather than being interpreted as proof
+that the build is safe.
 
 ## Build Doctor confidence labels
 
@@ -68,8 +71,9 @@ summary. Added grants participate in the privilege-expansion exit gate.
 ## Validation contract
 
 The host test suite covers nested and global includes, in-place ordering,
-cycle detection, unresolved variables, workspace escape rejection, invalid
-UTF-8, external startup utilities, and comma-valued mkifs attributes. CI also
+cycle detection, optional includes, explicit `search=` and `MKIFS_PATH` lookup,
+unresolved variables, workspace escape rejection, invalid UTF-8, external
+startup utilities/modifiers, and comma-valued mkifs attributes. CI also
 runs the repository's existing QEMU-evidence replay and host C checks.
 
 These tests validate the implemented static subset and committed evidence.
