@@ -53,7 +53,7 @@ from the service check.
 The startup-script grammar is still a constrained static parser. It honors
 `+external` / `-external` modifiers because they change whether the four internal
 commands are executed as external programs. Other mkifs modifiers and
- target-side execution behavior are not fully emulated. Unsupported syntax
+target-side execution behavior are not fully emulated. Unsupported syntax
 must remain visible as a limitation rather than being interpreted as proof
 that the build is safe.
 
