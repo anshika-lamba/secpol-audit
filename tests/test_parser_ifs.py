@@ -251,3 +251,19 @@ def test_include_stream_order_not_per_file_line_numbers_controls_pre_secpolpush(
     ir = parse_ifs_file(root)
     findings = run_ifs_checks(ir)
     assert any(f.rule_id == "PRE_SECPOLPUSH_LAUNCH" for f in findings)
+
+
+def test_background_sleep_is_audited_but_foreground_diagnostics_are_not_services() -> None:
+    ir = parse_ifs_text(
+        "[+script] startup-script = {\n"
+        "  secpolpush /etc/secpol.bin\n"
+        "  echo booting\n"
+        "  pidin -f a_n\n"
+        "  sleep 999 &\n"
+        "}\n",
+        "diagnostics.ifs",
+    )
+    findings = run_ifs_checks(ir)
+    service_findings = [f for f in findings if f.rule_id == "UNTYPED_IFS_SERVICE"]
+    assert len(service_findings) == 1
+    assert service_findings[0].metadata["executable"] == "sleep"
