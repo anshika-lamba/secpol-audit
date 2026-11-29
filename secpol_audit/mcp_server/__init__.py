@@ -10,7 +10,7 @@ from typing import Any, TextIO
 
 from secpol_audit.service import SecpolPlatformService, WorkspaceSecurityError, redact_secrets
 
-PROTOCOL_VERSION = "2024-11-05"
+PROTOCOL_VERSION = "2025-06-18"
 SERVER_INFO = {"name": "secpol-audit-mcp", "version": "1.0.0"}
 MAX_OUTPUT_CHARS = 64_000
 
@@ -220,7 +220,12 @@ class SecpolMcpServer:
             res = self.service.build_witness_from_manifest()
         else:
             raise KeyError(f"Unknown MCP tool '{name}'")
-        return {"content": [{"type": "text", "text": self._bound_json(res)}], "isError": False}
+        structured = self._bounded_result(res)
+        return {
+            "content": [{"type": "text", "text": json.dumps(structured, indent=2, sort_keys=True)}],
+            "structuredContent": structured,
+            "isError": False,
+        }
 
     def _read_resource(self, uri: str) -> dict[str, Any]:
         if uri == "secpol://workspace/policies":
