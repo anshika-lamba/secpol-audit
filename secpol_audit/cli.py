@@ -354,6 +354,7 @@ def _cmd_verify_events(args: argparse.Namespace) -> int:
         fixture_note = " [SYNTHETIC FIXTURE]" if event_log.is_synthetic_fixture else ""
         lines = [
             f"secpol-audit verify-events: {args.secpol} + {args.log}{fixture_note}",
+            f"Verification state: {result.verification_state}",
             (
                 f"Events: {len(event_log.events)} | Alerts: {len(event_log.alerts)} | "
                 f"Verified escalation edges: {len(result.verified_edges)} | "
