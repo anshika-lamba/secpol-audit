@@ -161,3 +161,64 @@ try {
 } finally {
   await blastBrowser.close();
 }
+
+
+const mobileBlastBrowser = await chromium.launch({ headless: true });
+try {
+  const page = await mobileBlastBrowser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  await page.goto(pathToFileURL(resolve("docs/blast-explorer.html")).href, { waitUntil: "load" });
+  await page.waitForSelector("#scenario-pills .scenario-pill");
+
+  for (const width of [390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    const layout = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+      navLinks: [...document.querySelectorAll(".product-nav a")].map(a => {
+        const r = a.getBoundingClientRect();
+        return { left: r.left, right: r.right, width: r.width };
+      }),
+      scenarioButtons: [...document.querySelectorAll(".scenario-pill")].map(b => {
+        const r = b.getBoundingClientRect();
+        return { left: r.left, right: r.right, width: r.width };
+      }),
+    }));
+    assert(layout.document <= layout.viewport && layout.body <= layout.viewport,
+      `Blast Explorer has horizontal page overflow at ${width}px: ${JSON.stringify(layout)}`);
+    assert(layout.navLinks.every(link => link.width > 0 && link.left >= 0 && link.right <= width + 1),
+      `Product navigation escapes the mobile viewport at ${width}px`);
+    assert(layout.scenarioButtons.every(button => button.width > 0 && button.left >= 0 && button.right <= width + 1),
+      `Scenario controls escape the mobile viewport at ${width}px`);
+  }
+
+  assert(await page.locator("#scenario-pills .scenario-pill[aria-pressed='true']").innerText()
+    .then(text => text.includes("M3")), "M3 scenario must expose its selected state to assistive technology");
+  assert((await page.locator(".legend-bar").innerText()).includes("STATIC_ONLY")
+    && (await page.locator(".legend-bar").innerText()).includes("SYSCALL_ONLY_UNOBSERVABLE")
+    && (await page.locator(".legend-bar").innerText()).includes("OBSERVED_AND_CORRELATED"),
+    "All three evidence states must remain visible in the mobile legend");
+  assert((await page.locator("#rec-state").innerText()).length > 0,
+    "The mobile evidence receipt must render an explicit evidence state");
+
+  await page.locator("#diff-toggle [data-mode='after']").click();
+  assert((await page.locator("#kpi-reachable").innerText()) === "2",
+    "Mobile before/after control must switch to the M3 remediated report");
+  await page.locator("#scenario-pills .scenario-pill").filter({ hasText: "ADAS" }).click();
+  assert((await page.locator("#kpi-syscalls").innerText()) === "16/16",
+    "Mobile scenario control must switch to the ADAS capture");
+  assert(await page.locator("#scenario-pills .scenario-pill[aria-pressed='true']").innerText()
+    .then(text => text.includes("ADAS")), "ADAS scenario selection must update aria-pressed");
+  await checkNoPageErrors(page, errors, "Mobile Blast Explorer");
+  await page.screenshot({ path: screenshots + "/secpol-blast-explorer-mobile.png", fullPage: true });
+  console.log("PASS: Blast Explorer mobile layout at 390px/360px, evidence labels, accessible scenario state, and responsive controls");
+} finally {
+  await mobileBlastBrowser.close();
+}

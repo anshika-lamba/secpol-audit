@@ -589,7 +589,48 @@ def render_blast_html(
   .scenario-pill.active {{ border-color:rgba(199,238,120,.35); background:rgba(199,238,120,.08); color:var(--emerald); }}
   .scenario-label {{ color:var(--text-dim); font:10px var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-right:3px; }}
   button:focus-visible,a:focus-visible {{ outline:2px solid var(--emerald); outline-offset:3px; }}
-  @media(max-width:760px) {{ .topbar {{ align-items:flex-start; }} .product-nav {{ width:100%; }} .shell {{ padding:14px 12px 24px; }} .kpi-grid {{ gap:8px; }} .kpi-value {{ font-size:19px; }} .radar-wrap {{ min-height:320px; padding:4px; }} }}
+  @media(max-width:760px) {{
+    .topbar {{ align-items:stretch; gap:10px; padding:12px; }}
+    .brand-group {{ width:100%; gap:8px; }}
+    #chip-completeness {{ align-self:flex-start; max-width:100%; white-space:normal; overflow-wrap:anywhere; }}
+    .product-nav {{ width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }}
+    .product-nav a {{ min-width:0; text-align:center; padding:8px 4px; font-size:10px; }}
+    .shell {{ padding:12px 10px 22px; gap:10px; }}
+    .kpi-grid {{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }}
+    .kpi-card {{ min-width:0; padding:10px; }}
+    .kpi-label {{ font-size:9px; letter-spacing:.04em; }}
+    .kpi-value {{ font-size:19px; overflow-wrap:anywhere; }}
+    .kpi-sub {{ font-size:10px; overflow-wrap:anywhere; }}
+    .workspace {{ grid-template-columns:minmax(0,1fr); gap:10px; min-width:0; }}
+    .panel {{ min-width:0; }}
+    .controls-bar {{ align-items:stretch; flex-direction:column; gap:8px; padding:10px; }}
+    .scenario-row {{ padding:0 0 8px; }}
+    .scenario-pill {{ min-height:34px; padding:7px 9px; }}
+    .pill-row {{ gap:5px; }}
+    .origin-pill {{ max-width:100%; overflow-wrap:anywhere; font-size:10px; }}
+    .seg-toggle {{ align-self:flex-start; }}
+    .seg-btn {{ min-height:32px; padding:6px 14px; }}
+    .radar-wrap {{ min-height:260px; padding:4px; overflow:hidden; }}
+    #blast-svg {{ width:100%; max-width:100%; }}
+    .legend-bar {{ gap:9px; padding:9px 10px; font-size:10px; }}
+    .legend-item {{ max-width:100%; overflow-wrap:anywhere; }}
+    .inspector-body {{ padding:10px; gap:10px; }}
+    .receipt-table {{ table-layout:fixed; font-size:11px; }}
+    .receipt-table th {{ width:38%; padding-right:6px; }}
+    .receipt-table td {{ overflow-wrap:anywhere; }}
+    .terminal-box {{ font-size:10px; padding:9px; }}
+    details.matrix-panel > summary {{ gap:8px; }}
+    .matrix-controls {{ padding:9px 10px; }}
+    .filter-pill {{ min-height:32px; padding:6px 10px; }}
+    .matrix-scroll {{ max-width:100%; overscroll-behavior-x:contain; }}
+  }}
+  @media(max-width:380px) {{
+    .brand-group {{ gap:6px; }}
+    .brand {{ font-size:13px; }}
+    .chip {{ font-size:9px; padding:3px 6px; }}
+    .kpi-value {{ font-size:17px; }}
+    .scenario-pill {{ font-size:10px; padding-inline:7px; }}
+  }}
 
 </style>
 </head>
@@ -820,6 +861,7 @@ function renderOriginPills() {{
       (name === activeOrigin ? " active" : "") +
       (view.reachable_sinks.length > 0 ? " has-sink" : "");
     btn.textContent = name;
+    btn.setAttribute("aria-pressed", name === activeOrigin ? "true" : "false");
     btn.addEventListener("click", () => {{
       activeOrigin = name;
       selectedReceiptId = null;
