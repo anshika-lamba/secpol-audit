@@ -568,6 +568,10 @@ def correlate_events(
     pid_verified_hops: dict[tuple[str, str], tuple[LineageHop, SecpolEvent, SecpolEvent]] = {}
 
     incomplete_lineage_reasons: list[str] = []
+    if log.alerts and not log.lineage_hops:
+        incomplete_lineage_reasons.append(
+            "alert telemetry describes a chain but no PID-linked LINEAGE_HOP witnesses are present"
+        )
     for hop in log.lineage_hops:
         ev1_matches = [
             ev
