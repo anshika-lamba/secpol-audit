@@ -407,7 +407,7 @@ def test_legacy_verifier_requires_each_hop_to_follow_previous_child_witness() ->
         and ev.kind == "ability"
     )
     reordered_events = [
-        replace(ev, ts_ns=first_child.ts_ns + 1)
+        replace(ev, ts_ns=first_child.ts_ns - 1)
         if ev is second_parent else ev
         for ev in parsed.events
     ]
