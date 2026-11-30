@@ -17,7 +17,7 @@ SENTRY_MUTANTS := M0_sentry_clean M3_sentry_escalate
 BLAST_MUTANTS  := M0_blast_clean M3_blast_escalate
 ADAS_BLAST_MUTANTS := ADAS_12svc_blast ADAS_12svc_fixed_blast
 
-.PHONY: all binaries images sentry-binaries sentry-images blast-binaries blast-images adas-blast-images secpolgen-image clean check-sdp
+.PHONY: all binaries images m3-fixed-image sentry-binaries sentry-images blast-binaries blast-images adas-blast-images secpolgen-image clean check-sdp
 
 all: binaries images
 
@@ -128,6 +128,9 @@ $(BUILD_DIR)/M3_blast_escalate.ifs: build_blast.ifs.in $(BUILD_DIR)/M3_blast_esc
 	$(MKIFS) $(BUILD_DIR)/M3_blast_escalate.build $@
 
 images: check-sdp $(addprefix $(BUILD_DIR)/,$(addsuffix .ifs,$(MUTANTS)))
+
+# Build only the remediated M3 image for focused live regression verification.
+m3-fixed-image: check-sdp $(BUILD_DIR)/M3_fixed.ifs
 
 sentry-images: check-sdp $(addprefix $(BUILD_DIR)/,$(addsuffix .ifs,$(SENTRY_MUTANTS)))
 
