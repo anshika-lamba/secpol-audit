@@ -192,7 +192,7 @@ class BuildWitnessChain:
                 candidate = Path(label)
                 if (
                     not label
-                    or "\\\\" in label
+                    or "\\" in label
                     or candidate.is_absolute()
                     or any(part in ("", ".", "..") for part in candidate.parts)
                 ):
