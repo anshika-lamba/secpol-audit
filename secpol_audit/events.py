@@ -169,11 +169,24 @@ class EventCorrelationResult:
     unexpected_denials: list[SecpolEvent] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
 
+    @property
+    def verification_state(self) -> str:
+        """Summarize runtime lineage evidence without collapsing contradictions into absence."""
+        rule_ids = {finding.rule_id for finding in self.findings}
+        if "KERNEL_TRACE_CONTRADICTED" in rule_ids:
+            return "CONTRADICTED"
+        if "KERNEL_TRACE_LINEAGE_INCOMPLETE" in rule_ids:
+            return "INCOMPLETE"
+        if self.verified_chains:
+            return "OBSERVED"
+        return "NO_ESCALATION_OBSERVED"
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "log": self.log.source_path,
             "is_synthetic_fixture": self.log.is_synthetic_fixture,
             "summary": {
+                "verification_state": self.verification_state,
                 "total_events": len(self.log.events),
                 "total_alerts": len(self.log.alerts),
                 "stats": self.log.stats.to_dict() if self.log.stats else None,
@@ -568,6 +581,7 @@ def correlate_events(
     pid_verified_hops: dict[tuple[str, str], tuple[LineageHop, SecpolEvent, SecpolEvent]] = {}
 
     incomplete_lineage_reasons: list[str] = []
+    contradiction_reasons: list[str] = []
     lineage_shape_valid = True
     hop_numbers = [hop.hop for hop in log.lineage_hops]
     if len(hop_numbers) != len(set(hop_numbers)):
@@ -618,14 +632,22 @@ def correlate_events(
             # Count all settypeid attempts, not only the expected verdict: an OK
             # and a DENIED record for the same operation is contradictory evidence.
             if len(parent_matches) != 1:
-                incomplete_lineage_reasons.append(
-                    f"hop {hop.hop}: expected one parent settypeid witness, found {len(parent_matches)}"
-                )
+                observed_verdicts = {ev.verdict for ev in parent_matches}
+                if len(observed_verdicts) > 1:
+                    contradiction_reasons.append(
+                        f"hop {hop.hop}: matched parent settypeid witnesses disagree on verdict "
+                        f"({', '.join(sorted(observed_verdicts))})"
+                    )
+                else:
+                    incomplete_lineage_reasons.append(
+                        f"hop {hop.hop}: expected one parent settypeid witness, found {len(parent_matches)}"
+                    )
                 continue
             ev1 = parent_matches[0]
             if ev1.verdict != hop.outcome:
-                incomplete_lineage_reasons.append(
-                    f"hop {hop.hop}: LINEAGE_HOP outcome {hop.outcome} contradicts event verdict {ev1.verdict}"
+                contradiction_reasons.append(
+                    f"hop {hop.hop}: LINEAGE_HOP reports {hop.outcome}, but matched kernel settypeid "
+                    f"witness reports {ev1.verdict}"
                 )
                 continue
             # QNX settypeid witnesses must carry a well-formed, non-empty ID range.
@@ -755,6 +777,25 @@ def correlate_events(
             incomplete_lineage_reasons.append(
                 f"chain {ep.chain_str()}: verified {verified_count}/{len(ep_pairs)} PID-linked hops"
             )
+    if contradiction_reasons:
+        findings.append(
+            Finding(
+                rule_id="KERNEL_TRACE_CONTRADICTED",
+                severity=Severity.ERROR,
+                message=(
+                    "Runtime lineage evidence is CONTRADICTED: "
+                    + "; ".join(sorted(set(contradiction_reasons)))
+                ),
+                span=SourceSpan(file=log.source_path, line=1, col=1),
+                remediation=(
+                    "Do not interpret this capture as a successful or merely incomplete verification. "
+                    "Reconcile the LINEAGE_HOP witness with the corresponding kernel settypeid records "
+                    "and recapture the run."
+                ),
+                metadata={"contradiction_reasons": sorted(set(contradiction_reasons))},
+            )
+        )
+
     if incomplete_lineage_reasons:
         findings.append(
             Finding(
