@@ -387,6 +387,34 @@ __all__ = [
 ]
 
 
+def _resolve_witness_input(root: Path, relative_label: str) -> Path:
+    """Resolve one witness input without allowing traversal or symlink escapes."""
+    if not isinstance(relative_label, str) or not relative_label:
+        raise ValueError("Witness input label must be a non-empty relative path")
+    if "\\" in relative_label or relative_label.startswith("/") or any(
+        part in ("", ".", "..") for part in relative_label.split("/")
+    ):
+        raise ValueError(f"Unsafe witness input path: {relative_label!r}")
+    # Reject Windows drive/UNC forms even when verification runs on POSIX.
+    if ":" in relative_label:
+        raise ValueError(f"Unsafe witness input path: {relative_label!r}")
+
+    candidate = root
+    for part in relative_label.split("/"):
+        candidate = candidate / part
+        if candidate.is_symlink():
+            raise ValueError(f"Refusing symlinked witness input: {relative_label!r}")
+    try:
+        resolved = candidate.resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise ValueError(f"Missing or unresolvable witness input {relative_label!r}: {exc}") from exc
+    if not resolved.is_relative_to(root):
+        raise ValueError(f"Witness input escapes repository root: {relative_label!r}")
+    if not resolved.is_file():
+        raise ValueError(f"Witness input is not a regular file: {relative_label!r}")
+    return resolved
+
+
 def build_e2e_policy_witness(
     repo_root: str | Path,
     *,
@@ -402,27 +430,39 @@ def build_e2e_policy_witness(
     from secpol_audit.parser_ifs import parse_ifs_file
     from secpol_audit.parser_secpol import parse_secpol_file
 
-    root = Path(repo_root).resolve()
+    supplied_root = Path(repo_root)
+    if supplied_root.is_symlink():
+        raise ValueError("Refusing symlinked repository root for Build Witness inputs")
+    root = supplied_root.resolve(strict=True)
+    if not root.is_dir():
+        raise ValueError("Build Witness repository root must be a directory")
     chain = BuildWitnessChain(chain_id=chain_id)
 
+    # Resolve every caller-supplied label once, before reading or hashing. These
+    # labels are later serialized into the receipt and must remain repo-relative.
+    secpol_path = _resolve_witness_input(root, secpol_rel)
+    ifs_path = _resolve_witness_input(root, ifs_rel)
+    manifest_path = _resolve_witness_input(root, manifest_rel)
+    log_path = _resolve_witness_input(root, log_rel)
+
     # 1. Hash source policy, IFS recipe, expected-probes manifest, and raw QNX 8.0 QEMU log
-    chain.record_artifact(secpol_rel, root / secpol_rel)
-    chain.record_artifact(ifs_rel, root / ifs_rel)
-    chain.record_artifact(manifest_rel, root / manifest_rel)
-    chain.record_artifact(log_rel, root / log_rel)
+    chain.record_artifact(secpol_rel, secpol_path)
+    chain.record_artifact(ifs_rel, ifs_path)
+    chain.record_artifact(manifest_rel, manifest_path)
+    chain.record_artifact(log_rel, log_path)
 
     # 2. Run Build Doctor cross-check on the exact IFS + policy
-    bd = analyze_build_file(root / ifs_rel, secpol_path=root / secpol_rel, host_root=(root / ifs_rel).parent)
+    bd = analyze_build_file(ifs_path, secpol_path=secpol_path, host_root=ifs_path.parent)
     chain.append(
         "BUILD_DOCTOR_VERIFIED",
         {"status": bd.to_dict()["summary"]["status"], "errors": bd.error_count, "warnings": bd.warning_count},
     )
 
     # 3. Re-derive blast completeness directly from the raw QNX 8.0 QEMU log
-    pol = parse_secpol_file(root / secpol_rel)
-    ifs = parse_ifs_file(root / ifs_rel)
-    exp = load_expected_probes_manifest(root / manifest_rel)
-    log_text = (root / log_rel).read_text(encoding="utf-8", errors="replace")
+    pol = parse_secpol_file(secpol_path)
+    ifs = parse_ifs_file(ifs_path)
+    exp = load_expected_probes_manifest(manifest_path)
+    log_text = log_path.read_text(encoding="utf-8", errors="replace")
     rep = analyze_blast(pol, ifs=ifs, log_text=log_text, log_path=log_rel, expected_probe_specs=exp)
     c = rep.completeness
     chain.append(
