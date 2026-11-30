@@ -82,3 +82,67 @@ def test_verify_chain_accepts_regular_in_tree_artifact(tmp_path):
 
     assert ok
     assert errors == []
+
+
+
+def _build_witness_with_labels(root, *, secpol="policy.secpol", ifs="build.ifs", manifest="expected.json", log="capture.log"):
+    from secpol_audit.provenance import build_e2e_policy_witness
+
+    return build_e2e_policy_witness(
+        root,
+        chain_id="input-boundary",
+        secpol_rel=secpol,
+        ifs_rel=ifs,
+        manifest_rel=manifest,
+        log_rel=log,
+    )
+
+
+def test_build_e2e_witness_rejects_parent_traversal_before_reading(tmp_path):
+    import pytest
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    with pytest.raises(ValueError, match="Unsafe witness input path"):
+        _build_witness_with_labels(root, secpol="../outside.secpol")
+
+
+def test_build_e2e_witness_rejects_absolute_input_path(tmp_path):
+    import pytest
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    with pytest.raises(ValueError, match="Unsafe witness input path"):
+        _build_witness_with_labels(root, log=str(tmp_path / "capture.log"))
+
+
+def test_build_e2e_witness_rejects_windows_drive_input_on_posix(tmp_path):
+    import pytest
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    with pytest.raises(ValueError, match="Unsafe witness input path"):
+        _build_witness_with_labels(root, manifest="C:/outside/expected.json")
+
+
+def test_build_e2e_witness_rejects_symlinked_input(tmp_path):
+    import pytest
+
+    root = tmp_path / "repo"
+    root.mkdir()
+    outside = tmp_path / "outside.secpol"
+    outside.write_text("outside", encoding="utf-8")
+    (root / "policy.secpol").symlink_to(outside)
+    with pytest.raises(ValueError, match="Refusing symlinked witness input"):
+        _build_witness_with_labels(root)
+
+
+def test_build_e2e_witness_rejects_symlinked_repository_root(tmp_path):
+    import pytest
+
+    real_root = tmp_path / "real-repo"
+    real_root.mkdir()
+    link_root = tmp_path / "repo-link"
+    link_root.symlink_to(real_root, target_is_directory=True)
+    with pytest.raises(ValueError, match="symlinked repository root"):
+        _build_witness_with_labels(link_root)
