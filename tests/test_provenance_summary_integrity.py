@@ -58,3 +58,37 @@ def test_verify_chain_accepts_consistent_artifact_and_review(tmp_path):
     ok, errors = chain.verify_chain(base_dir=tmp_path)
     assert ok
     assert errors == []
+
+
+def test_from_dict_rejects_forged_serialized_head_hash():
+    import pytest
+
+    chain = BuildWitnessChain(chain_id="serialized-head")
+    chain.append("BUILD_STARTED", {"command": "make"})
+    receipt = chain.to_dict()
+    receipt["head_hash"] = "0" * 64
+
+    with pytest.raises(ValueError, match="Serialized head_hash"):
+        BuildWitnessChain.from_dict(receipt)
+
+
+def test_from_dict_accepts_matching_serialized_head_hash():
+    chain = BuildWitnessChain(chain_id="serialized-head-valid")
+    chain.append("BUILD_STARTED", {"command": "make"})
+    receipt = chain.to_dict()
+
+    restored = BuildWitnessChain.from_dict(receipt)
+
+    assert restored.verify_chain() == (True, [])
+    assert restored.to_dict()["head_hash"] == receipt["head_hash"]
+
+
+def test_from_dict_accepts_legacy_receipt_without_head_hash():
+    chain = BuildWitnessChain(chain_id="legacy-head")
+    chain.append("BUILD_STARTED", {"command": "make"})
+    receipt = chain.to_dict()
+    receipt.pop("head_hash")
+
+    restored = BuildWitnessChain.from_dict(receipt)
+
+    assert restored.verify_chain() == (True, [])
