@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -317,3 +318,40 @@ def test_parse_events_tracks_multi_client_auth_reads() -> None:
     assert parsed.sentry_read_unauth == "DENIED"
 
 
+
+
+def test_legacy_verifier_rejects_ambiguous_parent_witness() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(FIXTURES / "sentry_M3_2hop_fixture.log")
+    parent = next(
+        ev for ev in parsed.events
+        if ev.pid == parsed.lineage_hops[0].parent_pid
+        and ev.type == parsed.lineage_hops[0].origin_type
+        and ev.ability == "settypeid"
+        and ev.verdict == "OK"
+    )
+    ambiguous = replace(parsed, events=[*parsed.events, replace(parent, line=parent.line + 1000)])
+    res = correlate_events(ambiguous, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_chains == []
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+
+
+def test_legacy_verifier_marks_missing_second_hop_incomplete() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(FIXTURES / "sentry_M3_2hop_fixture.log")
+    partial = replace(parsed, lineage_hops=parsed.lineage_hops[:1])
+    res = correlate_events(partial, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_chains == []
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+
+
+def test_legacy_verifier_does_not_treat_alert_as_causal_lineage() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(FIXTURES / "sentry_M3_2hop_fixture.log")
+    alert_only = replace(parsed, lineage_hops=[])
+    res = correlate_events(alert_only, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_edges == []
+    assert res.verified_chains == []
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
