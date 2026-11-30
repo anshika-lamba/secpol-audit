@@ -112,6 +112,8 @@ def test_build_e2e_witness_rejects_absolute_input_path(tmp_path):
 
     root = tmp_path / "repo"
     root.mkdir()
+    for name in ("policy.secpol", "build.ifs", "expected.json"):
+        (root / name).write_text("placeholder", encoding="utf-8")
     with pytest.raises(ValueError, match="Unsafe witness input path"):
         _build_witness_with_labels(root, log=str(tmp_path / "capture.log"))
 
@@ -121,6 +123,8 @@ def test_build_e2e_witness_rejects_windows_drive_input_on_posix(tmp_path):
 
     root = tmp_path / "repo"
     root.mkdir()
+    for name in ("policy.secpol", "build.ifs"):
+        (root / name).write_text("placeholder", encoding="utf-8")
     with pytest.raises(ValueError, match="Unsafe witness input path"):
         _build_witness_with_labels(root, manifest="C:/outside/expected.json")
 
