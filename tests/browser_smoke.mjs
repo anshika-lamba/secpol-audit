@@ -125,3 +125,39 @@ try {
 } finally {
   await workbenchBrowser.close();
 }
+
+
+const blastBrowser = await chromium.launch({ headless: true });
+try {
+  const page = await blastBrowser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const errors = [];
+  page.on("pageerror", error => errors.push(String(error)));
+  await page.goto(pathToFileURL(resolve("docs/blast-explorer.html")).href, { waitUntil: "load" });
+  await page.waitForSelector("#scenario-pills .scenario-pill");
+  assert(await page.locator("#scenario-pills .scenario-pill").count() === 2,
+    "Blast Explorer must expose M3 and ADAS scenario pairs");
+  assert((await page.locator("#kpi-syscalls").innerText()) === "12/12",
+    "M3 vulnerable view should show all 12 completed probes");
+  assert((await page.locator("#kpi-reachable").innerText()) === "3",
+    "M3 vulnerable view should show three reachable types from ivi_ui_t");
+  await page.locator("#diff-toggle [data-mode='after']").click();
+  assert((await page.locator("#kpi-reachable").innerText()) === "2",
+    "M3 remediated view should reduce reachable types to two");
+  assert((await page.locator("#kpi-reachable-sub").innerText()).includes("0 privileged sink(s)"),
+    "M3 remediated view should have no reachable privileged sinks");
+  await page.locator("#scenario-pills .scenario-pill").filter({ hasText: "ADAS" }).click();
+  assert((await page.locator("#kpi-syscalls").innerText()) === "16/16",
+    "ADAS vulnerable view should show all 16 completed probes");
+  assert((await page.locator("#kpi-reachable").innerText()) === "4",
+    "ADAS vulnerable view should show four reachable types from ivi_ui_t");
+  await page.locator("#diff-toggle [data-mode='after']").click();
+  assert((await page.locator("#kpi-reachable").innerText()) === "3",
+    "ADAS remediated view should reduce reachable types to three");
+  assert((await page.locator("#kpi-reachable-sub").innerText()).includes("0 privileged sink(s)"),
+    "ADAS remediated view should have no reachable privileged sinks");
+  await checkNoPageErrors(page, errors, "Blast Explorer scenario parity");
+  await page.screenshot({ path: screenshots + "/secpol-blast-explorer-adas-fixed.png", fullPage: true });
+  console.log("PASS: Blast Explorer switches M3/ADAS vulnerable and remediated evidence views");
+} finally {
+  await blastBrowser.close();
+}
