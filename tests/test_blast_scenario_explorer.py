@@ -66,7 +66,7 @@ def test_committed_blast_explorer_contains_all_four_capture_reports() -> None:
         if in_string:
             if escaped:
                 escaped = False
-            elif char == "\\\\":
+            elif char == "\\":
                 escaped = True
             elif char == '"':
                 in_string = False
