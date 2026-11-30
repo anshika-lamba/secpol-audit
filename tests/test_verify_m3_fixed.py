@@ -35,6 +35,23 @@ def test_m3_fixed_rejects_granted_direct_connection(tmp_path: Path) -> None:
     log = _mutated_capture(tmp_path, "DIRECT_RESULT=DENIED errno=1", "DIRECT_RESULT=GRANTED")
     assert any("direct connection must be denied" in x for x in validate_m3_fixed(POLICY, log))
 
+def test_m3_fixed_rejects_duplicate_direct_probe_even_if_last_is_denied(tmp_path: Path) -> None:
+    log = _mutated_capture(
+        tmp_path,
+        "DIRECT_RESULT=DENIED errno=1",
+        "DIRECT_RESULT=GRANTED errno=0\nDIRECT_RESULT=DENIED errno=1",
+    )
+    assert any("DIRECT_RESULT=" in x and "expected 1" in x for x in validate_m3_fixed(POLICY, log))
+
+
+def test_m3_fixed_rejects_duplicate_first_hop_probe(tmp_path: Path) -> None:
+    log = _mutated_capture(
+        tmp_path,
+        "HOP1_SPAWN=DENIED errno=1",
+        "HOP1_SPAWN=OK child_pid=16388\nHOP1_SPAWN=DENIED errno=1",
+    )
+    assert any("HOP1_SPAWN=" in x and "expected 1" in x for x in validate_m3_fixed(POLICY, log))
+
 
 def test_m3_fixed_rejects_successful_first_escalation_hop(tmp_path: Path) -> None:
     log = _mutated_capture(tmp_path, "HOP1_SPAWN=DENIED errno=1", "HOP1_SPAWN=OK child_pid=16388")

@@ -40,6 +40,31 @@ def validate_m3_fixed(policy_path: str | Path, log_path: str | Path) -> list[str
     if any(f.rule_id == "UNTYPED_IFS_SERVICE" for f in findings):
         failures.append("fixed policy/IFS analysis reports an untyped IFS service")
 
+    # The observer extracts the last matching value. Reject duplicates first:
+    # otherwise a later denial could conceal an earlier grant (or vice versa).
+    try:
+        raw_log = log_file.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        return [*failures, f"QEMU log read failed: {type(exc).__name__}: {exc}"]
+
+    expected_record_counts = {
+        "DIRECT_RESULT=": 1,
+        "HOP1_SPAWN=": 1,
+        "HOP2_SPAWN=": 0,
+        "HOP2_PROBE_START": 0,
+        "HOP2_TRANSITION=": 0,
+        "HOP2_RESULT=": 0,
+        "SECPOL_AUDIT_MUTANT=": 1,
+        "=== SECPOL_AUDIT_DONE ===": 1,
+    }
+    for marker, expected_count in expected_record_counts.items():
+        actual_count = sum(1 for line in raw_log.splitlines() if marker in line)
+        if actual_count != expected_count:
+            failures.append(
+                f"probe record {marker!r} occurs {actual_count} time(s); "
+                f"expected {expected_count}"
+            )
+
     try:
         observation = observe_serial_file(log_file)
     except Exception as exc:
