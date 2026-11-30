@@ -276,3 +276,21 @@ jobs:
           name: landing-browser-smoke
           path: /tmp/secpol-topology-*.png
           if-no-files-found: warn
+
+  source-audit-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create complete tracked-source snapshot
+        run: |
+          mkdir -p dist
+          git archive --format=zip --output=dist/secpol-audit-source-snapshot.zip HEAD
+          sha256sum dist/secpol-audit-source-snapshot.zip > dist/secpol-audit-source-snapshot.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: secpol-audit-source-snapshot
+          path: |
+            dist/secpol-audit-source-snapshot.zip
+            dist/secpol-audit-source-snapshot.zip.sha256
+          if-no-files-found: error
+          retention-days: 3
