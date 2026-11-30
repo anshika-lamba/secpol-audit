@@ -95,7 +95,8 @@ def test_harness_observe_serial_fixtures() -> None:
     assert obs_m3.direct_errno == 1
     assert obs_m3.hop1_spawn == "OK"
     assert obs_m3.hop1_child_pid == 4106
-    assert obs_m3.hop2_transition == "OK"
+    assert obs_m3.hop2_spawn == "OK"
+    assert obs_m3.hop2_child_pid == 4107
     assert obs_m3.hop2_result == "GRANTED"
     assert obs_m3.hop2_reply == "CAN_CTRL_GRANTED"
     assert len(obs_m3.pidin_processes) == 3
