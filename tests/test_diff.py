@@ -1,4 +1,4 @@
-"""Unit tests for policy-to-policy diff gate (`secpol-audit diff`)."""
+""""Unit tests for policy-to-policy diff gate (`secpol-audit diff`)."""
 
 from __future__ import annotations
 
@@ -67,3 +67,51 @@ def test_diff_identical_policies_clean() -> None:
     res = diff_policies(pol, pol)
     assert res.has_privilege_expansion is False
     assert res.chain_summary_line() == "0 escalation chains (0 remaining)"
+
+
+def test_diff_detects_new_privileged_attach_grant_as_expansion() -> None:
+    old = parse_secpol_text("type app_t;\n", "old.secpol")
+    new = parse_secpol_text(
+        "type app_t;\nallow_attach app_t /dev/can_ctrl;\n",
+        "new.secpol",
+    )
+
+    res = diff_policies(old, new)
+
+    assert res.has_privilege_expansion is True
+    assert len(res.added_attaches) == 1
+    assert len(res.added_privileged_attaches) == 1
+    assert res.added_privileged_attaches[0]["type"] == "app_t"
+    assert res.added_privileged_attaches[0]["path"] == "/dev/can_ctrl"
+
+
+def test_diff_detects_new_privileged_link_grant_as_expansion() -> None:
+    old = parse_secpol_text("type app_t;\n", "old.secpol")
+    new = parse_secpol_text(
+        "type app_t;\nallow_link app_t /dev/can_ctrl;\n",
+        "new.secpol",
+    )
+
+    res = diff_policies(old, new)
+
+    assert res.has_privilege_expansion is True
+    assert len(res.added_links) == 1
+    assert len(res.added_privileged_links) == 1
+    assert res.added_privileged_links[0]["type"] == "app_t"
+    assert res.added_privileged_links[0]["path"] == "/dev/can_ctrl"
+
+
+def test_diff_reports_nonprivileged_attach_and_link_without_expansion() -> None:
+    old = parse_secpol_text("type app_t;\n", "old.secpol")
+    new = parse_secpol_text(
+        "type app_t;\nallow_attach app_t /tmp/app.sock;\nallow_link app_t /tmp/app.sock;\n",
+        "new.secpol",
+    )
+
+    res = diff_policies(old, new)
+
+    assert res.has_privilege_expansion is False
+    assert len(res.added_attaches) == 1
+    assert res.added_privileged_attaches == []
+    assert len(res.added_links) == 1
+    assert res.added_privileged_links == []
