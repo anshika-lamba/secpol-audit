@@ -47,7 +47,48 @@ def test_blast_explorer_html_exposes_scenario_switching_and_keeps_evidence_seman
     assert "Verbatim QEMU Serial Log Lines" in page
     assert "https://" not in page
     assert "http://" not in page
-    assert not re.search(r"<script[^>]+src\\s*=", page, re.IGNORECASE)
-    assert not re.search(r"<link[^>]+href\\s*=", page, re.IGNORECASE)
+    assert not re.search(r"<script[^>]+src\s*=", page, re.IGNORECASE)
+    assert not re.search(r"<link[^>]+href\s*=", page, re.IGNORECASE)
     # The embedded scenario snapshot must be portable, not tied to a build-machine path.
     assert str(ROOT.resolve()) not in page
+
+
+def test_committed_blast_explorer_contains_all_four_capture_reports() -> None:
+    page = (ROOT / "docs" / "blast-explorer.html").read_text(encoding="utf-8")
+    marker = "const BLAST_DATA = "
+    start = page.index(marker) + len(marker)
+    depth = 0
+    in_string = False
+    escaped = False
+    end = -1
+    for index in range(start, len(page)):
+        char = page[index]
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                end = index + 1
+                break
+    assert end > start
+    payload = json.loads(page[start:end])
+    assert [item["id"] for item in payload["scenarios"]] == ["m3", "adas"]
+    for pair, count in zip(payload["scenarios"], (12, 16), strict=True):
+        for side in ("before", "after"):
+            completeness = pair[side]["completeness"]
+            assert completeness["result"] == "COMPLETE"
+            assert completeness["probes_total"] == count
+            assert completeness["probes_completed"] == count
+            assert completeness["kernel_events_correlated"] == count
+            assert completeness["dropped_events"] == 0
+            assert completeness["mismatches"] == 0
