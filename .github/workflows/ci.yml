@@ -131,13 +131,13 @@ jobs:
           doc = json.load(open("/tmp/sentry_m3.sarif.json", encoding="utf-8"))
           assert doc["version"] == "2.1.0"
           rule_ids = {r["ruleId"] for r in doc["runs"][0]["results"]}
-          assert "KERNEL_TRACE_ESCALATION_OBSERVED" in rule_ids
+          assert "KERNEL_TRACE_LINEAGE_INCOMPLETE" in rule_ids
+          assert "KERNEL_TRACE_ESCALATION_OBSERVED" not in rule_ids
           html_doc = open("/tmp/sentry_m3.html", encoding="utf-8").read()
           svg_doc = open("/tmp/sentry_m3.svg", encoding="utf-8").read()
-          assert "KERNEL TRACE VERIFIED" in html_doc
-          assert "KERNEL TRACE VERIFIED" in svg_doc
           assert "http://" not in html_doc and "https://" not in html_doc
-          print("verify-events smoke-test passed (SARIF + offline HTML/SVG KERNEL TRACE VERIFIED)")
+          assert "http://" not in svg_doc and "https://" not in svg_doc
+          print("verify-events smoke-test passed (alert-only fixture marked incomplete; offline HTML/SVG rendered)")
           PY
 
       - name: Verify real QNX 8.0 libsecpolev telemetry logs (M0_sentry_clean + M3_sentry_escalate)
