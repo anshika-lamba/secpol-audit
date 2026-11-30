@@ -49,3 +49,10 @@ The workbench adds a restrained pulse to allowed transition arrows to make the a
 ## Topology renderer (v8)
 
 The landing hero's policy topology is scenario-aware: M3 shows the two-hop lime escalation path; M0 shows the coral first-hop denial and dims the unreached node. WebGL uses aspect-correct perspective and clamped point sizes. A perspective 2D fallback mirrors the scenario state. Reduced-motion preferences retain a static topology while stopping camera drift and packet animation. See `V8_FRONTEND_NOTES.md` for verification scope and the WebGL-rendering caveat.
+
+
+## Cross-surface consistency (Phase 3)
+
+The public Overview, Workbench, Blast Explorer, and Codelab share a graphite foundation (`#080b0e` / `#10171c`), near-white text, muted secondary labels, hairline borders, modest corner radii, and signal lime (`#c7ee78`). Lime indicates focus, selection, and positive evidence; coral remains reserved for denied/error semantics; amber for caution. Narrative uses system sans; identifiers, commands, and records use monospace.
+
+The Codelab retains its step navigation, progress state, quizzes, copy controls, and evidence legend, but now sits beneath the shared product masthead and uses the common palette and responsive spacing. Blast Explorer retains its data visualization and evidence matrix while adopting the shared header, typography, panel treatment, and navigation. Cohesion means shared visual grammar, not identical information architecture.
