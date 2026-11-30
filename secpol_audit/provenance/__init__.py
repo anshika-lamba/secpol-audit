@@ -174,6 +174,53 @@ class BuildWitnessChain:
                 errors.append(f"Tampered event_hash at seq={ev.seq}")
             expected_prev = ev.event_hash
 
+        # Summary fields are serialized beside the event chain. Bind them back
+        # to the chain so editing a summary cannot silently change readiness or
+        # artifact identity while leaving every event hash valid.
+        recorded_artifacts: dict[str, str] = {}
+        latest_review: WitnessEvent | None = None
+        for ev in self.events:
+            if ev.event_type == "ARTIFACT_HASHED":
+                payload = ev.payload
+                label = payload.get("label")
+                digest = payload.get("sha256")
+                if (
+                    not isinstance(label, str)
+                    or not label
+                    or not isinstance(digest, str)
+                    or len(digest) != 64
+                    or any(ch not in "0123456789abcdef" for ch in digest)
+                ):
+                    errors.append(f"Malformed ARTIFACT_HASHED event at seq={ev.seq}")
+                    continue
+                recorded_artifacts[label] = digest
+            elif ev.event_type == "HUMAN_REVIEW":
+                latest_review = ev
+
+        if recorded_artifacts != self.artifacts_sha256:
+            errors.append("Artifact hash summary does not match ARTIFACT_HASHED events")
+
+        if latest_review is None:
+            if (
+                self.review.state != "NOT_REVIEWED"
+                or self.review.reviewer is not None
+                or self.review.reviewed_at_utc is not None
+                or self.review.notes
+                or self.review.is_human
+            ):
+                errors.append("Human review summary has no matching HUMAN_REVIEW event")
+        else:
+            payload = latest_review.payload
+            review_matches = (
+                payload.get("state") == self.review.state
+                and payload.get("reviewer") == self.review.reviewer
+                and payload.get("notes", "") == self.review.notes
+                and latest_review.timestamp_utc == self.review.reviewed_at_utc
+                and self.review.is_human is True
+            )
+            if not review_matches:
+                errors.append("Human review summary does not match latest HUMAN_REVIEW event")
+
         if base_dir is not None:
             bd = Path(base_dir)
             try:

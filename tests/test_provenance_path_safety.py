@@ -76,7 +76,7 @@ def test_verify_chain_accepts_regular_in_tree_artifact(tmp_path):
     artifact = evidence / "capture.bin"
     artifact.write_bytes(b"capture")
     chain = BuildWitnessChain(chain_id="regular")
-    chain.artifacts_sha256["capture.bin"] = _digest(artifact)
+    chain.record_artifact("capture.bin", artifact)
 
     ok, errors = chain.verify_chain(base_dir=evidence)
 
