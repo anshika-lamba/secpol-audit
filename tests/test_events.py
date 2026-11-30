@@ -492,7 +492,7 @@ def test_cli_verify_events_prints_contradicted_state(tmp_path: Path, capsys) -> 
         )
     records.append("SECPOLEV_STATS: ok=1 denied=1 dropped=0")
     log_path = tmp_path / "contradicted.log"
-    log_path.write_text("\\n".join(records) + "\\n", encoding="utf-8")
+    log_path.write_text("\n".join(records) + "\n", encoding="utf-8")
     rc = main([
         "verify-events", str(M3_SENTRY_POLICY), "--log", str(log_path),
         "--ifs", str(SENTRY_IFS),
