@@ -4,6 +4,8 @@ import hashlib
 import json
 from pathlib import Path
 
+import pytest
+
 from harness import generate_manifest
 
 
@@ -122,3 +124,60 @@ def test_manifest_is_valid_json_when_written(tmp_path, monkeypatch):
 
     assert generate_manifest.main(["--out", str(output)]) == 0
     assert json.loads(output.read_text(encoding="utf-8")) == {"schema_version": 2}
+
+
+
+def test_manifest_rejects_symlinked_artifacts_outside_input_roots(tmp_path, monkeypatch):
+    evidence = tmp_path / "evidence"
+    policies = tmp_path / "policies"
+    images = tmp_path / "images"
+    outside = tmp_path / "outside"
+    evidence.mkdir()
+    policies.mkdir()
+    images.mkdir()
+    outside.mkdir()
+
+    external_log = outside / "external.log"
+    external_policy = outside / "external.secpol"
+    external_image = outside / "external.ifs"
+    external_log.write_text("not captured here", encoding="utf-8")
+    external_policy.write_text("type external_t;", encoding="utf-8")
+    external_image.write_bytes(b"external image")
+
+    links = (
+        (evidence / "external.log", external_log),
+        (policies / "external.secpol", external_policy),
+        (images / "external.ifs", external_image),
+    )
+    try:
+        for link, target in links:
+            link.symlink_to(target)
+    except OSError as exc:
+        pytest.skip(f"symlink creation is unavailable: {exc}")
+
+    monkeypatch.setattr(generate_manifest, "_cmd_output", lambda command: "tool-version")
+    with pytest.raises(ValueError, match="Refusing symlink"):
+        generate_manifest.build_manifest(
+            evidence_dir=evidence,
+            policies_dir=policies,
+            images_dir=images,
+        )
+
+
+def test_manifest_rejects_symlinked_input_directory(tmp_path, monkeypatch):
+    real_evidence = tmp_path / "real-evidence"
+    real_evidence.mkdir()
+    (real_evidence / "capture.log").write_text("capture", encoding="utf-8")
+    linked_evidence = tmp_path / "evidence-link"
+    try:
+        linked_evidence.symlink_to(real_evidence, target_is_directory=True)
+    except OSError as exc:
+        pytest.skip(f"directory symlink creation is unavailable: {exc}")
+
+    monkeypatch.setattr(generate_manifest, "_cmd_output", lambda command: "tool-version")
+    with pytest.raises(ValueError, match="symlinked provenance input directory"):
+        generate_manifest.build_manifest(
+            evidence_dir=linked_evidence,
+            policies_dir=tmp_path / "missing-policies",
+            images_dir=tmp_path / "missing-images",
+        )
