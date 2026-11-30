@@ -58,7 +58,7 @@ def test_replay_rejects_wrong_intermediate_transition(tmp_path: Path) -> None:
     path = logs / "M1_no_connect.log"
     path.write_text(
         path.read_text(encoding="utf-8").replace(
-            "HOP2_TRANSITION=DENIED errno=1",
+            "HOP2_SPAWN=DENIED errno=1",
             "HOP2_TRANSITION=OK target=can_hal_t",
         ),
         encoding="utf-8",
