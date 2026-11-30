@@ -17,7 +17,7 @@ def test_blast_explorer_uses_four_complete_captured_scenarios() -> None:
     assert [pair["id"] for pair in pairs] == ["m3", "adas"]
     expected = {
         "m3": (12, "ivi_ui_t -> diag_helper_t -> can_hal_t"),
-        "adas": (16, None),
+        "adas": (16, "ivi_ui_t -> diag_helper_t -> can_hal_t"),
     }
     for pair in pairs:
         count, expected_chain = expected[pair["id"]]
@@ -31,9 +31,8 @@ def test_blast_explorer_uses_four_complete_captured_scenarios() -> None:
             assert completeness["dropped_events"] == 0
             assert completeness["mismatches"] == 0
             assert report["receipts"]
-        if expected_chain:
-            assert expected_chain in pairs[0]["before"]["origins"]["ivi_ui_t"]["escalation_chains"]
-            assert pairs[0]["after"]["origins"]["ivi_ui_t"]["escalation_chains"] == []
+        assert expected_chain in pair["before"]["origins"]["ivi_ui_t"]["escalation_chains"]
+        assert pair["after"]["origins"]["ivi_ui_t"]["escalation_chains"] == []
 
 
 def test_blast_explorer_html_exposes_scenario_switching_and_keeps_evidence_semantics() -> None:
