@@ -192,3 +192,31 @@ def test_makefile_loops_propagate_run_qemu_failure() -> None:
     assert len(loop_lines) == 4
     for ln in loop_lines:
         assert "|| exit $$?" in ln, f"Missing failure propagation in Makefile line: {ln}"
+
+
+# Invalid timeout values must fail before starting QEMU; GNU timeout's 0 means unbounded.
+def test_invalid_timeout_values_fail_before_qemu_starts(tmp_path: Path) -> None:
+    for idx, value in enumerate(("0", "00000", "-1", "abc", "1.5", "86401", "999999999999999999999")):
+        case = tmp_path / f"invalid_{idx}"
+        case.mkdir()
+        res, _ = _run_fake_qemu(
+            case,
+            qemu_script='echo SHOULD_NOT_RUN >&2; exit 99',
+            timeout_sec=value,
+        )
+        assert res.returncode == 2, f"Expected argument error for timeout {value!r}: {res.stderr}"
+        assert "timeout_seconds must be an integer from 1 to 86400" in res.stderr
+        assert "SHOULD_NOT_RUN" not in res.stderr
+
+
+def test_valid_timeout_boundary_values_are_accepted(tmp_path: Path) -> None:
+    for idx, value in enumerate(("1", "86400")):
+        case = tmp_path / f"valid_{idx}"
+        case.mkdir()
+        res, log = _run_fake_qemu(
+            case,
+            qemu_script='printf "=== SECPOL_AUDIT_DONE ===\\n"; exit 0',
+            timeout_sec=value,
+        )
+        assert res.returncode == 0
+        assert "=== SECPOL_AUDIT_DONE ===" in log.read_text(encoding="utf-8")
