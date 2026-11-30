@@ -499,6 +499,17 @@
     .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .workspace { grid-template-columns: 1fr; }
   }
+/* Shared secpol-audit visual system */
+:root{color-scheme:dark;--bg:#080b0e;--surface:#10171c;--surface-2:#141e24;--border:rgba(225,239,235,.13);--grid:rgba(225,239,235,.055);--text:#edf3f0;--text-muted:#9aa9a3;--text-dim:#71817b;--crimson:#ff8179;--crimson-bg:rgba(255,129,121,.11);--amber:#f1bd72;--amber-bg:rgba(241,189,114,.11);--emerald:#c7ee78;--emerald-bg:rgba(199,238,120,.11);--slate:#71817b;--slate-bg:rgba(113,129,123,.12);--sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+html,body{background:var(--bg);color:var(--text);font-family:var(--sans)}body{line-height:1.55}
+.topbar{min-height:66px;padding:10px clamp(16px,3vw,36px);gap:18px;background:rgba(8,11,14,.94);border-bottom:1px solid var(--border);box-shadow:none;backdrop-filter:blur(14px)}
+.brand-group{gap:12px}.brand-link{font-weight:700;letter-spacing:-.035em}.brand-dot{background:var(--emerald);box-shadow:0 0 0 4px rgba(199,238,120,.1)}
+.chip{border:1px solid var(--border);border-radius:999px;background:#10171c;color:var(--text-muted);padding:5px 9px;font-size:10px}
+.product-nav{display:flex;align-items:center;flex-wrap:wrap;gap:5px}.product-nav a{border:1px solid transparent;border-radius:7px;padding:7px 9px;color:var(--text-muted);font-size:11px;text-decoration:none}.product-nav a:hover,.product-nav a:focus-visible{border-color:var(--border);background:#121b20;color:var(--emerald);outline:none}
+.shell{width:min(1500px,calc(100% - 48px));margin:28px auto 64px;gap:18px}
+.kpi-card,.workspace>*,.panel,.card,.graph-panel{border-color:var(--border);background:var(--surface);border-radius:11px;box-shadow:none}
+button,select,input{font:inherit}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--emerald);outline-offset:3px}
+@media(max-width:760px){.topbar{align-items:flex-start;flex-wrap:wrap}.brand-group{flex-wrap:wrap}.product-nav{width:100%;order:3}.shell{width:calc(100% - 28px);margin-top:16px}}
 </style>
 </head>
 <body>
@@ -509,7 +520,7 @@
     <span class="chip">QNX Neutrino 8.0 · QEMU x86_64 TCG</span>
     <span class="chip mono" id="chip-hash">sha256:369d2cdd7969</span>
   </div>
-  <nav class="product-nav" aria-label="Product navigation"><a href="./workbench.html">Workbench</a><a href="./technical-brief.html">Technical brief</a><a href="./codelab/">Codelab</a></nav>
+  <nav class="product-nav" aria-label="Product navigation"><a href="./workbench.html">Workbench</a><a href="./technical-brief.html">Technical brief</a><a href="./codelab/">Codelab</a><a href="./integrations.html">Integrations</a></nav>
   <span class="chip mono pill-emerald" id="chip-completeness">COMPLETE · dropped=0</span>
 </header>
 
