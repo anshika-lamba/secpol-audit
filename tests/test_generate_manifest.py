@@ -127,42 +127,43 @@ def test_manifest_is_valid_json_when_written(tmp_path, monkeypatch):
 
 
 
-def test_manifest_rejects_symlinked_artifacts_outside_input_roots(tmp_path, monkeypatch):
-    evidence = tmp_path / "evidence"
-    policies = tmp_path / "policies"
-    images = tmp_path / "images"
+@pytest.mark.parametrize(
+    ("root_name", "artifact_name", "contents"),
+    (
+        ("evidence", "external.log", "not captured here"),
+        ("policies", "external.secpol", "type external_t;"),
+        ("images", "external.ifs", b"external image"),
+    ),
+)
+def test_manifest_rejects_symlinked_artifacts_outside_input_roots(
+    tmp_path, monkeypatch, root_name, artifact_name, contents
+):
+    roots = {
+        name: tmp_path / name for name in ("evidence", "policies", "images")
+    }
+    for root in roots.values():
+        root.mkdir()
     outside = tmp_path / "outside"
-    evidence.mkdir()
-    policies.mkdir()
-    images.mkdir()
     outside.mkdir()
 
-    external_log = outside / "external.log"
-    external_policy = outside / "external.secpol"
-    external_image = outside / "external.ifs"
-    external_log.write_text("not captured here", encoding="utf-8")
-    external_policy.write_text("type external_t;", encoding="utf-8")
-    external_image.write_bytes(b"external image")
-
-    links = (
-        (evidence / "external.log", external_log),
-        (policies / "external.secpol", external_policy),
-        (images / "external.ifs", external_image),
-    )
+    external = outside / artifact_name
+    if isinstance(contents, bytes):
+        external.write_bytes(contents)
+    else:
+        external.write_text(contents, encoding="utf-8")
+    link = roots[root_name] / artifact_name
     try:
-        for link, target in links:
-            link.symlink_to(target)
+        link.symlink_to(external)
     except OSError as exc:
         pytest.skip(f"symlink creation is unavailable: {exc}")
 
     monkeypatch.setattr(generate_manifest, "_cmd_output", lambda command: "tool-version")
     with pytest.raises(ValueError, match="Refusing symlink"):
         generate_manifest.build_manifest(
-            evidence_dir=evidence,
-            policies_dir=policies,
-            images_dir=images,
+            evidence_dir=roots["evidence"],
+            policies_dir=roots["policies"],
+            images_dir=roots["images"],
         )
-
 
 def test_manifest_rejects_symlinked_input_directory(tmp_path, monkeypatch):
     real_evidence = tmp_path / "real-evidence"
