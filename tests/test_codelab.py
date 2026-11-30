@@ -25,6 +25,9 @@ def test_codelab_docs_and_steps_exist_with_zero_external_urls() -> None:
 
     assert "http://" not in html_text
     assert "https://" not in html_text
+    assert 'aria-current", i === active ? "step" : "false"' in html_text
+    assert 'role", "progressbar"' in html_text
+    assert 'aria-valuenow' in html_text
 
 
 def test_codelab_starter_policies_parse_and_validate() -> None:

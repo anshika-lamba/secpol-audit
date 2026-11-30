@@ -588,7 +588,9 @@ def render_blast_html(
   .scenario-pill {{ border:1px solid var(--border); background:var(--bg); color:var(--text-muted); border-radius:7px; padding:6px 10px; font:11px var(--sans); cursor:pointer; }}
   .scenario-pill.active {{ border-color:rgba(199,238,120,.35); background:rgba(199,238,120,.08); color:var(--emerald); }}
   .scenario-label {{ color:var(--text-dim); font:10px var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-right:3px; }}
-  button:focus-visible,a:focus-visible {{ outline:2px solid var(--emerald); outline-offset:3px; }}
+  button:focus-visible,a:focus-visible,.edge-path:focus-visible,.node-group:focus-visible {{ outline:2px solid var(--emerald); outline-offset:3px; }}
+  .edge-path:focus-visible {{ filter:drop-shadow(0 0 3px var(--emerald)); }}
+  .node-group:focus-visible .node-pill {{ stroke:var(--emerald); stroke-width:2.5; }}
   @media(max-width:760px) {{
     .topbar {{ align-items:stretch; gap:10px; padding:12px; }}
     .brand-group {{ width:100%; gap:8px; }}
@@ -813,8 +815,10 @@ function statePillHtml(state) {{
 
 function outcomeBadge(val) {{
   if (!val) return '<span style="color:#64748B;">not probed</span>';
-  if (val === "ALLOW" || val === "OK") return `<span style="color:#F43F5E;font-weight:600;">${{escapeHtml(val)}}</span>`;
-  return `<span style="color:#10B981;font-weight:600;">${{escapeHtml(val)}}</span>`;
+  if (["ALLOW", "OK"].includes(val)) return `<span style="color:var(--emerald);font-weight:650;">${{escapeHtml(val)}}</span>`;
+  if (["DENY", "DENY_POLICY", "DENY_ABILITY", "CONTRADICTED"].includes(val)) return `<span style="color:var(--crimson);font-weight:650;">${{escapeHtml(val)}}</span>`;
+  if (["INCONCLUSIVE", "SETUP_FAILURE", "UNOBSERVABLE"].includes(val)) return `<span style="color:var(--amber);font-weight:650;">${{escapeHtml(val)}}</span>`;
+  return `<span style="color:var(--text-muted);font-weight:600;">${{escapeHtml(val)}}</span>`;
 }}
 
 function renderTopAndKpis() {{
@@ -954,7 +958,7 @@ function renderRadar() {{
     const marker = isEsc ? "url(#arrow-esc)" : "url(#arrow-rev)";
     htmlParts.push(
       `<path d="M ${{sx.toFixed(1)}} ${{sy.toFixed(1)}} Q ${{mx.toFixed(1)}} ${{my.toFixed(1)}} ${{ex.toFixed(1)}} ${{ey.toFixed(1)}}" ` +
-      `class="${{cls}}" marker-end="${{marker}}" data-receipt="${{escapeHtml(rec.receipt_id)}}" />`
+      `class="${{cls}}" marker-end="${{marker}}" data-receipt="${{escapeHtml(rec.receipt_id)}}" role="button" tabindex="0" aria-label="Inspect ${{escapeHtml(rec.edge_kind)}} edge ${{escapeHtml(rec.origin)}} to ${{escapeHtml(dstName)}}" />`
     );
   }}
 
@@ -968,7 +972,7 @@ function renderRadar() {{
     const ry = pt.y - h / 2;
     const sub = n.ring === 0 ? "RING 0 \u00b7 ORIGIN" : (n.is_sink ? `RING ${{n.ring}} \u00b7 SINK` : `RING ${{n.ring}} \u00b7 ${{n.reach_mechanism}}`);
     htmlParts.push(
-      `<g class="node-group node-ring-${{n.ring}}" data-node="${{escapeHtml(n.name)}}">` +
+      `<g class="node-group node-ring-${{n.ring}}" data-node="${{escapeHtml(n.name)}}" role="button" tabindex="0" aria-label="Inspect type ${{escapeHtml(n.name)}}, ring ${{n.ring}}">` +
       `<rect x="${{rx.toFixed(1)}}" y="${{ry.toFixed(1)}}" width="${{w.toFixed(1)}}" height="${{h}}" rx="7" class="node-pill" />` +
       `<text x="${{pt.x}}" y="${{pt.y - 2}}" text-anchor="middle" class="node-label">${{escapeHtml(n.name)}}</text>` +
       `<text x="${{pt.x}}" y="${{pt.y + 11}}" text-anchor="middle" class="node-sub">${{escapeHtml(sub)}}</text>` +
@@ -977,6 +981,13 @@ function renderRadar() {{
   }}
 
   svg.innerHTML = htmlParts.join("");
+
+  svg.addEventListener("keydown", (event) => {{
+    if ((event.key === "Enter" || event.key === " ") && event.target.matches(".edge-path,.node-group")) {{
+      event.preventDefault();
+      event.target.dispatchEvent(new MouseEvent("click", {{ bubbles: true }}));
+    }}
+  }});
 
   svg.querySelectorAll(".edge-path").forEach((el) => {{
     el.addEventListener("click", () => {{

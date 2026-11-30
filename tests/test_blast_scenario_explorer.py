@@ -44,6 +44,10 @@ def test_blast_explorer_html_exposes_scenario_switching_and_keeps_evidence_seman
     assert "SYSCALL_ONLY_UNOBSERVABLE" in page
     assert "STATIC_ONLY" in page
     assert "Verbatim QEMU Serial Log Lines" in page
+    assert 'role="button" tabindex="0" aria-label="Inspect' in page
+    assert 'event.key === "Enter" || event.key === " "' in page
+    assert '["ALLOW", "OK"].includes(val)' in page
+    assert '["DENY", "DENY_POLICY", "DENY_ABILITY", "CONTRADICTED"].includes(val)' in page
     assert "https://" not in page
     assert "http://" not in page
     assert not re.search(r"<script[^>]+src\s*=", page, re.IGNORECASE)

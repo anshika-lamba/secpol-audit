@@ -107,7 +107,7 @@ const STEPS = [
     mode: "HOST",
     badge: "b-host",
     what: "Verify your host Python environment and replay the committed QNX 8.0 QEMU logs from commit a6b4f653.",
-    why: "Confirms the analyzer, 257 tests, and 12 committed SHA-256 log hashes match before touching any policy.",
+    why: "Confirms the analyzer and committed evidence replay cleanly before touching any policy.",
     cmd: "python3 -m venv .venv && source .venv/bin/activate\npip install -e \".[dev]\"\npython3 harness/verify_offline.py",
     expected: "M0_clean             | PASS (0 chains, 0 wiring errors) | direct=DENIED, hop1=DENIED | MATCH\nM3_2hop_escalate     | FAIL: ivi_ui_t -> diag_helper_t -> can_hal_t | hop2=GRANTED | MATCH",
     proves: "Proves offline replay reproduces all 5 mutant verdicts against committed QNX 8.0 logs; does NOT replace booting QNX 8.0 yourself.",
@@ -239,7 +239,9 @@ function renderSidebar() {
     const li = document.createElement("li");
     const btn = document.createElement("button");
     btn.className = "step-btn" + (i === active ? " active" : "") + (done.has(i) ? " done" : "");
-    btn.innerHTML = `<span>${s.title}</span><span class="step-dot"></span>`;
+    btn.innerHTML = `<span>${s.title}</span><span class="step-dot" aria-hidden="true"></span>`;
+    btn.setAttribute("aria-current", i === active ? "step" : "false");
+    btn.setAttribute("aria-label", `${s.title}${done.has(i) ? ", completed" : ""}`);
     btn.onclick = () => { active = i; render(); };
     li.appendChild(btn);
     ul.appendChild(li);
@@ -247,6 +249,12 @@ function renderSidebar() {
   const pct = Math.round((done.size / STEPS.length) * 100);
   document.getElementById("prog-fill").style.width = pct + "%";
   document.getElementById("prog-text").textContent = `${done.size} / ${STEPS.length} completed`;
+  const progress = document.querySelector(".progress-track");
+  progress.setAttribute("role", "progressbar");
+  progress.setAttribute("aria-label", "Codelab completion");
+  progress.setAttribute("aria-valuemin", "0");
+  progress.setAttribute("aria-valuemax", String(STEPS.length));
+  progress.setAttribute("aria-valuenow", String(done.size));
 }
 
 function renderLesson() {
