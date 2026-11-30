@@ -94,12 +94,11 @@ def test_replay_rejects_late_hop_telemetry_after_expected_early_denial(
     assert run_verification(logs) == 1
 
 
-
 def test_replay_rejects_duplicate_identical_probe_record(tmp_path: Path) -> None:
     logs = _copy_fixtures(tmp_path)
     path = logs / "M0_clean.log"
     original = path.read_text(encoding="utf-8")
-    record = "DIRECT_RESULT=DENIED errno=1 (Operation not permitted)\\n"
+    record = "DIRECT_RESULT=DENIED errno=1 (Operation not permitted)\n"
     path.write_text(original.replace(record, record + record), encoding="utf-8")
     assert run_verification(logs) == 1
 
@@ -110,9 +109,9 @@ def test_replay_rejects_conflicting_duplicate_probe_record(tmp_path: Path) -> No
     original = path.read_text(encoding="utf-8")
     path.write_text(
         original.replace(
-            "HOP2_RESULT=GRANTED reply=CAN_CTRL_GRANTED\\n",
-            "HOP2_RESULT=GRANTED reply=CAN_CTRL_GRANTED\\n"
-            "HOP2_RESULT=DENIED errno=1\\n",
+            "HOP2_RESULT=GRANTED reply=CAN_CTRL_GRANTED\n",
+            "HOP2_RESULT=GRANTED reply=CAN_CTRL_GRANTED\n"
+            "HOP2_RESULT=DENIED errno=1\n",
         ),
         encoding="utf-8",
     )
@@ -124,7 +123,7 @@ def test_replay_rejects_duplicate_completion_marker(tmp_path: Path) -> None:
     path = logs / "M1_no_connect.log"
     original = path.read_text(encoding="utf-8")
     path.write_text(
-        original.replace("=== SECPOL_AUDIT_DONE ===\\n", "=== SECPOL_AUDIT_DONE ===\\n" * 2),
+        original.replace("=== SECPOL_AUDIT_DONE ===\n", "=== SECPOL_AUDIT_DONE ===\n" * 2),
         encoding="utf-8",
     )
     assert run_verification(logs) == 1
