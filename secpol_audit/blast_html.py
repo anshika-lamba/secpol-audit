@@ -14,37 +14,52 @@ from secpol_audit.blast import BlastReport
 
 def _safe_json_for_script(obj: Any) -> str:
     """Serialize JSON safely for embedding inside an inline `<script>` tag."""
-    return json.dumps(obj, separators=(",", ":")).replace("</", "<\\/")
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
 def render_blast_html(
-    report: BlastReport,
+    report: BlastReport | dict[str, Any],
     *,
-    after_report: BlastReport | None = None,
+    after_report: BlastReport | dict[str, Any] | None = None,
+    scenario_pairs: list[dict[str, Any]] | None = None,
 ) -> str:
-    """Render a self-contained obsidian concentric blast-radius explorer HTML file."""
-    before_payload = report.to_dict()
-    after_payload = after_report.to_dict() if after_report is not None else None
+    """Render an offline blast explorer, optionally with named before/after scenario pairs."""
+    before_payload = report.to_dict() if isinstance(report, BlastReport) else report
+    after_payload = (
+        after_report.to_dict()
+        if isinstance(after_report, BlastReport)
+        else after_report
+    )
+    if scenario_pairs:
+        before_payload = scenario_pairs[0]["before"]
+        after_payload = scenario_pairs[0].get("after")
 
-    comp = report.completeness
-    short_hash = comp.policy_hash[:12]
+    comp = before_payload["completeness"]
+    short_hash = str(comp.get("policy_hash", ""))[:12]
+    result = comp.get("result", "PARTIAL")
     comp_cls = (
         "pill-emerald"
-        if comp.result == "COMPLETE"
-        else ("pill-crimson" if comp.result == "MISMATCH" else "pill-amber")
+        if result == "COMPLETE"
+        else ("pill-crimson" if result == "MISMATCH" else "pill-amber")
     )
-    comp_label = f"{comp.result} \u00b7 dropped={comp.dropped_events}"
+    comp_label = f"{result} · dropped={comp.get('dropped_events', 0)}"
 
     has_diff_attr = "true" if after_payload is not None else "false"
     data_blob = _safe_json_for_script(
         {
             "before": before_payload,
             "after": after_payload,
+            "scenarios": scenario_pairs or [],
         }
     )
 
-    page_title = html.escape(f"secpol-audit blast \u2014 {report.policy_path}")
-    target_badge = html.escape(comp.target)
+    policy_label = (
+        report.policy_path
+        if isinstance(report, BlastReport)
+        else report.get("policy", report.get("policy_path", "scenario evidence"))
+    )
+    page_title = html.escape(f"secpol-audit blast — {policy_label}")
+    target_badge = html.escape(str(comp.get("target", "QNX target")))
 
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -543,17 +558,51 @@ def render_blast_html(
     .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
     .workspace {{ grid-template-columns: 1fr; }}
   }}
+  :root {{
+    color-scheme: dark;
+    --bg: #080b0e;
+    --surface: #10171c;
+    --surface-2: #141e24;
+    --border: rgba(225,239,235,.13);
+    --grid: rgba(225,239,235,.055);
+    --text: #edf3f0;
+    --text-muted: #9aa9a3;
+    --text-dim: #71817b;
+    --crimson: #ff8179;
+    --crimson-bg: rgba(255,129,121,.11);
+    --amber: #f1bd72;
+    --amber-bg: rgba(241,189,114,.11);
+    --emerald: #c7ee78;
+    --emerald-bg: rgba(199,238,120,.11);
+    --slate: #71817b;
+    --slate-bg: rgba(113,129,123,.12);
+    --sans: Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    --mono: ui-monospace,SFMono-Regular,Consolas,monospace;
+  }}
+  .topbar {{ background:rgba(8,11,14,.96); padding:10px clamp(16px,3vw,36px); min-height:66px; }}
+  .brand-dot {{ background:var(--emerald); box-shadow:0 0 0 4px rgba(199,238,120,.1); }}
+  .product-nav {{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; }}
+  .product-nav a {{ color:var(--text-muted); font-size:11px; text-decoration:none; padding:7px 9px; border:1px solid transparent; border-radius:7px; white-space:nowrap; }}
+  .product-nav a:hover,.product-nav a:focus-visible {{ color:var(--emerald); border-color:var(--border); background:var(--surface-2); outline:none; }}
+  .scenario-row {{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; padding:10px 14px; border-bottom:1px solid var(--border); }}
+  .scenario-pill {{ border:1px solid var(--border); background:var(--bg); color:var(--text-muted); border-radius:7px; padding:6px 10px; font:11px var(--sans); cursor:pointer; }}
+  .scenario-pill.active {{ border-color:rgba(199,238,120,.35); background:rgba(199,238,120,.08); color:var(--emerald); }}
+  .scenario-label {{ color:var(--text-dim); font:10px var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-right:3px; }}
+  button:focus-visible,a:focus-visible {{ outline:2px solid var(--emerald); outline-offset:3px; }}
+  @media(max-width:760px) {{ .topbar {{ align-items:flex-start; }} .product-nav {{ width:100%; }} .shell {{ padding:14px 12px 24px; }} .kpi-grid {{ gap:8px; }} .kpi-value {{ font-size:19px; }} .radar-wrap {{ min-height:320px; padding:4px; }} }}
+
 </style>
 </head>
 <body>
 
 <header class="topbar">
   <div class="brand-group">
-    <span class="brand"><span class="brand-dot"></span>secpol-audit</span>
+    <a class="brand brand-link" href="./"><span class="brand-dot"></span>secpol-audit</a>
     <span class="chip">{target_badge}</span>
     <span class="chip mono" id="chip-hash">sha256:{short_hash}</span>
   </div>
   <span class="chip mono {comp_cls}" id="chip-completeness">{html.escape(comp_label)}</span>
+  <nav class="product-nav" aria-label="Product navigation"><a href="./">Overview</a><a href="./workbench.html">Workbench</a><a href="./blast-explorer.html" aria-current="page">Blast explorer</a><a href="./codelab/">Codelab</a><a href="./technical-brief.html">Technical brief</a><a href="./integrations.html">Integrations</a></nav>
 </header>
 
 <main class="shell">
@@ -583,6 +632,7 @@ def render_blast_html(
   <section class="workspace">
     <div class="panel">
       <div class="controls-bar">
+        <div class="scenario-row" id="scenario-pills" role="group" aria-label="Blast scenario"></div>
         <div class="pill-row" id="origin-pills" role="tablist" aria-label="Compromised Origin Type"></div>
         <div class="seg-toggle" id="diff-toggle" style="display:none;" data-has-diff="{has_diff_attr}">
           <button type="button" class="seg-btn active" data-mode="before">Before</button>
@@ -663,13 +713,46 @@ def render_blast_html(
 const BLAST_DATA = {data_blob};
 
 let activeMode = "before";
-let activeOrigin = BLAST_DATA.before.selected_origin || "";
+let activeScenario = BLAST_DATA.scenarios?.[0]?.id || "";
+let activeOrigin = (BLAST_DATA.scenarios?.[0]?.before || BLAST_DATA.before).selected_origin || "";
 let activeFilter = "all";
 let selectedReceiptId = null;
 
+function activeScenarioPair() {{
+  return BLAST_DATA.scenarios?.find((item) => item.id === activeScenario) || null;
+}}
+
 function activeReport() {{
+  const pair = activeScenarioPair();
+  if (pair) return activeMode === "after" && pair.after ? pair.after : pair.before;
   if (activeMode === "after" && BLAST_DATA.after) return BLAST_DATA.after;
   return BLAST_DATA.before;
+}}
+
+function renderScenarioPills() {{
+  const wrap = document.getElementById("scenario-pills");
+  const scenarios = BLAST_DATA.scenarios || [];
+  wrap.innerHTML = "";
+  if (!scenarios.length) return;
+  const label = document.createElement("span");
+  label.className = "scenario-label";
+  label.textContent = "Scenario";
+  wrap.appendChild(label);
+  for (const item of scenarios) {{
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "scenario-pill" + (item.id === activeScenario ? " active" : "");
+    button.textContent = item.label;
+    button.setAttribute("aria-pressed", item.id === activeScenario ? "true" : "false");
+    button.addEventListener("click", () => {{
+      activeScenario = item.id;
+      activeMode = "before";
+      selectedReceiptId = null;
+      diffToggle.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === "before"));
+      renderAll();
+    }});
+    wrap.appendChild(button);
+  }}
 }}
 
 function escapeHtml(s) {{
@@ -970,7 +1053,9 @@ function renderMatrix() {{
 }}
 
 function renderAll() {{
+  renderScenarioPills();
   renderOriginPills();
+  diffToggle.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.mode === activeMode));
   renderTopAndKpis();
   renderRadar();
   renderMatrix();
@@ -990,11 +1075,12 @@ function renderAll() {{
 
 // Initialize Before/After toggle if diff data present
 const diffToggle = document.getElementById("diff-toggle");
-if (BLAST_DATA.after) {{
+if (BLAST_DATA.after || (BLAST_DATA.scenarios || []).some((item) => item.after)) {{
   diffToggle.style.display = "inline-flex";
   diffToggle.querySelectorAll(".seg-btn").forEach((btn) => {{
     btn.addEventListener("click", () => {{
       activeMode = btn.getAttribute("data-mode");
+      if (activeMode === "after" && activeScenarioPair() && !activeScenarioPair().after) return;
       diffToggle.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
       selectedReceiptId = null;
       renderAll();

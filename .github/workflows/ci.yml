@@ -201,6 +201,29 @@ jobs:
           print(f"Offline workbench generated and matched ({len(web)} bytes); product landing validated")
           PY
 
+      - name: Generate and validate the multi-scenario Blast Explorer
+        run: |
+          python harness/generate_blast_explorer.py
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+          page = Path("docs/blast-explorer.html").read_text(encoding="utf-8")
+          assert 'id="scenario-pills"' in page
+          assert "M3 · Vulnerable / remediated" in page
+          assert "ADAS · Vulnerable / remediated" in page
+          assert "OBSERVED_AND_CORRELATED" in page
+          assert "SYSCALL_ONLY_UNOBSERVABLE" in page
+          assert "STATIC_ONLY" in page
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", page, re.S | re.I)
+          assert scripts, "No inline Blast Explorer script found"
+          for i, script in enumerate(scripts):
+              path = Path(f"/tmp/secpol-blast-{i}.js")
+              path.write_text(script, encoding="utf-8")
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Multi-scenario Blast Explorer generated and syntax-checked ({len(page)} bytes)")
+          PY
+
       - name: Lock real stock QNX 8.0 secpolgenerate policy into parser & check
         run: |
           set +e
@@ -236,6 +259,7 @@ jobs:
         run: |
           pip install -e ".[web]"
           python harness/generate_dashboard.py
+          python harness/generate_blast_explorer.py
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
