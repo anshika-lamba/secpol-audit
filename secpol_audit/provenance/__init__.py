@@ -302,7 +302,7 @@ class BuildWitnessChain:
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> BuildWitnessChain:
         rev = d.get("review") or {}
-        return cls(
+        chain = cls(
             chain_id=str(d["chain_id"]),
             events=[WitnessEvent.from_dict(e) for e in d.get("events", [])],
             artifacts_sha256=dict(d.get("artifacts_sha256", {})),
@@ -314,6 +314,15 @@ class BuildWitnessChain:
                 is_human=bool(rev.get("is_human", False)),
             ),
         )
+        # head_hash is a serialized convenience field, not an independent
+        # trust anchor. Reject receipts where it disagrees with the actual
+        # final event (or the genesis hash for an empty chain).
+        serialized_head = d.get("head_hash")
+        if serialized_head is not None:
+            actual_head = chain.events[-1].event_hash if chain.events else GENESIS_HASH
+            if serialized_head != actual_head:
+                raise ValueError("Serialized head_hash does not match the event chain")
+        return chain
 
     def to_markdown(self) -> str:
         ok, _ = self.verify_chain()
