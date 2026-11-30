@@ -7,7 +7,7 @@ import shutil
 
 import pytest
 
-from harness.generate_manifest import build_manifest
+from harness import generate_manifest
 from harness.verify_offline import run_verification
 from secpol_audit.blast import analyze_blast, classify_allow_attach_errno, parse_blast_log_text
 from secpol_audit.events import correlate_events, parse_events_text
@@ -147,8 +147,19 @@ def test_derive_type_set_syntax_and_mixed_forms() -> None:
     }
 
 
-def test_generate_manifest_structure() -> None:
-    m = build_manifest()
+def test_generate_manifest_structure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Isolate the default manifest roots so the test does not depend on
+    # generated QNX build outputs being present in a clean checkout.
+    (tmp_path / "evidence").mkdir()
+    (tmp_path / "evidence" / "capture.log").write_text("capture\\n", encoding="utf-8")
+    (tmp_path / "qnx_demo" / "mutants").mkdir(parents=True)
+    (tmp_path / "qnx_demo" / "mutants" / "M0_sentry_clean.secpol").write_text(
+        "type clean_t;\\n", encoding="utf-8"
+    )
+    (tmp_path / "qnx_demo" / "build").mkdir()
+    monkeypatch.setattr(generate_manifest, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(generate_manifest, "_cmd_output", lambda command: "tool-version")
+    m = generate_manifest.build_manifest()
     assert "source_commit" in m
     assert "capture_date" in m
     assert "policies_sha256" in m
