@@ -14,7 +14,7 @@ from secpol_audit.blast import BlastReport
 
 def _safe_json_for_script(obj: Any) -> str:
     """Serialize JSON safely for embedding inside an inline `<script>` tag."""
-    return json.dumps(obj, separators=(",", ":")).replace("</", "<\\/")
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 
 
 def render_blast_html(
