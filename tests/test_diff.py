@@ -43,9 +43,9 @@ def test_diff_detects_added_escalation_chain_as_expansion() -> None:
 
 
 def test_diff_detects_new_privileged_ability_without_new_chain() -> None:
-    old = parse_secpol_text("type app_t;\\nallow app_t self:ability able_create;\\n", "old.secpol")
+    old = parse_secpol_text("type app_t;\nallow app_t self:ability able_create;\n", "old.secpol")
     new = parse_secpol_text(
-        "type app_t;\\nallow app_t self:ability { able_create mem_phys:sysram };\\n",
+        "type app_t;\nallow app_t self:ability { able_create mem_phys:sysram };\n",
         "new.secpol",
     )
     res = diff_policies(old, new)
@@ -55,8 +55,8 @@ def test_diff_detects_new_privileged_ability_without_new_chain() -> None:
 
 
 def test_diff_detects_new_settypeid_edge_as_expansion() -> None:
-    old = parse_secpol_text("type a_t;\\ntype b_t;\\n", "old.secpol")
-    new = parse_secpol_text("type a_t;\\ntype b_t;\\nallow a_t self:ability settypeid:b_t;\\n", "new.secpol")
+    old = parse_secpol_text("type a_t;\ntype b_t;\n", "old.secpol")
+    new = parse_secpol_text("type a_t;\ntype b_t;\nallow a_t self:ability settypeid:b_t;\n", "new.secpol")
     res = diff_policies(old, new)
     assert res.has_privilege_expansion is True
     assert len(res.added_escalation_edges) == 1
@@ -70,9 +70,9 @@ def test_diff_identical_policies_clean() -> None:
 
 
 def test_diff_detects_new_privileged_attach_grant_as_expansion() -> None:
-    old = parse_secpol_text("type app_t;\\n", "old.secpol")
+    old = parse_secpol_text("type app_t;\n", "old.secpol")
     new = parse_secpol_text(
-        "type app_t;\\nallow_attach app_t /dev/can_ctrl;\\n",
+        "type app_t;\nallow_attach app_t /dev/can_ctrl;\n",
         "new.secpol",
     )
 
@@ -86,9 +86,9 @@ def test_diff_detects_new_privileged_attach_grant_as_expansion() -> None:
 
 
 def test_diff_detects_new_privileged_link_grant_as_expansion() -> None:
-    old = parse_secpol_text("type app_t;\\n", "old.secpol")
+    old = parse_secpol_text("type app_t;\n", "old.secpol")
     new = parse_secpol_text(
-        "type app_t;\\nallow_link app_t /dev/can_ctrl;\\n",
+        "type app_t;\nallow_link app_t /dev/can_ctrl;\n",
         "new.secpol",
     )
 
@@ -102,9 +102,9 @@ def test_diff_detects_new_privileged_link_grant_as_expansion() -> None:
 
 
 def test_diff_reports_nonprivileged_attach_and_link_without_expansion() -> None:
-    old = parse_secpol_text("type app_t;\\n", "old.secpol")
+    old = parse_secpol_text("type app_t;\n", "old.secpol")
     new = parse_secpol_text(
-        "type app_t;\\nallow_attach app_t /tmp/app.sock;\\nallow_link app_t /tmp/app.sock;\\n",
+        "type app_t;\nallow_attach app_t /tmp/app.sock;\nallow_link app_t /tmp/app.sock;\n",
         "new.secpol",
     )
 
