@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>secpol-audit Codelab — QNX 8.0 Security Policy to Correlated Runtime Evidence</title>
+<meta name="theme-color" content="#080b0e"><meta name="description" content="An eight-step hands-on QNX 8.0 security-policy codelab, from static analysis to correlated runtime evidence."><title>secpol-audit — QNX 8.0 Codelab</title>
 <style>
 :root {
-  --bg: #0b0e14;
-  --panel: #11161f;
-  --panel-alt: #161d29;
-  --border: #232c3b;
-  --ink: #e6ebf2;
-  --muted: #8b98ab;
-  --accent: #38bdf8;
-  --pass: #10b981;
+  --bg: #080b0e;
+  --panel: #10171c;
+  --panel-alt: #141e24;
+  --border: rgba(225,239,235,.13);
+  --ink: #edf3f0;
+  --muted: #9aa9a3;
+  --accent: #c7ee78;
+  --pass: #c7ee78;
   --fail: #ef4444;
   --warn: #f59e0b;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -21,7 +21,7 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 14px; line-height: 1.6; overflow-x: hidden; }
-.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) 280px; min-height: 100vh; }
+.layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) 280px; min-height: calc(100vh - 66px); }
 .sidebar { background: var(--panel); border-right: 1px solid var(--border); padding: 18px 14px; display: flex; flex-direction: column; gap: 12px; }
 .side-title { font-weight: 600; font-size: 15px; }
 .product-nav { display:flex; flex-wrap:wrap; gap:7px; padding-bottom:10px; border-bottom:1px solid var(--border); }
@@ -58,12 +58,25 @@ h1 { font-size: 22px; margin: 8px 0 12px; letter-spacing: -0.01em; }
 h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink); margin: 0 0 8px; }
 @media (max-width: 1024px) { .layout { grid-template-columns: 230px minmax(0, 1fr); } .aside { display: none; } }
 @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } .sidebar { border-right: none; border-bottom: 1px solid var(--border); } .main { padding: 18px 14px; } }
+/* Shared product shell and restrained evidence palette */
+.product-header{min-height:66px;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:10px clamp(16px,3vw,36px);background:rgba(8,11,14,.96);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20;backdrop-filter:blur(14px)}
+.product-brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-size:14px;font-weight:700;letter-spacing:-.03em;text-decoration:none;white-space:nowrap}.product-brand small{display:block;color:var(--muted);font:9px var(--mono);letter-spacing:.12em;margin-top:2px}
+.brand-mark{display:grid;place-items:center;width:32px;height:32px;border:1px solid rgba(199,238,120,.35);border-radius:8px;color:var(--accent);background:rgba(199,238,120,.08);font:700 14px var(--mono)}
+.global-nav{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap}.global-nav a{padding:7px 9px;border:1px solid transparent;border-radius:7px;color:var(--muted);font-size:11px;text-decoration:none;white-space:nowrap}.global-nav a:hover,.global-nav a.current{color:var(--accent);background:rgba(199,238,120,.07);border-color:rgba(199,238,120,.18)}
+.sidebar{background:#0c1216;border-right-color:var(--border);padding:20px 15px}.side-title{font-size:13px;letter-spacing:-.01em}.progress-track{background:#202a2b;border-radius:99px;height:5px}.progress-fill{background:var(--accent)}
+.step-btn{border-radius:7px;padding:9px 10px}.step-btn.active{background:rgba(199,238,120,.08);border-color:rgba(199,238,120,.2);color:var(--accent)}
+.main{max-width:900px;padding:clamp(22px,4vw,48px) clamp(18px,4vw,54px)}.aside{background:#0c1216;border-left-color:var(--border);padding:22px 18px}
+pre{background:#080d10;border-color:var(--border);border-radius:8px}.callout,.quiz{border-radius:9px;background:#10181d;border-color:var(--border)}.callout{border-left:2px solid var(--accent)}
+.btn,.quiz-opt{border-radius:7px;border-color:var(--border);background:#141e24}.btn-primary{background:var(--accent);border-color:var(--accent);color:#11170d}
+.badge{border-radius:99px}.b-host{color:var(--accent);background:rgba(199,238,120,.08);border-color:rgba(199,238,120,.2)}
+h1{font-size:clamp(28px,4vw,40px);font-weight:680;letter-spacing:-.055em;line-height:1.12}h3{letter-spacing:.1em;color:var(--accent)}
+@media(max-width:900px){.product-header{align-items:flex-start;flex-direction:column;gap:9px}.global-nav{justify-content:flex-start;width:100%}}
+@media(max-width:720px){.layout{grid-template-columns:1fr}.sidebar{border-bottom:1px solid var(--border);padding:14px}.step-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.step-btn{font-size:11px}.main{max-width:none;padding:24px 16px}.aside{display:block;border-left:0;border-top:1px solid var(--border)}}
 </style>
 </head>
 <body>
 <div class="layout">
   <aside class="sidebar" aria-label="Codelab Steps">
-    <nav class="product-nav" aria-label="Product navigation"><a href="../">Overview</a><a href="../workbench.html">Workbench</a><a href="../blast-explorer.html">Blast explorer</a><a href="../technical-brief.html">Technical brief</a></nav>
     <div class="side-title">secpol-audit Codelab</div>
     <div style="font-size:12px;color:var(--muted);">QNX 8.0 Policy to Correlated Runtime Evidence · 30 min</div>
     <div class="progress-track"><div id="prog-fill" class="progress-fill"></div></div>
