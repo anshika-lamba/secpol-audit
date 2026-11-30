@@ -4,7 +4,7 @@
 
 A deterministic QNX Neutrino 8.0 security-policy auditor that traces transitive privilege paths, verifies selected operations with independent target-side probes, and correlates those results with PID-attributed kernel security events.
 
-**The demonstrated result:** in the committed M3 QEMU capture, `ivi_ui_t → diag_helper_t → can_hal_t` succeeds across two `settypeid` transitions. In the corresponding M0 capture, the first transition is denied with `EPERM`, so the second hop is not reached. Each capture completes its declared 12-probe schedule with 12 PID-correlated kernel events, zero dropped events, and zero mismatches. These are QNX Neutrino 8.0 QEMU x86_64 TCG results, not physical-hardware measurements.
+**The demonstrated result:** the separate M3 sentry lineage capture ([`M3_sentry_escalate.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M3_sentry_escalate.log)) records a successful process chain `16388 → 20485 → 20486` across two `settypeid` transitions, followed by `HOP2_RESULT=GRANTED`. The separate M0 sentry capture ([`M0_sentry_clean.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M0_sentry_clean.log)) records the first transition denied with `EPERM` and no child process. The 12-probe completeness results below belong to the separate M3/M0 Blast capture set; they are not counts for the sentry lineage logs. All target captures are QNX Neutrino 8.0 QEMU x86_64 TCG results, not physical-hardware measurements.
 
 ## The problem
 
@@ -58,12 +58,14 @@ All figures below refer to committed QNX Neutrino 8.0 captures under QEMU x86_64
 
 | Scenario | Expected probes | Completed | PID-correlated kernel events | Dropped | Mismatches | Completeness |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| M3 vulnerable two-hop model | 12 | 12 | 12 | 0 | 0 | `COMPLETE` |
-| M0 hardened two-hop model | 12 | 12 | 12 | 0 | 0 | `COMPLETE` |
+| M3 Blast · independent edge probes | 12 | 12 | 12 | 0 | 0 | `COMPLETE` |
+| M0 Blast · independent edge schedule | 12 | 12 | 12 | 0 | 0 | `COMPLETE` |
 | ADAS 12-type policy model, vulnerable | 16 | 16 | 16 | 0 | 0 | `COMPLETE` |
 | ADAS 12-type policy model, fixed | 16 | 16 | 16 | 0 | 0 | `COMPLETE` |
 
 The ADAS fixture is a 12-type policy model and should not be described as twelve independent production services. `COMPLETE` describes the completeness of a capture against its declared schedule and correlation contract. It does not describe the security of the policy: M3 is a complete capture of a vulnerable run.
+
+**Evidence-source distinction:** the two M3 Blast receipts displayed in the workbench are independent per-edge probes from different PIDs (`16388` and `28676`). They establish that both policy edges are permitted when probed separately, but they are not a single-process lineage. The actual parent/child chain is recorded in `M3_sentry_escalate.log`; the blocked first-hop result is recorded in `M0_sentry_clean.log`.
 
 ## Remediation result
 
@@ -80,13 +82,13 @@ The M0 QEMU capture is a separate target-side hardened run. It reports 12/12 sch
 
 The workbench is designed so a reviewer can challenge the central claim rather than accept a summary badge:
 
-1. **Start on M3 · Vulnerable.** The overview shows the two-hop route `ivi_ui_t → diag_helper_t → can_hal_t`, the 12/12 probe schedule, 12 PID-correlated kernel events, zero dropped events, and zero mismatches.
-2. **Open a receipt.** Expand the first- and second-hop `settypeid` rows. The detail panel exposes the original `KPROBE_JSON` record, the matching `SECPOLEV_JSON` line, the PID-linked witness, and the classification used by the report.
-3. **Switch to M0 · Remediated.** The same overview changes to the hardened capture: the first transition is denied and the second hop is not reached. The capture remains complete; completeness is not confused with vulnerability status.
+1. **Start on M3 · Vulnerable.** The overview shows the policy path `ivi_ui_t → diag_helper_t → can_hal_t` and the separate Blast probe schedule, including its correlated-event counters.
+2. **Distinguish edge probes from lineage.** R-010 and R-011 are independent `settypeid` probes from different PIDs; they show each edge is permitted separately. Open [`M3_sentry_escalate.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M3_sentry_escalate.log) for the actual parent/child chain: `16388 → 20485 → 20486`, with both lineage transitions successful and the second-hop grant.
+3. **Switch to M0 · Remediated.** The Blast view shows the first-edge denial. Open [`M0_sentry_clean.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M0_sentry_clean.log) to verify the process-level result: the first transition is denied with `EPERM` and `child_pid=-1`. The Blast capture remains complete against its own declared schedule.
 4. **Inspect Remediation.** The weighted cut and unified diff show the proposed source change. The interface is preview-only. The M0 QEMU capture is displayed as an independent hardened run, not as if the preview itself had booted.
 5. **Challenge the trust claims.** Build Review retains its heuristic warnings, Target Capture labels unmeasured fields as unavailable, and Evidence Chain shows `NOT_REVIEWED` even though the hash chain validates.
 
-This sequence makes the main result falsifiable from the raw receipts while keeping the known limits visible in the interface.
+This sequence makes the policy-edge probes and process-lineage evidence separately falsifiable while keeping the known limits visible in the interface.
 
 ## Engineering implementation
 
