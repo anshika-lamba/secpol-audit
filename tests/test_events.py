@@ -332,3 +332,88 @@ def test_legacy_verifier_does_not_treat_alert_as_causal_lineage() -> None:
     assert res.verified_edges == []
     assert res.verified_chains == []
     assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+
+
+def test_legacy_verifier_rejects_duplicate_lineage_hop_records() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    duplicated = replace(parsed, lineage_hops=[*parsed.lineage_hops, parsed.lineage_hops[0]])
+    res = correlate_events(duplicated, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_edges == []
+    assert res.verified_chains == []
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+
+
+def test_legacy_verifier_rejects_out_of_order_hop_records() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    reordered = replace(parsed, lineage_hops=list(reversed(parsed.lineage_hops)))
+    res = correlate_events(reordered, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_edges == []
+    assert res.verified_chains == []
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+
+
+def test_legacy_verifier_rejects_contradictory_parent_verdicts() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    parent = next(
+        ev for ev in parsed.events
+        if ev.pid == parsed.lineage_hops[0].parent_pid
+        and ev.type == parsed.lineage_hops[0].origin_type
+        and ev.kind == "ability" and ev.ability == "settypeid"
+    )
+    contradictory = replace(parsed, events=[
+        *parsed.events, replace(parent, verdict="DENIED", ts_ns=parent.ts_ns + 1)
+    ])
+    res = correlate_events(contradictory, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_chains == []
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+
+
+def test_legacy_verifier_rejects_invalid_settypeid_range() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    parent = next(
+        ev for ev in parsed.events
+        if ev.pid == parsed.lineage_hops[0].parent_pid
+        and ev.type == parsed.lineage_hops[0].origin_type
+        and ev.kind == "ability" and ev.ability == "settypeid"
+        and ev.verdict == "OK"
+    )
+    malformed = replace(parsed, events=[
+        replace(ev, range=(9, 2)) if ev is parent else ev for ev in parsed.events
+    ])
+    res = correlate_events(malformed, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_chains == []
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+
+
+def test_legacy_verifier_requires_each_hop_to_follow_previous_child_witness() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    second = parsed.lineage_hops[1]
+    second_parent = next(
+        ev for ev in parsed.events
+        if ev.pid == second.parent_pid and ev.type == second.origin_type
+        and ev.kind == "ability" and ev.ability == "settypeid" and ev.verdict == "OK"
+    )
+    first_child = next(
+        ev for ev in parsed.events
+        if ev.pid == parsed.lineage_hops[0].child_pid
+        and ev.type == parsed.lineage_hops[0].requested_target_type
+        and ev.kind == "ability"
+    )
+    reordered_events = [
+        replace(ev, ts_ns=first_child.ts_ns - 1)
+        if ev is second_parent else ev
+        for ev in parsed.events
+    ]
+    res = correlate_events(
+        replace(parsed, events=reordered_events), policy, ifs=parse_ifs_file(SENTRY_IFS)
+    )
+    assert res.verified_chains == []
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
