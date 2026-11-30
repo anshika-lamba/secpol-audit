@@ -567,6 +567,11 @@ def correlate_events(
     verified_edge_evidence: dict[tuple[str, str], SecpolEvent] = {}
     pid_verified_hops: dict[tuple[str, str], tuple[LineageHop, SecpolEvent, SecpolEvent]] = {}
 
+    incomplete_lineage_reasons: list[str] = []
+    if log.alerts and not log.lineage_hops:
+        incomplete_lineage_reasons.append(
+            "alert telemetry describes a chain but no PID-linked LINEAGE_HOP witnesses are present"
+        )
     for hop in log.lineage_hops:
         ev1_matches = [
             ev
@@ -577,9 +582,13 @@ def correlate_events(
             and ev.ability == "settypeid"
             and ev.verdict == hop.outcome
         ]
-        if not ev1_matches:
+        # Never choose an arbitrary event when the witness is ambiguous.
+        if len(ev1_matches) != 1:
+            incomplete_lineage_reasons.append(
+                f"hop {hop.hop}: expected one parent settypeid witness, found {len(ev1_matches)}"
+            )
             continue
-        ev1 = min(ev1_matches, key=lambda x: (x.ts_ns, x.line))
+        ev1 = ev1_matches[0]
         if hop.outcome == "OK":
             ev2_matches = [
                 ev
@@ -589,28 +598,28 @@ def correlate_events(
                 and ev.type == hop.requested_target_type
             ]
             if not ev2_matches:
+                incomplete_lineage_reasons.append(
+                    f"hop {hop.hop}: missing child/type witness for PID {hop.child_pid}"
+                )
                 continue
-            ev2 = min(ev2_matches, key=lambda x: (x.ts_ns, x.line))
+            # A child can legitimately emit many later events under the same type.
+            # Its first post-transition typed event is the process-type witness.
+            earliest_child_ts = min(ev.ts_ns for ev in ev2_matches)
+            earliest_child = [ev for ev in ev2_matches if ev.ts_ns == earliest_child_ts]
+            if len(earliest_child) != 1:
+                incomplete_lineage_reasons.append(
+                    f"hop {hop.hop}: ambiguous earliest child/type witness ({len(earliest_child)} events)"
+                )
+                continue
+            ev2 = earliest_child[0]
             pair = (hop.origin_type, hop.requested_target_type)
             if pair in static_esc_pairs:
                 verified_edges_set.add(pair)
                 verified_edge_evidence[pair] = ev1
                 pid_verified_hops[pair] = (hop, ev1, ev2)
 
-    # 2. Legacy alert-based edges (when no lineage_hops are present)
-    for e in path_result.escalation_edges:
-        if e.src == e.dst:
-            continue
-        pair = (e.src, e.dst)
-        if pair in verified_edges_set:
-            continue
-        src_events = settypeid_ok_by_type.get(e.src, [])
-        if not src_events:
-            continue
-        earliest_ev = min(src_events, key=lambda x: (x.ts_ns, x.line))
-        if pair in alert_edge_pairs:
-            verified_edges_set.add(pair)
-            verified_edge_evidence[pair] = earliest_ev
+    # Alerts are retained as telemetry, but are not causal proof. Only PID-linked
+    # LINEAGE_HOP + SECPOLEV_JSON witnesses can verify a privilege transition.
 
     verified_edges = sorted(verified_edges_set)
 
@@ -630,11 +639,7 @@ def correlate_events(
                     causal_ok = False
                     break
             all_hops_verified = causal_ok
-        matching_alert = next(
-            (a for a, tc in valid_alerts if tc == ep.nodes),
-            None,
-        )
-        if all_hops_verified or matching_alert is not None:
+        if all_hops_verified:
             verified_chains.append(list(ep.nodes))
             covered_alert_chains.add(ep.nodes)
             # Ensure all edges in an alert-confirmed chain are marked verified
@@ -645,7 +650,7 @@ def correlate_events(
 
             first_pair = ep_pairs[0]
             ev_ref = verified_edge_evidence.get(first_pair)
-            log_line = ev_ref.line if ev_ref else (matching_alert.line if matching_alert else 1)
+            log_line = ev_ref.line if ev_ref else 1
             ts_list = [
                 verified_edge_evidence[p].ts_ns
                 for p in ep_pairs
@@ -681,41 +686,25 @@ def correlate_events(
                 )
             )
 
-    # Also report any validated typed multi-hop alert not covered by a static escalation path
-    for alert, typed_chain in valid_alerts:
-        if len(typed_chain) >= 2 and typed_chain not in covered_alert_chains:
-            # Skip strict prefix/subpath of an already-reported verified chain
-            if any(
-                len(vc) >= len(typed_chain)
-                and any(
-                    tuple(vc[i : i + len(typed_chain)]) == typed_chain
-                    for i in range(len(vc) - len(typed_chain) + 1)
-                )
-                for vc in verified_chains
-            ):
-                continue
-            verified_chains.append(list(typed_chain))
-            findings.append(
-                Finding(
-                    rule_id="KERNEL_TRACE_ESCALATION_OBSERVED",
-                    severity=Severity.CRITICAL,
-                    message=(
-                        f"libsecpolev stateful detector alerted on multi-hop chain: "
-                        f"{' -> '.join(typed_chain)} (ts_ns={alert.ts_ns})"
-                    ),
-                    span=SourceSpan(file=log.source_path, line=alert.line, col=1),
-                    remediation=(
-                        f"Audit transition permissions along {' -> '.join(typed_chain)} and remove "
-                        "unintended settypeid chains."
-                    ),
-                    metadata={
-                        "chain": list(typed_chain),
-                        "alert_kind": alert.kind,
-                        "ts_ns": alert.ts_ns,
-                        "is_synthetic_fixture": log.is_synthetic_fixture,
-                    },
-                )
+    # A partially witnessed static path is incomplete, not a clean result.
+    for ep in path_result.escalation_paths:
+        ep_pairs = [(ep.nodes[i], ep.nodes[i + 1]) for i in range(len(ep.nodes) - 1)]
+        verified_count = sum(pair in verified_edges_set for pair in ep_pairs)
+        if verified_count < len(ep_pairs) and log.lineage_hops:
+            incomplete_lineage_reasons.append(
+                f"chain {ep.chain_str()}: verified {verified_count}/{len(ep_pairs)} PID-linked hops"
             )
+    if incomplete_lineage_reasons:
+        findings.append(
+            Finding(
+                rule_id="KERNEL_TRACE_LINEAGE_INCOMPLETE",
+                severity=Severity.MEDIUM,
+                message="Runtime lineage verification is incomplete: " + "; ".join(sorted(set(incomplete_lineage_reasons))),
+                span=SourceSpan(file=log.source_path, line=1, col=1),
+                remediation="Capture an unambiguous parent settypeid event and child-type witness for every hop; do not treat alert-only telemetry as causal proof.",
+                metadata={"incomplete_reasons": sorted(set(incomplete_lineage_reasons))},
+            )
+        )
 
     # 3. Classify DENIED events & custom-permission checks
     blocked_direct_attempts: list[SecpolEvent] = []

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
@@ -85,11 +86,12 @@ def test_correlate_m3_sentry_detects_verified_2hop_chain_and_custom_perm() -> No
     log = parse_events_file(FIXTURES / "sentry_M3_2hop_fixture.log")
 
     res = correlate_events(log, policy, ifs=ifs)
-    assert res.verified_edges == [
-        ("diag_helper_t", "can_hal_t"),
-        ("ivi_ui_t", "diag_helper_t"),
-    ]
-    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t", "can_hal_t"]]
+    # This historical synthetic fixture contains alert telemetry but no PID-linked
+    # LINEAGE_HOP witnesses. It must not be accepted as causal proof.
+    assert res.verified_edges == []
+    assert res.verified_chains == []
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert len(res.custom_perm_grants) == 1
     assert res.custom_perm_grants[0].type == "audit_reader_t"
     assert len(res.custom_perm_denials) == 1
@@ -99,9 +101,7 @@ def test_correlate_m3_sentry_detects_verified_2hop_chain_and_custom_perm() -> No
     assert len(res.blocked_direct_attempts) == 2
 
     crit_rules = [f for f in res.findings if f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED"]
-    assert len(crit_rules) == 1
-    assert crit_rules[0].severity == Severity.CRITICAL
-    assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in crit_rules[0].message
+    assert crit_rules == []
 
 
 def test_correlate_m0_sentry_clean_passes_with_zero_findings() -> None:
@@ -163,7 +163,7 @@ def test_cli_verify_events_exit_codes_sarif_html_and_svg(tmp_path: Path, capsys:
             "verify-events",
             str(M3_SENTRY_POLICY),
             "--log",
-            str(FIXTURES / "sentry_M3_2hop_fixture.log"),
+            str(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log"),
             "--ifs",
             str(SENTRY_IFS),
             "--format",
@@ -251,26 +251,14 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
     assert len(parsed.alerts) == 0
     assert len(parsed.lineage_hops) == 2
     assert parsed.stats.dropped == 0
-def test_pid_parsing_in_secpolev_json_and_no_fallback_heuristics() -> None:
-    log_text = (
-        'SECPOLEV_JSON:{"ts_ns":100,"pid":4242,"verdict":"OK","proc":"proc/boot/ivi_exploit",'
-        '"type":"ivi_ui_t","kind":"ability","ability":"settypeid","root":false}\n'
-        'SECPOLEV_JSON:{"ts_ns":200,"pid":4243,"verdict":"OK","proc":"proc/boot/diag_helper",'
-        '"type":"diag_helper_t","kind":"ability","ability":"settypeid","root":false}\n'
-        'SECPOLEV_STATS: ok=2 denied=0 dropped=0\n'
-    )
-    parsed = parse_events_text(log_text, "<pid-test>")
-    assert parsed.events[0].pid == 4242
-    assert parsed.events[1].pid == 4243
-
-    pol = parse_secpol_file(M3_SENTRY_POLICY)
-    res = correlate_events(parsed, pol)
-    assert res.verified_edges == []
-    assert res.verified_chains == []
-
-
-def _unused_placeholder() -> None:
     assert all(src != "-" and dst != "-" for src, dst in res.verified_edges)
+    assert res.verified_edges == [
+        ("diag_helper_t", "can_hal_t"),
+        ("ivi_ui_t", "diag_helper_t"),
+    ]
+    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t", "can_hal_t"]]
+    assert len(res.custom_perm_grants) == 6
+    assert len(res.custom_perm_denials) == 1
 
     rule_ids = [f.rule_id for f in res.findings]
     assert rule_ids == ["KERNEL_TRACE_ESCALATION_OBSERVED"]
@@ -278,20 +266,10 @@ def _unused_placeholder() -> None:
     assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in res.findings[0].message
 
     sarif_out = tmp_path / "m3_real.sarif"
-    rc = main(
-        [
-            "verify-events",
-            str(M3_SENTRY_POLICY),
-            "--log",
-            str(real_m3_log),
-            "--ifs",
-            str(SENTRY_IFS),
-            "--format",
-            "sarif",
-            "--output",
-            str(sarif_out),
-        ]
-    )
+    rc = main([
+        "verify-events", str(M3_SENTRY_POLICY), "--log", str(real_m3_log),
+        "--ifs", str(SENTRY_IFS), "--format", "sarif", "--output", str(sarif_out),
+    ])
     assert rc == 1
     sarif_doc = json.loads(sarif_out.read_text(encoding="utf-8"))
     assert sarif_doc["version"] == "2.1.0"
@@ -317,3 +295,40 @@ def test_parse_events_tracks_multi_client_auth_reads() -> None:
     assert parsed.sentry_read_unauth == "DENIED"
 
 
+
+
+def test_legacy_verifier_rejects_ambiguous_parent_witness() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    parent = next(
+        ev for ev in parsed.events
+        if ev.pid == parsed.lineage_hops[0].parent_pid
+        and ev.type == parsed.lineage_hops[0].origin_type
+        and ev.ability == "settypeid"
+        and ev.verdict == "OK"
+    )
+    ambiguous = replace(parsed, events=[*parsed.events, replace(parent, line=parent.line + 1000)])
+    res = correlate_events(ambiguous, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_chains == []
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+
+
+def test_legacy_verifier_marks_missing_second_hop_incomplete() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    partial = replace(parsed, lineage_hops=parsed.lineage_hops[:1])
+    res = correlate_events(partial, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_chains == []
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+
+
+def test_legacy_verifier_does_not_treat_alert_as_causal_lineage() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    alert_only = replace(parsed, lineage_hops=[])
+    res = correlate_events(alert_only, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verified_edges == []
+    assert res.verified_chains == []
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
