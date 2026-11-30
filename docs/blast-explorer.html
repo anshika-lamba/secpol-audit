@@ -67,6 +67,10 @@
     letter-spacing: -0.01em;
     color: #F8FAFC;
   }
+  .product-nav { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .product-nav a { color:var(--text-muted); font-size:11px; text-decoration:none; white-space:nowrap; }
+  .product-nav a:hover { color:var(--text); }
+  .brand-link { text-decoration:none; }
   .brand-dot {
     width: 8px;
     height: 8px;
@@ -501,10 +505,11 @@
 
 <header class="topbar">
   <div class="brand-group">
-    <span class="brand"><span class="brand-dot"></span>secpol-audit</span>
+    <a class="brand brand-link" href="./" aria-label="secpol-audit overview"><span class="brand-dot"></span>secpol-audit</a>
     <span class="chip">QNX Neutrino 8.0 · QEMU x86_64 TCG</span>
     <span class="chip mono" id="chip-hash">sha256:369d2cdd7969</span>
   </div>
+  <nav class="product-nav" aria-label="Product navigation"><a href="./workbench.html">Workbench</a><a href="./technical-brief.html">Technical brief</a><a href="./codelab/">Codelab</a></nav>
   <span class="chip mono pill-emerald" id="chip-completeness">COMPLETE · dropped=0</span>
 </header>
 
