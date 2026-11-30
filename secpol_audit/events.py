@@ -643,6 +643,7 @@ def correlate_events(
                 and ev.pid == hop.child_pid
                 and ev.type == hop.requested_target_type
                 and ev.kind == "ability"
+                and ev.ability != "settypeid"
             ]
             if not ev2_matches:
                 incomplete_lineage_reasons.append(
