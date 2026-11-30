@@ -167,14 +167,14 @@ h1 { max-width: 790px; margin-bottom: 12px; font-size: clamp(30px, 4vw, 47px); f
 .filter-btn:hover { color: var(--ink); }
 .filter-btn.active { border-color: rgba(199,238,120,.27); background: var(--acid-soft); color: var(--acid); }
 .table-wrap { width: 100%; overflow: auto; }
-table { width: 100%; border-collapse: collapse; font-size: 10px; }
-th { padding: 10px 13px; background: rgba(255,255,255,.018); color: var(--dim); font-size: 8px; font-weight: 750; letter-spacing: .13em; text-align: left; text-transform: uppercase; white-space: nowrap; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { padding: 10px 13px; background: rgba(255,255,255,.018); color: var(--dim); font-size: 10px; font-weight: 750; letter-spacing: .13em; text-align: left; text-transform: uppercase; white-space: nowrap; }
 td { padding: 11px 13px; border-top: 1px solid var(--line-soft); color: var(--ink-2); vertical-align: top; }
 tbody tr { transition: background .13s ease; }
 tbody tr:hover { background: rgba(255,255,255,.025); }
 tr.receipt-row { cursor: pointer; }
 tr.receipt-row.selected { background: rgba(199,238,120,.055); }
-.table-code { color: var(--ink); font: 10px var(--mono); }
+.table-code { color: var(--ink); font: 11px var(--mono); }
 .muted { color: var(--muted); }
 .raw-panel { display: none; padding: 12px 15px; border-top: 1px solid var(--line-soft); background: #0c1318; }
 .raw-panel.open { display: block; }
@@ -211,6 +211,10 @@ tr.receipt-row.selected { background: rgba(199,238,120,.055); }
 .edge-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 10px; border: 1px solid var(--line-soft); border-radius: 7px; color: var(--ink-2); font: 9px var(--mono); }
 .edge-item span:last-child { color: var(--muted); }
 .process-layout { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(280px,.8fr); gap: 13px; margin-bottom: 14px; }
+.process-layout > .panel { min-width: 0; }
+.process-table-wrap { min-width: 0; max-width: 100%; }
+.process-table-wrap table { min-width: 680px; }
+.process-table-wrap td:last-child { min-width: 112px; white-space: normal; overflow-wrap: anywhere; }
 .null-value { color: var(--dim); font: 9px var(--mono); }
 .witness-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 9px; margin-bottom: 14px; }
 .hash-block { padding: 13px; border: 1px solid var(--line-soft); border-radius: 8px; background: rgba(255,255,255,.015); }
@@ -427,7 +431,7 @@ html,body,.main{background:var(--canvas);color:var(--ink)}.sidebar{background:#0
       <section class="page" id="page-target" aria-labelledby="target-title">
         <div class="page-intro"><div class="eyebrow">Target capture / 06</div><h1 id="target-title">What the QNX capture actually observed.</h1><p>This is a committed QNX Neutrino 8.0 QEMU x86_64 TCG snapshot, not a live device session. Values that were not collected are displayed as unavailable; the interface never substitutes zero for missing CPU, memory, thread, or scheduling measurements.</p></div>
         <div class="metric-grid" id="target-metrics"></div>
-        <div class="process-layout"><article class="panel"><div class="panel-head"><div><div class="panel-kicker">Process inventory</div><h2 class="panel-title">Processes present in the capture</h2></div><span class="status-tag info" id="process-count">—</span></div><div class="table-wrap"><table><thead><tr><th>PID</th><th>Name</th><th>Security type</th><th>Threads</th><th>Priority / scheduler</th><th>State</th></tr></thead><tbody id="process-table"></tbody></table></div></article><article class="panel"><div class="panel-head"><div><div class="panel-kicker">Capture metadata</div><h2 class="panel-title">Measurement boundary</h2></div></div><div class="panel-body"><div class="layer-list" id="target-metadata"></div><div class="callout warning"><span class="callout-mark">!</span><span>CPU, free memory, uptime, thread count, and scheduler fields were not captured for this snapshot. “Not captured” is not a zero reading.</span></div></div></article></div>
+        <div class="process-layout"><article class="panel"><div class="panel-head"><div><div class="panel-kicker">Process inventory</div><h2 class="panel-title">Processes present in the capture</h2></div><span class="status-tag info" id="process-count">—</span></div><div class="table-wrap process-table-wrap"><table><thead><tr><th>PID</th><th>Name</th><th>Security type</th><th>Threads</th><th>Priority / scheduler</th><th>State</th></tr></thead><tbody id="process-table"></tbody></table></div></article><article class="panel"><div class="panel-head"><div><div class="panel-kicker">Capture metadata</div><h2 class="panel-title">Measurement boundary</h2></div></div><div class="panel-body"><div class="layer-list" id="target-metadata"></div><div class="callout warning"><span class="callout-mark">!</span><span>CPU, free memory, uptime, thread count, and scheduler fields were not captured for this snapshot. “Not captured” is not a zero reading.</span></div></div></article></div>
         <div class="section-head"><div><h2>Kernel and slog sample</h2><p>Recorded slog2 events associated with the selected capture.</p></div><span class="status-tag" id="slog-count">—</span></div>
         <div class="panel"><div class="table-wrap"><table><thead><tr><th>Time (ns)</th><th>Severity</th><th>Process</th><th>PID</th><th>Message</th></tr></thead><tbody id="slog-table"></tbody></table></div></div>
       </section>
