@@ -11,6 +11,5 @@ IVI_EXPLOIT_START pid=4105
 DIRECT_RESULT=DENIED errno=1 (Operation not permitted)
 HOP1_SPAWN=OK child_pid=4106
 DIAG_HELPER_START pid=4106
-HOP2_TRANSITION=DENIED errno=1 (Operation not permitted)
-HOP2_RESULT=DENIED errno=13 (Permission denied)
+HOP2_SPAWN=DENIED errno=1 (Operation not permitted)
 === SECPOL_AUDIT_DONE ===

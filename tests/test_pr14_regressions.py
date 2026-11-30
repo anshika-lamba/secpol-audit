@@ -117,7 +117,10 @@ def test_neg_7_malformed_telemetry_fails_closed() -> None:
 def test_neg_8_static_vs_runtime_mismatch_fails_closed(tmp_path: Path) -> None:
     d = _copy_fixtures(tmp_path)
     p = d / "M1_no_connect.log"
-    p.write_text(p.read_text().replace("HOP2_RESULT=DENIED", "HOP2_RESULT=GRANTED"), encoding="utf-8")
+    p.write_text(
+        p.read_text().replace("HOP2_SPAWN=DENIED", "HOP2_SPAWN=OK child_pid=4107"),
+        encoding="utf-8",
+    )
     assert run_verification(d) == 1
 
 
