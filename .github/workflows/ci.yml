@@ -215,7 +215,7 @@ jobs:
           assert "OBSERVED_AND_CORRELATED" in page
           assert "SYSCALL_ONLY_UNOBSERVABLE" in page
           assert "STATIC_ONLY" in page
-          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", page, re.S | re.I)
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", page, re.S | re.I)
           assert scripts, "No inline Blast Explorer script found"
           for i, script in enumerate(scripts):
               path = Path(f"/tmp/secpol-blast-{i}.js")
