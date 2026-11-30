@@ -100,7 +100,7 @@ This sequence makes the policy-edge probes and process-lineage evidence separate
 
 ## Verification available in the repository
 
-- `pytest -q`: 321 host regression tests passed in the latest main-branch CI run on both Python 3.10 and 3.12.
+- `pytest -q`: the full host regression suite is run in CI on both Python 3.10 and 3.12. The exact test count is intentionally not hard-coded here because the suite evolves.
 - `make verify-offline`: replays the committed QNX evidence against the expected results.
 - `make verify-fixtures`: exercises the verifier against synthetic fixture logs; fixtures are labelled as fixtures and are not promoted to live QNX captures.
 - Fixed-policy CLI smoke check: `PASS` with zero findings; `secpolcompile` was skipped because QNX SDP 8.0 is not installed in the local review environment.

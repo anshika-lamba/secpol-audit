@@ -57,7 +57,7 @@ If given more time, use this order:
 
 - [Repository and source](https://github.com/anshika-lamba/secpol-audit)
 - [QEMU sentry workflow](https://github.com/anshika-lamba/secpol-audit/actions/workflows/qemu-sentry.yml)
-- [Fresh QEMU run #34](https://github.com/anshika-lamba/secpol-audit/actions/runs/46261359036)
+- [Successful live QNX 8.0 QEMU run #35](https://github.com/anshika-lamba/secpol-audit/actions/runs/46389541219) — includes M3-FIX boot validation, sentry, Blast, ADAS, secpolgenerate capture, and provenance artifacts.
 - [Signed manifest attestation](https://github.com/anshika-lamba/secpol-audit/attestations/73687208)
 - [Submission narrative](SUBMISSION.md)
 - [Product overview](https://anshika-lamba.github.io/secpol-audit/)
