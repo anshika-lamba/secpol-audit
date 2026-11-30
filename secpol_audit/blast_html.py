@@ -558,7 +558,7 @@ def render_blast_html(
     .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
     .workspace {{ grid-template-columns: 1fr; }}
   }}
-  :root {
+  :root {{
     color-scheme: dark;
     --bg: #080b0e;
     --surface: #10171c;
@@ -578,18 +578,18 @@ def render_blast_html(
     --slate-bg: rgba(113,129,123,.12);
     --sans: Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
     --mono: ui-monospace,SFMono-Regular,Consolas,monospace;
-  }
-  .topbar { background:rgba(8,11,14,.96); padding:10px clamp(16px,3vw,36px); min-height:66px; }
-  .brand-dot { background:var(--emerald); box-shadow:0 0 0 4px rgba(199,238,120,.1); }
-  .product-nav { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
-  .product-nav a { color:var(--text-muted); font-size:11px; text-decoration:none; padding:7px 9px; border:1px solid transparent; border-radius:7px; white-space:nowrap; }
-  .product-nav a:hover,.product-nav a:focus-visible { color:var(--emerald); border-color:var(--border); background:var(--surface-2); outline:none; }
-  .scenario-row { display:flex; align-items:center; gap:7px; flex-wrap:wrap; padding:10px 14px; border-bottom:1px solid var(--border); }
-  .scenario-pill { border:1px solid var(--border); background:var(--bg); color:var(--text-muted); border-radius:7px; padding:6px 10px; font:11px var(--sans); cursor:pointer; }
-  .scenario-pill.active { border-color:rgba(199,238,120,.35); background:rgba(199,238,120,.08); color:var(--emerald); }
-  .scenario-label { color:var(--text-dim); font:10px var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-right:3px; }
-  button:focus-visible,a:focus-visible { outline:2px solid var(--emerald); outline-offset:3px; }
-  @media(max-width:760px) { .topbar { align-items:flex-start; } .product-nav { width:100%; } .shell { padding:14px 12px 24px; } .kpi-grid { gap:8px; } .kpi-value { font-size:19px; } .radar-wrap { min-height:320px; padding:4px; } }
+  }}
+  .topbar {{ background:rgba(8,11,14,.96); padding:10px clamp(16px,3vw,36px); min-height:66px; }}
+  .brand-dot {{ background:var(--emerald); box-shadow:0 0 0 4px rgba(199,238,120,.1); }}
+  .product-nav {{ display:flex; align-items:center; gap:5px; flex-wrap:wrap; }}
+  .product-nav a {{ color:var(--text-muted); font-size:11px; text-decoration:none; padding:7px 9px; border:1px solid transparent; border-radius:7px; white-space:nowrap; }}
+  .product-nav a:hover,.product-nav a:focus-visible {{ color:var(--emerald); border-color:var(--border); background:var(--surface-2); outline:none; }}
+  .scenario-row {{ display:flex; align-items:center; gap:7px; flex-wrap:wrap; padding:10px 14px; border-bottom:1px solid var(--border); }}
+  .scenario-pill {{ border:1px solid var(--border); background:var(--bg); color:var(--text-muted); border-radius:7px; padding:6px 10px; font:11px var(--sans); cursor:pointer; }}
+  .scenario-pill.active {{ border-color:rgba(199,238,120,.35); background:rgba(199,238,120,.08); color:var(--emerald); }}
+  .scenario-label {{ color:var(--text-dim); font:10px var(--mono); letter-spacing:.08em; text-transform:uppercase; margin-right:3px; }}
+  button:focus-visible,a:focus-visible {{ outline:2px solid var(--emerald); outline-offset:3px; }}
+  @media(max-width:760px) {{ .topbar {{ align-items:flex-start; }} .product-nav {{ width:100%; }} .shell {{ padding:14px 12px 24px; }} .kpi-grid {{ gap:8px; }} .kpi-value {{ font-size:19px; }} .radar-wrap {{ min-height:320px; padding:4px; }} }}
 
 </style>
 </head>
