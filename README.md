@@ -50,12 +50,14 @@ The repository includes committed QNX Neutrino 8.0 captures produced under **QEM
 ivi_ui_t  --settypeid-->  diag_helper_t  --settypeid-->  can_hal_t
 ```
 
-In the vulnerable M3 run, the lineage records show both transitions succeeding and the second hop reaching the `can_ctrl` resource. In the hardened M0 run, the first transition is denied, so the second hop is not reached.
+In the separate M3 sentry lineage capture, [`evidence/qemu_logs/M3_sentry_escalate.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M3_sentry_escalate.log), `LINEAGE_HOP1` records parent PID `16388` → child PID `20485`; `LINEAGE_HOP2` records parent PID `20485` → child PID `20486`; and the log records `HOP2_RESULT=GRANTED`. The corresponding M0 sentry capture, [`evidence/qemu_logs/M0_sentry_clean.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M0_sentry_clean.log), records the first transition denied with `EPERM` and `child_pid=-1`.
+
+The two per-edge receipts displayed in the Blast overview come from a different capture, [`evidence/blast/M3_blast_escalate.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/blast/M3_blast_escalate.log). They are independent probes from PIDs `16388` and `28676`: they show that each edge is permitted when probed separately, but they are not the parent-child lineage evidence. The two capture sets are complementary and must not be conflated.
 
 | Capture | Probes completed | Kernel-correlated | Dropped events | Mismatches | Result |
 | --- | ---: | ---: | ---: | ---: | --- |
-| M3 vulnerable, two-hop model | 12 / 12 | 12 | 0 | 0 | `COMPLETE` |
-| M0 remediated, two-hop model | 12 / 12 | 12 | 0 | 0 | `COMPLETE` |
+| M3 Blast, independent edge probes | 12 / 12 | 12 | 0 | 0 | `COMPLETE` |
+| M0 Blast, independent edge schedule | 12 / 12 | 12 | 0 | 0 | `COMPLETE` |
 | 12-type ADAS policy model, vulnerable | 16 / 16 | 16 | 0 | 0 | `COMPLETE` |
 | 12-type ADAS policy model, fixed | 16 / 16 | 16 | 0 | 0 | `COMPLETE` |
 
