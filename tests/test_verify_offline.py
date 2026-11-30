@@ -53,7 +53,7 @@ def test_replay_rejects_missing_first_hop_probe(tmp_path: Path) -> None:
     assert run_verification(logs) == 1
 
 
-def test_replay_rejects_wrong_intermediate_transition(tmp_path: Path) -> None:
+def test_replay_rejects_wrong_second_hop_spawn_verdict(tmp_path: Path) -> None:
     logs = _copy_fixtures(tmp_path)
     path = logs / "M1_no_connect.log"
     path.write_text(
