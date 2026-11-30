@@ -13,8 +13,6 @@ The problem is compositional: a policy can look reasonable one rule at a time wh
 - **[Standalone Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html)** — origin-relative graph view with a selectable evidence matrix and raw probe/kernel records.
 - **[Hands-on QNX 8.0 Codelab](https://anshika-lamba.github.io/secpol-audit/codelab/)** — build, probe, observe, audit, remediate, and verify a resource-manager policy.
 - **[Submission narrative](docs/SUBMISSION.md)** — problem, contribution, demonstration, evidence, verification, and limitations.
-- **[Three-minute judge demo runbook](https://anshika-lamba.github.io/secpol-audit/judge-demo.html)** — styled, mobile-friendly timed walkthrough, spoken script, Q&A answers, backup evidence, and wording guardrails. The Markdown source remains available at [`docs/JUDGE_DEMO.md`](docs/JUDGE_DEMO.md).
-- **[Offline judge evidence bundle workflow](.github/workflows/judge-demo-bundle.yml)** — manually package the overview, workbench, codelab, raw QEMU captures, and SHA-256 checksums as a downloadable GitHub Actions artifact.
 - **[Design system and accessibility notes](docs/DESIGN_SYSTEM.md)** — product art direction, spatial topology enhancement, responsive behavior, reduced-motion fallback, and frontend verification.
 - **[Build parser scope and trust boundaries](docs/BUILD_PARSER_SCOPE.md)** — mkifs include expansion, startup-command classification, workspace confinement, and explicit static-analysis limitations.
 
