@@ -48,6 +48,32 @@ def _env(name: str) -> str | None:
     return value or None
 
 
+def _artifact_files(root: Path, suffix: str, *, recursive: bool) -> list[Path]:
+    """Return regular artifacts while rejecting symlinked inputs.
+
+    A provenance receipt must not silently hash bytes outside its declared
+    evidence, policy, or image directory through a symlink.
+    """
+    if root.is_symlink():
+        raise ValueError(f"Refusing symlinked provenance input directory: {root}")
+    if not root.is_dir():
+        return []
+
+    resolved_root = root.resolve(strict=True)
+    candidates = root.rglob("*") if recursive else root.glob("*")
+    artifacts: list[Path] = []
+    for path in sorted(candidates):
+        if path.is_symlink():
+            raise ValueError(f"Refusing symlink in provenance input tree: {path}")
+        if not path.is_file() or not path.name.endswith(suffix):
+            continue
+        resolved_path = path.resolve(strict=True)
+        if not resolved_path.is_relative_to(resolved_root):
+            raise ValueError(f"Provenance input escapes declared directory: {path}")
+        artifacts.append(path)
+    return artifacts
+
+
 def build_manifest(
     *,
     evidence_dir: Path | None = None,
@@ -60,22 +86,19 @@ def build_manifest(
     img_dir = images_dir or (REPO_ROOT / "qnx_demo" / "build")
 
     raw_logs: dict[str, str] = {}
-    if ev_dir.is_dir():
-        for path in sorted(ev_dir.rglob("*.log")):
-            raw_logs[path.relative_to(ev_dir).as_posix()] = _sha256_file(path)
+    for path in _artifact_files(ev_dir, ".log", recursive=True):
+        raw_logs[path.relative_to(ev_dir).as_posix()] = _sha256_file(path)
 
     policies: dict[str, str] = {}
-    if pol_dir.is_dir():
-        for path in sorted(pol_dir.glob("*.secpol")):
-            policies[path.name] = _sha256_file(path)
+    for path in _artifact_files(pol_dir, ".secpol", recursive=False):
+        policies[path.name] = _sha256_file(path)
 
     images: dict[str, str] = {}
     compiled_policies: dict[str, str] = {}
-    if img_dir.is_dir():
-        for path in sorted(img_dir.rglob("*.ifs")):
-            images[path.relative_to(img_dir).as_posix()] = _sha256_file(path)
-        for path in sorted(img_dir.rglob("*.secpol.bin")):
-            compiled_policies[path.relative_to(img_dir).as_posix()] = _sha256_file(path)
+    for path in _artifact_files(img_dir, ".ifs", recursive=True):
+        images[path.relative_to(img_dir).as_posix()] = _sha256_file(path)
+    for path in _artifact_files(img_dir, ".secpol.bin", recursive=True):
+        compiled_policies[path.relative_to(img_dir).as_posix()] = _sha256_file(path)
 
     repository = _env("GITHUB_REPOSITORY")
     run_id = _env("GITHUB_RUN_ID")
