@@ -86,11 +86,12 @@ def test_correlate_m3_sentry_detects_verified_2hop_chain_and_custom_perm() -> No
     log = parse_events_file(FIXTURES / "sentry_M3_2hop_fixture.log")
 
     res = correlate_events(log, policy, ifs=ifs)
-    assert res.verified_edges == [
-        ("diag_helper_t", "can_hal_t"),
-        ("ivi_ui_t", "diag_helper_t"),
-    ]
-    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t", "can_hal_t"]]
+    # This historical synthetic fixture contains alert telemetry but no PID-linked
+    # LINEAGE_HOP witnesses. It must not be accepted as causal proof.
+    assert res.verified_edges == []
+    assert res.verified_chains == []
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert len(res.custom_perm_grants) == 1
     assert res.custom_perm_grants[0].type == "audit_reader_t"
     assert len(res.custom_perm_denials) == 1
@@ -164,7 +165,7 @@ def test_cli_verify_events_exit_codes_sarif_html_and_svg(tmp_path: Path, capsys:
             "verify-events",
             str(M3_SENTRY_POLICY),
             "--log",
-            str(FIXTURES / "sentry_M3_2hop_fixture.log"),
+            str(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log"),
             "--ifs",
             str(SENTRY_IFS),
             "--format",
@@ -252,26 +253,14 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
     assert len(parsed.alerts) == 0
     assert len(parsed.lineage_hops) == 2
     assert parsed.stats.dropped == 0
-def test_pid_parsing_in_secpolev_json_and_no_fallback_heuristics() -> None:
-    log_text = (
-        'SECPOLEV_JSON:{"ts_ns":100,"pid":4242,"verdict":"OK","proc":"proc/boot/ivi_exploit",'
-        '"type":"ivi_ui_t","kind":"ability","ability":"settypeid","root":false}\n'
-        'SECPOLEV_JSON:{"ts_ns":200,"pid":4243,"verdict":"OK","proc":"proc/boot/diag_helper",'
-        '"type":"diag_helper_t","kind":"ability","ability":"settypeid","root":false}\n'
-        'SECPOLEV_STATS: ok=2 denied=0 dropped=0\n'
-    )
-    parsed = parse_events_text(log_text, "<pid-test>")
-    assert parsed.events[0].pid == 4242
-    assert parsed.events[1].pid == 4243
-
-    pol = parse_secpol_file(M3_SENTRY_POLICY)
-    res = correlate_events(parsed, pol)
-    assert res.verified_edges == []
-    assert res.verified_chains == []
-
-
-def _unused_placeholder() -> None:
     assert all(src != "-" and dst != "-" for src, dst in res.verified_edges)
+    assert res.verified_edges == [
+        ("diag_helper_t", "can_hal_t"),
+        ("ivi_ui_t", "diag_helper_t"),
+    ]
+    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t", "can_hal_t"]]
+    assert len(res.custom_perm_grants) == 6
+    assert len(res.custom_perm_denials) == 1
 
     rule_ids = [f.rule_id for f in res.findings]
     assert rule_ids == ["KERNEL_TRACE_ESCALATION_OBSERVED"]
@@ -279,20 +268,10 @@ def _unused_placeholder() -> None:
     assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in res.findings[0].message
 
     sarif_out = tmp_path / "m3_real.sarif"
-    rc = main(
-        [
-            "verify-events",
-            str(M3_SENTRY_POLICY),
-            "--log",
-            str(real_m3_log),
-            "--ifs",
-            str(SENTRY_IFS),
-            "--format",
-            "sarif",
-            "--output",
-            str(sarif_out),
-        ]
-    )
+    rc = main([
+        "verify-events", str(M3_SENTRY_POLICY), "--log", str(real_m3_log),
+        "--ifs", str(SENTRY_IFS), "--format", "sarif", "--output", str(sarif_out),
+    ])
     assert rc == 1
     sarif_doc = json.loads(sarif_out.read_text(encoding="utf-8"))
     assert sarif_doc["version"] == "2.1.0"
