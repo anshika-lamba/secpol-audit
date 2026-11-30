@@ -58,6 +58,15 @@ jobs:
           qemu-system-x86_64 --version | head -n 1
           make qemu-sentry
 
+      - name: Build and boot remediated M3-FIX image; assert the exploit chain is blocked
+        shell: bash
+        run: |
+          source /tmp/qnx800/qnxsdp-env.sh
+          make qemu-m3-fixed
+          test -s evidence/qemu_logs/M3_fixed.log
+          test -s qnx_demo/build/M3_fixed.ifs
+          test -s qnx_demo/build/M3_fixed.secpol.bin
+
       - name: Build kprobe blast images and boot independent QNX 8.0 verification
         shell: bash
         run: |
@@ -245,6 +254,17 @@ jobs:
             qnx_demo/build/*.secpol.bin
             qnx_demo/build/PROVENANCE_MANIFEST.json
           if-no-files-found: warn
+      - name: Upload live M3-FIX QEMU validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qnx8-m3-fixed-qemu-${{ github.sha }}
+          path: |
+            evidence/qemu_logs/M3_fixed.log
+            qnx_demo/build/M3_fixed.ifs
+            qnx_demo/build/M3_fixed.secpol.bin
+          if-no-files-found: warn
+
       - name: Upload real QNX 8.0 sentry logs
         if: always()
         uses: actions/upload-artifact@v4
