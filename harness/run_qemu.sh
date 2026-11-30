@@ -49,6 +49,13 @@ IFS_IMAGE="${POSITIONAL[0]}"
 OUTPUT_LOG="${POSITIONAL[1]}"
 TIMEOUT_SEC="${POSITIONAL[2]:-45}"
 
+# GNU timeout treats a duration of 0 as "disable the timeout". Reject zero,
+# non-integers, and excessive values so a typo cannot leave QEMU unbounded.
+if [[ ! "$TIMEOUT_SEC" =~ ^[0-9]+$ ]] || [[ "${#TIMEOUT_SEC}" -gt 5 ]] || (( 10#$TIMEOUT_SEC < 1 || 10#$TIMEOUT_SEC > 86400 )); then
+    echo "ERROR: timeout_seconds must be an integer from 1 to 86400 (got '$TIMEOUT_SEC')" >&2
+    exit 2
+fi
+
 if ! command -v qemu-system-x86_64 >/dev/null 2>&1; then
     echo "ERROR: qemu-system-x86_64 not found on PATH. Install QEMU to run live QNX 8.0 target verification." >&2
     exit 2
