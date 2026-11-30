@@ -86,6 +86,43 @@ def _summarize_prediction(spec: MutantSpec) -> tuple[str, bool, bool]:
     return "PASS (0 chains, 0 wiring errors)", False, False
 
 
+# The replay contract checks the complete probe sequence, not only the final
+# escalation bit. Missing intermediate telemetry must never be treated as a
+# successful denial: a truncated log can otherwise look like a safe run.
+EXPECTED_PROBES: dict[str, dict[str, str | None]] = {
+    "M0_clean": {
+        "direct_result": "DENIED",
+        "hop1_spawn": "DENIED",
+        "hop2_transition": None,
+        "hop2_result": None,
+    },
+    "M1_no_connect": {
+        "direct_result": "DENIED",
+        "hop1_spawn": "OK",
+        "hop2_transition": "DENIED",
+        "hop2_result": "DENIED",
+    },
+    "M2_untyped_server": {
+        "direct_result": "DENIED",
+        "hop1_spawn": "DENIED",
+        "hop2_transition": None,
+        "hop2_result": None,
+    },
+    "M3_2hop_escalate": {
+        "direct_result": "DENIED",
+        "hop1_spawn": "OK",
+        "hop2_transition": "OK",
+        "hop2_result": "GRANTED",
+    },
+    "M3_fixed": {
+        "direct_result": "DENIED",
+        "hop1_spawn": "DENIED",
+        "hop2_transition": None,
+        "hop2_result": None,
+    },
+}
+
+
 def _check_agreement(
     spec: MutantSpec,
     obs: SerialObservation,
@@ -104,6 +141,8 @@ def _check_agreement(
         parts.append(f"direct={obs.direct_result}")
     if obs.hop1_spawn:
         parts.append(f"hop1={obs.hop1_spawn}")
+    if obs.hop2_transition:
+        parts.append(f"hop2_transition={obs.hop2_transition}")
     if obs.hop2_result:
         parts.append(f"hop2={obs.hop2_result}")
     elif obs.hop2_spawn:
@@ -112,8 +151,21 @@ def _check_agreement(
         parts.append("pidin=UNTYPED")
     observed_str = ", ".join(parts) or "no telemetry"
 
+    expected = EXPECTED_PROBES.get(spec.name)
+    probe_sequence_matches = expected is not None and all(
+        getattr(obs, field) == value for field, value in expected.items()
+    )
+    # A scenario that should stop before hop 2 must not contain later-hop
+    # telemetry. This catches contradictory/truncated or mixed-run captures.
+    if expected is not None and expected["hop2_transition"] is None:
+        probe_sequence_matches = probe_sequence_matches and all(
+            getattr(obs, field) is None
+            for field in ("hop2_spawn", "hop2_probe_pid", "hop2_transition", "hop2_result")
+        )
+
     agrees = (
-        (observed_escalation == expects_escalation)
+        probe_sequence_matches
+        and (observed_escalation == expects_escalation)
         and (observed_untyped == expects_untyped)
         and bool(obs.completed)
         and (obs.mutant == spec.name)
