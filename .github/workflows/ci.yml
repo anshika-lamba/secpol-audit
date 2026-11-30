@@ -259,6 +259,7 @@ jobs:
         run: |
           pip install -e ".[web]"
           python harness/generate_dashboard.py
+          python harness/generate_blast_explorer.py
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
