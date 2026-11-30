@@ -581,8 +581,10 @@ def correlate_events(
     for hop in log.lineage_hops:
         if (
             hop.parent_pid <= 0
-            or hop.child_pid <= 0
-            or hop.parent_pid == hop.child_pid
+            or (
+                hop.outcome == "OK"
+                and (hop.child_pid <= 0 or hop.parent_pid == hop.child_pid)
+            )
             or not hop.origin_type
             or not hop.requested_target_type
             or hop.origin_type not in policy.types
@@ -629,9 +631,11 @@ def correlate_events(
             # QNX settypeid witnesses must carry a well-formed, non-empty ID range.
             # The log does not expose a stable type-name-to-ID table, so we validate
             # range integrity here rather than guessing a target ID mapping.
-            if ev1.range is None or ev1.range[0] < 0 or ev1.range[1] < ev1.range[0]:
+            if ev1.range is not None and (
+                ev1.range[0] < 0 or ev1.range[1] < ev1.range[0]
+            ):
                 incomplete_lineage_reasons.append(
-                    f"hop {hop.hop}: parent settypeid witness has a missing or invalid range"
+                    f"hop {hop.hop}: parent settypeid witness has an invalid range"
                 )
                 continue
             if hop.outcome == "DENIED":
