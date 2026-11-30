@@ -203,12 +203,15 @@ jobs:
           QNX_SDP_VERSION: QNX SDP 8.0 baseline (patch level not independently reported)
         run: |
           source /tmp/qnx800/qnxsdp-env.sh
+          # Keep the fresh M3-FIX serial capture inside the manifest's evidence tree.
+          cp evidence/qemu_logs/M3_fixed.log qnx_demo/build/M3_fixed.log
+          test -s qnx_demo/build/M3_fixed.log
           python3 harness/generate_manifest.py \
             --out qnx_demo/build/PROVENANCE_MANIFEST.json \
             --evidence-dir qnx_demo/build \
             --policies-dir qnx_demo/mutants \
             --images-dir qnx_demo/build \
-            --build-command "make qemu-sentry qemu-blast qemu-adas-blast secpolgen-image"
+            --build-command "make qemu-sentry qemu-m3-fixed qemu-blast qemu-adas-blast secpolgen-image"
           python3 - <<'PY'
           import json
           import os
@@ -230,6 +233,9 @@ jobs:
               values = doc[key]
               assert values, f"No {key} entries were recorded"
               assert all(len(value) == 64 for value in values.values()), f"Malformed SHA-256 in {key}"
+          assert "M3_fixed.log" in doc["evidence_logs_sha256"], "Fresh M3-FIX QEMU log missing from provenance receipt"
+          assert "M3_fixed.ifs" in doc["images_sha256"], "Fresh M3-FIX IFS missing from provenance receipt"
+          assert "M3_fixed.secpol.bin" in doc["compiled_policies_sha256"], "Fresh M3-FIX compiled policy missing from provenance receipt"
           print(
               "Provenance receipt verified: "
               f"{len(doc['images_sha256'])} images, "
