@@ -369,7 +369,9 @@ def test_legacy_verifier_rejects_contradictory_parent_verdicts() -> None:
     res = correlate_events(contradictory, policy, ifs=parse_ifs_file(SENTRY_IFS))
     assert res.verified_chains == []
     assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
-    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_CONTRADICTED" for f in res.findings)
+    assert res.verification_state == "CONTRADICTED"
+    assert res.to_dict()["summary"]["verification_state"] == "CONTRADICTED"
 
 
 def test_legacy_verifier_rejects_invalid_settypeid_range() -> None:
@@ -417,3 +419,85 @@ def test_legacy_verifier_requires_each_hop_to_follow_previous_child_witness() ->
     assert res.verified_chains == []
     assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+
+
+def test_legacy_verifier_reports_lineage_outcome_mismatch_as_contradicted() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    first = parsed.lineage_hops[0]
+    mismatched = replace(
+        parsed,
+        lineage_hops=[
+            replace(hop, outcome="DENIED", errno=13) if hop.hop == first.hop else hop
+            for hop in parsed.lineage_hops
+        ],
+    )
+    res = correlate_events(mismatched, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verification_state == "CONTRADICTED"
+    contradiction = [f for f in res.findings if f.rule_id == "KERNEL_TRACE_CONTRADICTED"]
+    assert len(contradiction) == 1
+    assert contradiction[0].severity == Severity.ERROR
+    assert "LINEAGE_HOP reports DENIED" in contradiction[0].message
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+
+
+def test_legacy_verifier_distinguishes_same_verdict_ambiguity_from_contradiction() -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    parent = next(
+        ev for ev in parsed.events
+        if ev.pid == parsed.lineage_hops[0].parent_pid
+        and ev.type == parsed.lineage_hops[0].origin_type
+        and ev.kind == "ability" and ev.ability == "settypeid"
+        and ev.verdict == "OK"
+    )
+    ambiguous = replace(parsed, events=[*parsed.events, replace(parent, line=parent.line + 1000)])
+    res = correlate_events(ambiguous, policy, ifs=parse_ifs_file(SENTRY_IFS))
+    assert res.verification_state == "INCOMPLETE"
+    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
+    assert not any(f.rule_id == "KERNEL_TRACE_CONTRADICTED" for f in res.findings)
+
+
+def test_cli_verify_events_prints_contradicted_state(tmp_path: Path, capsys) -> None:
+    policy = parse_secpol_file(M3_SENTRY_POLICY)
+    parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
+    first = parsed.lineage_hops[0]
+    changed = replace(
+        parsed,
+        lineage_hops=[
+            replace(hop, outcome="DENIED", errno=13) if hop.hop == first.hop else hop
+            for hop in parsed.lineage_hops
+        ],
+    )
+    # Serialize a minimal faithful event log with one contradictory hop and the
+    # original event witnesses; parser output is then exercised through the CLI.
+    records = []
+    for ev in changed.events:
+        records.append("SECPOLEV_JSON:" + json.dumps({
+            "ts_ns": ev.ts_ns, "pid": ev.pid, "verdict": ev.verdict,
+            "proc": ev.proc, "type": ev.type, "kind": ev.kind,
+            "ability": ev.ability, "root": ev.root,
+            "range": list(ev.range) if ev.range is not None else None,
+            "path": ev.path, "status": ev.status, "class": ev.class_name,
+            "perm": ev.perm, "obj_type": ev.obj_type,
+        }))
+    for hop in changed.lineage_hops:
+        records.append(
+            f"LINEAGE_HOP{hop.hop}:" + json.dumps({
+                "parent_pid": hop.parent_pid, "child_pid": hop.child_pid,
+                "origin_type": hop.origin_type,
+                "requested_target_type": hop.requested_target_type,
+                "outcome": hop.outcome, "errno": hop.errno,
+            })
+        )
+    records.append("SECPOLEV_STATS: ok=1 denied=1 dropped=0")
+    log_path = tmp_path / "contradicted.log"
+    log_path.write_text("\\n".join(records) + "\\n", encoding="utf-8")
+    rc = main([
+        "verify-events", str(M3_SENTRY_POLICY), "--log", str(log_path),
+        "--ifs", str(SENTRY_IFS),
+    ])
+    output = capsys.readouterr().out
+    assert rc == 1
+    assert "Verification state: CONTRADICTED" in output
+    assert "KERNEL_TRACE_CONTRADICTED" in output
