@@ -128,6 +128,26 @@ EXPECTED_PROBES: dict[str, dict[str, str | None]] = {
 }
 
 
+def _probe_record_integrity(raw_text: str, spec: MutantSpec) -> list[str]:
+    """Reject duplicate, missing, or unexpected probe records before replay."""
+    expected = EXPECTED_PROBES[spec.name]
+    expected_counts = {
+        "DIRECT_RESULT=": 1,
+        "HOP1_SPAWN=": 1,
+        "HOP2_SPAWN=": int(expected["hop2_spawn"] is not None),
+        "HOP2_TRANSITION=": int(expected["hop2_transition"] is not None),
+        "HOP2_RESULT=": int(expected["hop2_result"] is not None),
+        "SECPOL_AUDIT_MUTANT=": 1,
+        "=== SECPOL_AUDIT_DONE ===": 1,
+    }
+    failures = []
+    for marker, wanted in expected_counts.items():
+        observed = raw_text.count(marker)
+        if observed != wanted:
+            failures.append(f"{marker.rstrip('= ')} count {observed}; expected {wanted}")
+    return failures
+
+
 def _check_agreement(
     spec: MutantSpec,
     obs: SerialObservation,
@@ -198,6 +218,12 @@ def run_verification(log_dir: Path, *, allow_missing: bool = False) -> int:
             expects_escalation=exp_esc,
             expects_untyped=exp_untyped,
         )
+        record_failures = _probe_record_integrity(raw_text, spec)
+        if record_failures:
+            agrees = False
+            obs_text += ", RECORD_INTEGRITY_ERROR"
+            for failure in record_failures:
+                print(f"  {spec.name}: {failure}")
         # Fail closed on nonzero dropped events or INCONCLUSIVE/EEXIST probes if present
         if "SECPOLEV_STATS:" in raw_text or "KPROBE_JSON:" in raw_text:
             from secpol_audit.blast import parse_blast_log_text
