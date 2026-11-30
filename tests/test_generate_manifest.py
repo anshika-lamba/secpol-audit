@@ -103,10 +103,16 @@ def test_manifest_does_not_infer_qnx_version_or_workflow_identity(tmp_path, monk
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr(generate_manifest, "_cmd_output", lambda command: "git-or-tool-output")
 
+    evidence = tmp_path / "empty-evidence"
+    policies = tmp_path / "empty-policies"
+    images = tmp_path / "empty-images"
+    evidence.mkdir()
+    policies.mkdir()
+    images.mkdir()
     manifest = generate_manifest.build_manifest(
-        evidence_dir=tmp_path / "missing-evidence",
-        policies_dir=tmp_path / "missing-policies",
-        images_dir=tmp_path / "missing-images",
+        evidence_dir=evidence,
+        policies_dir=policies,
+        images_dir=images,
     )
 
     assert manifest["capture"]["kind"] == "unspecified"
@@ -181,4 +187,36 @@ def test_manifest_rejects_symlinked_input_directory(tmp_path, monkeypatch):
             evidence_dir=linked_evidence,
             policies_dir=tmp_path / "missing-policies",
             images_dir=tmp_path / "missing-images",
+        )
+
+
+@pytest.mark.parametrize("missing_root", ("evidence", "policies", "images"))
+def test_manifest_rejects_missing_input_directory(tmp_path, monkeypatch, missing_root):
+    roots = {name: tmp_path / name for name in ("evidence", "policies", "images")}
+    for name, root in roots.items():
+        if name != missing_root:
+            root.mkdir()
+    monkeypatch.setattr(generate_manifest, "_cmd_output", lambda command: "tool-version")
+    with pytest.raises(FileNotFoundError, match="Missing provenance input directory"):
+        generate_manifest.build_manifest(
+            evidence_dir=roots["evidence"],
+            policies_dir=roots["policies"],
+            images_dir=roots["images"],
+        )
+
+
+@pytest.mark.parametrize("not_directory", ("evidence", "policies", "images"))
+def test_manifest_rejects_non_directory_input_path(tmp_path, monkeypatch, not_directory):
+    roots = {name: tmp_path / name for name in ("evidence", "policies", "images")}
+    for name, root in roots.items():
+        if name == not_directory:
+            root.write_text("not a directory", encoding="utf-8")
+        else:
+            root.mkdir()
+    monkeypatch.setattr(generate_manifest, "_cmd_output", lambda command: "tool-version")
+    with pytest.raises(ValueError, match="not a directory"):
+        generate_manifest.build_manifest(
+            evidence_dir=roots["evidence"],
+            policies_dir=roots["policies"],
+            images_dir=roots["images"],
         )

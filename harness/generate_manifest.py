@@ -56,8 +56,10 @@ def _artifact_files(root: Path, suffix: str, *, recursive: bool) -> list[Path]:
     """
     if root.is_symlink():
         raise ValueError(f"Refusing symlinked provenance input directory: {root}")
+    if not root.exists():
+        raise FileNotFoundError(f"Missing provenance input directory: {root}")
     if not root.is_dir():
-        return []
+        raise ValueError(f"Provenance input path is not a directory: {root}")
 
     resolved_root = root.resolve(strict=True)
     candidates = root.rglob("*") if recursive else root.glob("*")
