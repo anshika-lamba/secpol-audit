@@ -680,9 +680,18 @@ def correlate_events(
         if all_hops_verified and len(ep_pairs) >= 2 and all(p in pid_verified_hops for p in ep_pairs):
             causal_ok = True
             for i in range(len(ep_pairs) - 1):
-                h_prev, ev1_prev, _ = pid_verified_hops[ep_pairs[i]]
-                h_next, ev1_next, _ = pid_verified_hops[ep_pairs[i + 1]]
-                if h_next.parent_pid != h_prev.child_pid or ev1_next.ts_ns < ev1_prev.ts_ns:
+                h_prev, _ev1_prev, ev2_prev = pid_verified_hops[ep_pairs[i]]
+                h_next, ev1_next, _ev2_next = pid_verified_hops[ep_pairs[i + 1]]
+                if h_next.parent_pid != h_prev.child_pid:
+                    incomplete_lineage_reasons.append(
+                        f"chain {ep.chain_str()}: hop {h_next.hop} parent PID does not match prior child PID"
+                    )
+                    causal_ok = False
+                    break
+                if ev1_next.ts_ns < ev2_prev.ts_ns:
+                    incomplete_lineage_reasons.append(
+                        f"chain {ep.chain_str()}: hop {h_next.hop} starts before the prior child-type witness"
+                    )
                     causal_ok = False
                     break
             all_hops_verified = causal_ok
