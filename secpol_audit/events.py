@@ -593,12 +593,21 @@ def correlate_events(
                 and ev.pid == hop.child_pid
                 and ev.type == hop.requested_target_type
             ]
-            if len(ev2_matches) != 1:
+            if not ev2_matches:
                 incomplete_lineage_reasons.append(
-                    f"hop {hop.hop}: expected one child/type witness, found {len(ev2_matches)}"
+                    f"hop {hop.hop}: missing child/type witness for PID {hop.child_pid}"
                 )
                 continue
-            ev2 = ev2_matches[0]
+            # A child can legitimately emit many later events under the same type.
+            # Its first post-transition typed event is the process-type witness.
+            earliest_child_ts = min(ev.ts_ns for ev in ev2_matches)
+            earliest_child = [ev for ev in ev2_matches if ev.ts_ns == earliest_child_ts]
+            if len(earliest_child) != 1:
+                incomplete_lineage_reasons.append(
+                    f"hop {hop.hop}: ambiguous earliest child/type witness ({len(earliest_child)} events)"
+                )
+                continue
+            ev2 = earliest_child[0]
             pair = (hop.origin_type, hop.requested_target_type)
             if pair in static_esc_pairs:
                 verified_edges_set.add(pair)
@@ -677,7 +686,7 @@ def correlate_events(
     for ep in path_result.escalation_paths:
         ep_pairs = [(ep.nodes[i], ep.nodes[i + 1]) for i in range(len(ep.nodes) - 1)]
         verified_count = sum(pair in verified_edges_set for pair in ep_pairs)
-        if 0 < verified_count < len(ep_pairs):
+        if verified_count < len(ep_pairs) and log.lineage_hops:
             incomplete_lineage_reasons.append(
                 f"chain {ep.chain_str()}: verified {verified_count}/{len(ep_pairs)} PID-linked hops"
             )
