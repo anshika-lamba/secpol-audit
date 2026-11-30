@@ -176,14 +176,55 @@ class BuildWitnessChain:
 
         if base_dir is not None:
             bd = Path(base_dir)
+            try:
+                if bd.is_symlink():
+                    raise ValueError("artifact base directory is a symlink")
+                resolved_base = bd.resolve(strict=True)
+                if not resolved_base.is_dir():
+                    raise ValueError("artifact base path is not a directory")
+            except (OSError, ValueError) as exc:
+                errors.append(f"Invalid artifact base directory: {exc}")
+                resolved_base = None
+
             for label, expected in sorted(self.artifacts_sha256.items()):
-                p = bd / label
-                if not p.is_file():
+                # Labels are portable relative paths, never filesystem paths supplied
+                # by an untrusted witness document.
+                candidate = Path(label)
+                if (
+                    not label
+                    or "\\" in label
+                    or candidate.is_absolute()
+                    or any(part in ("", ".", "..") for part in candidate.parts)
+                ):
+                    errors.append(f"Unsafe artifact path label: '{label}'")
+                    continue
+                if resolved_base is None:
+                    continue
+                p = bd / candidate
+                current = bd
+                symlinked = False
+                for part in candidate.parts:
+                    current = current / part
+                    if current.is_symlink():
+                        symlinked = True
+                        break
+                if symlinked:
+                    errors.append(f"Refusing symlinked artifact path for '{label}'")
+                    continue
+                try:
+                    resolved_path = p.resolve(strict=True)
+                    if not resolved_path.is_relative_to(resolved_base):
+                        errors.append(f"Artifact path escapes base directory for '{label}'")
+                        continue
+                except (OSError, RuntimeError):
                     errors.append(f"Missing artifact file for '{label}'")
-                else:
-                    actual = sha256_file(p)
-                    if actual != expected:
-                        errors.append(f"Artifact SHA-256 mismatch for '{label}'")
+                    continue
+                if not resolved_path.is_file():
+                    errors.append(f"Missing artifact file for '{label}'")
+                    continue
+                actual = sha256_file(resolved_path)
+                if actual != expected:
+                    errors.append(f"Artifact SHA-256 mismatch for '{label}'")
         return (len(errors) == 0), errors
 
     def not_ready_reasons(self) -> list[str]:
