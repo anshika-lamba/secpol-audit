@@ -24,6 +24,9 @@ html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); fo
 .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr) 280px; min-height: 100vh; }
 .sidebar { background: var(--panel); border-right: 1px solid var(--border); padding: 18px 14px; display: flex; flex-direction: column; gap: 12px; }
 .side-title { font-weight: 600; font-size: 15px; }
+.product-nav { display:flex; flex-wrap:wrap; gap:7px; padding-bottom:10px; border-bottom:1px solid var(--border); }
+.product-nav a { color:var(--muted); font-size:11px; text-decoration:none; padding:4px 6px; border:1px solid var(--border); border-radius:4px; }
+.product-nav a:hover { color:var(--ink); border-color:var(--accent); }
 .progress-track { height: 6px; background: #1e293b; border-radius: 3px; overflow: hidden; }
 .progress-fill { height: 100%; background: var(--pass); width: 0%; transition: width 0.2s ease; }
 .step-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -60,6 +63,7 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.05em; color: 
 <body>
 <div class="layout">
   <aside class="sidebar" aria-label="Codelab Steps">
+    <nav class="product-nav" aria-label="Product navigation"><a href="../">Overview</a><a href="../workbench.html">Workbench</a><a href="../blast-explorer.html">Blast explorer</a><a href="../technical-brief.html">Technical brief</a></nav>
     <div class="side-title">secpol-audit Codelab</div>
     <div style="font-size:12px;color:var(--muted);">QNX 8.0 Policy to Correlated Runtime Evidence · 30 min</div>
     <div class="progress-track"><div id="prog-fill" class="progress-fill"></div></div>
