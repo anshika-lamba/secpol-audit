@@ -568,34 +568,81 @@ def correlate_events(
     pid_verified_hops: dict[tuple[str, str], tuple[LineageHop, SecpolEvent, SecpolEvent]] = {}
 
     incomplete_lineage_reasons: list[str] = []
+    lineage_shape_valid = True
+    hop_numbers = [hop.hop for hop in log.lineage_hops]
+    if len(hop_numbers) != len(set(hop_numbers)):
+        incomplete_lineage_reasons.append("duplicate LINEAGE_HOP records are ambiguous")
+        lineage_shape_valid = False
+    if hop_numbers != list(range(1, len(hop_numbers) + 1)):
+        incomplete_lineage_reasons.append(
+            f"LINEAGE_HOP records must be ordered and contiguous from 1; found {hop_numbers}"
+        )
+        lineage_shape_valid = False
+    for hop in log.lineage_hops:
+        if (
+            hop.parent_pid <= 0
+            or hop.child_pid <= 0
+            or hop.parent_pid == hop.child_pid
+            or not hop.origin_type
+            or not hop.requested_target_type
+            or hop.origin_type not in policy.types
+            or hop.requested_target_type not in policy.types
+            or hop.outcome not in VALID_VERDICTS
+            or (hop.outcome == "OK" and hop.errno != 0)
+            or (hop.outcome == "DENIED" and hop.errno == 0)
+        ):
+            incomplete_lineage_reasons.append(
+                f"hop {hop.hop}: contradictory or invalid lineage metadata"
+            )
+            lineage_shape_valid = False
+
     if log.alerts and not log.lineage_hops:
         incomplete_lineage_reasons.append(
             "alert telemetry describes a chain but no PID-linked LINEAGE_HOP witnesses are present"
         )
-    for hop in log.lineage_hops:
-        ev1_matches = [
-            ev
-            for ev in log.events
-            if ev.pid == hop.parent_pid
-            and ev.type == hop.origin_type
-            and ev.kind == "ability"
-            and ev.ability == "settypeid"
-            and ev.verdict == hop.outcome
-        ]
-        # Never choose an arbitrary event when the witness is ambiguous.
-        if len(ev1_matches) != 1:
-            incomplete_lineage_reasons.append(
-                f"hop {hop.hop}: expected one parent settypeid witness, found {len(ev1_matches)}"
-            )
-            continue
-        ev1 = ev1_matches[0]
-        if hop.outcome == "OK":
+
+    # A malformed/duplicated hop sequence invalidates the complete lineage proof;
+    # do not salvage a subset of a contradictory chain.
+    if lineage_shape_valid:
+        for hop in log.lineage_hops:
+            parent_matches = [
+                ev
+                for ev in log.events
+                if ev.pid == hop.parent_pid
+                and ev.type == hop.origin_type
+                and ev.kind == "ability"
+                and ev.ability == "settypeid"
+            ]
+            # Count all settypeid attempts, not only the expected verdict: an OK
+            # and a DENIED record for the same operation is contradictory evidence.
+            if len(parent_matches) != 1:
+                incomplete_lineage_reasons.append(
+                    f"hop {hop.hop}: expected one parent settypeid witness, found {len(parent_matches)}"
+                )
+                continue
+            ev1 = parent_matches[0]
+            if ev1.verdict != hop.outcome:
+                incomplete_lineage_reasons.append(
+                    f"hop {hop.hop}: LINEAGE_HOP outcome {hop.outcome} contradicts event verdict {ev1.verdict}"
+                )
+                continue
+            # QNX settypeid witnesses must carry a well-formed, non-empty ID range.
+            # The log does not expose a stable type-name-to-ID table, so we validate
+            # range integrity here rather than guessing a target ID mapping.
+            if ev1.range is None or ev1.range[0] < 0 or ev1.range[1] < ev1.range[0]:
+                incomplete_lineage_reasons.append(
+                    f"hop {hop.hop}: parent settypeid witness has a missing or invalid range"
+                )
+                continue
+            if hop.outcome == "DENIED":
+                continue
             ev2_matches = [
                 ev
                 for ev in log.events
                 if ev.ts_ns >= ev1.ts_ns
                 and ev.pid == hop.child_pid
                 and ev.type == hop.requested_target_type
+                and ev.kind == "ability"
             ]
             if not ev2_matches:
                 incomplete_lineage_reasons.append(
