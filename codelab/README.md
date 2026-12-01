@@ -1,7 +1,7 @@
 # From QNX Security Policy to Runtime Proof: Locking Down and Auditing a Resource Manager
 
 **Estimated time:** 30–45 minutes  
-**Learning outcome:** Build a minimal QNX 8.0 resource manager, lock down its mount point with `secpol_resmgr_attach()`, prove both permitted (`ALLOW`, `errno=0`) and policy-denied (`EACCES`, `errno=13`) attachment, capture PID-attributed `libsecpolev` kernel telemetry (`dropped=0`), audit a two-hop privilege-escalation chain (`ivi_ui_t -> diag_helper_t -> can_hal_t`), remove one rule, reboot, and verify the attack is blocked.
+**Learning outcome:** Inspect and host-compile a minimal resource-manager example; use the separate QNX `kprobe`/`secpol_sentry` harness and its committed QNX 8.0 captures to study attachment decisions and PID-correlated telemetry; audit a two-hop escalation chain; and compare vulnerable and hardened policy evidence. **Important scope boundary:** this current codelab does not yet package and launch `minimal_resmgr` as a service in its QEMU image, and its fixed-policy boot uses the checked-in `fixed.secpol` fixture rather than the output of automated min-cut remediation. Those are tracked implementation gaps, not demonstrated outcomes. See [the source/evidence audit](AUDIT_BASELINE.md).
 
 ---
 
@@ -24,15 +24,15 @@ python3 harness/verify_offline.py
 
 ---
 
-## Step 1 — Build
+## Step 1 — Build (compile exercise; not a booted service)
 
-Compile `codelab/starter/minimal_resmgr.c` with `qcc`:
+On a machine with QNX SDP 8.0 configured, compile `codelab/starter/minimal_resmgr.c` with `qcc`:
 
 ```bash
 make -C codelab/starter minimal_resmgr
 ```
 
-On a host without QNX SDP 8.0, you can syntax-check with:
+On a host without QNX SDP 8.0, you can only compile and run the non-QNX stub. This does not test `secpol_resmgr_attach()` or QNX policy enforcement:
 
 ```bash
 gcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/minimal_resmgr && /tmp/minimal_resmgr
@@ -57,9 +57,9 @@ Key primitives:
 
 ---
 
-## Step 3 — Enforce
+## Step 3 — Enforce (separate probe harness)
 
-`qnx_demo/kprobe.c` exercises `secpol_resmgr_attach()` on isolated, previously unused paths:
+**Do not confuse this with `minimal_resmgr.c`.** The boot image runs `qnx_demo/kprobe.c`, a short-lived probe program; it does not launch the starter resource manager as a persistent service. `qnx_demo/kprobe.c` exercises `secpol_resmgr_attach()` on isolated, previously unused paths:
 - **Positive (`audit_reader_t` -> `/dev/secpol_probe_allow`):** has `pathspace` + `allow_attach`.
 - **Negative (`ivi_ui_t` -> `/dev/secpol_probe_deny_ivi_ui_t`):** has `noinherit pathspace` but NO `allow_attach`.
 
@@ -127,9 +127,17 @@ Explore the [Policy Assurance Workbench](../docs/workbench.html) and the [standa
 
 ---
 
-## Step 6 — Remediate
+## Step 6 — Remediate (checked-in fixture path; not automated min-cut output)
 
-Remove the unsafe `settypeid:diag_helper_t` rule (as in `codelab/starter/fixed.secpol`), then compile the policy and create a matching QNX boot image from the blast IFS template. The starter fixed policy intentionally includes the support types and resource-manager permissions needed by this IFS while omitting the unsafe `ivi_ui_t -> diag_helper_t` transition.
+This existing path compiles the hand-authored `codelab/starter/fixed.secpol` fixture. It is useful for learning the intended hardened state, but it does **not** demonstrate the output of `secpol-audit fix`. The repository's automated weighted minimum-cut remediation is host-tested separately; CI exercises it with `secpol-audit fix ... --out ...`. To inspect that functionality on the vulnerable starter policy, run:
+
+```bash
+secpol-audit fix codelab/starter/vulnerable.secpol \
+  --out /tmp/vulnerable.fixed.generated.secpol --patch
+secpol-audit check /tmp/vulnerable.fixed.generated.secpol
+```
+
+Review the generated diff and static result. Do not claim this generated policy has been compiled or booted until you perform the QNX build and QEMU validation yourself. The checked-in fixture path below remains a separate historical demonstration. The starter fixed policy intentionally includes support types and permissions for the existing blast IFS while omitting the unsafe `ivi_ui_t -> diag_helper_t` transition.
 
 From the repository root, after sourcing QNX SDP 8.0:
 
@@ -151,9 +159,9 @@ The audit command should report no M3-style escalation. `COMPLETE` requires the 
 
 ---
 
-## Step 7 — Verify & Hands-On Challenge
+## Step 7 — Verify & Hands-On Challenge (committed historical evidence)
 
-Under the fixed policy (`M0`), the identical attack is blocked at Hop 1 (`evidence/qemu_logs/M0_sentry_clean.log`):
+The following is a committed historical QNX 8.0 QEMU capture, not a fresh boot from this tutorial run. Under the fixed policy (`M0`), the identical attack was blocked at Hop 1 (`evidence/qemu_logs/M0_sentry_clean.log`):
 
 ```text
 DIRECT_RESULT=DENIED errno=1 (Operation not permitted)
