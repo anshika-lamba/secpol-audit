@@ -72,10 +72,12 @@ pre{background:#080d10;border-color:var(--border);border-radius:8px}.callout,.qu
 h1{font-size:clamp(28px,4vw,40px);font-weight:680;letter-spacing:-.055em;line-height:1.12}h3{letter-spacing:.1em;color:var(--accent)}
 @media(max-width:900px){.product-header{align-items:flex-start;flex-direction:column;gap:9px}.global-nav{justify-content:flex-start;width:100%}}
 @media(max-width:720px){.layout{grid-template-columns:1fr}.sidebar{border-bottom:1px solid var(--border);padding:14px}.step-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.step-btn{font-size:11px}.main{max-width:none;padding:24px 16px}.aside{display:block;border-left:0;border-top:1px solid var(--border)}}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
 </style>
 </head>
 <body>
 <header class="product-header"><a class="product-brand" href="../"><span class="brand-mark">S</span><span>secpol-audit<small>QNX POLICY ASSURANCE</small></span></a><nav class="global-nav" aria-label="Product navigation"><a href="../">Overview</a><a href="../workbench.html">Workbench</a><a href="../blast-explorer.html">Blast explorer</a><a class="current" href="./">Codelab</a><a href="../technical-brief.html">Technical brief</a><a href="../integrations.html">Integrations</a></nav></header>
+<div class="callout" role="note" style="margin:12px clamp(14px,3vw,36px);"><strong>Evidence boundary:</strong> This codelab contains host exercises and replays of committed QNX 8.0 captures. The starter resource manager is not currently launched by the QEMU image, and the automated min-cut output is not the fixed policy used in the historical boot. See <a href="../../codelab/AUDIT_BASELINE.md">the implementation audit and validation matrix</a>.</div>
 <div class="layout">
   <aside class="sidebar" aria-label="Codelab Steps">
     <div class="side-title">secpol-audit Codelab</div>
@@ -119,13 +121,13 @@ const STEPS = [
   },
   {
     title: "Step 1 — Build Minimal Resource Manager",
-    mode: "QNX 8.0 QEMU",
-    badge: "b-qnx",
-    what: "Compile codelab/starter/minimal_resmgr.c with QNX SDP 8.0 qcc (or host gcc stub smoke-test).",
+    mode: "HOST COMPILE / QNX BUILD ONLY",
+    badge: "b-host",
+    what: "Compile codelab/starter/minimal_resmgr.c. The host branch is a syntax/stub check; qcc compiles the QNX branch, but this codelab does not currently package or launch this binary in its QEMU image.",
     why: "secpol_resmgr_attach() binds a pathname to QNX security-policy enforcement instead of unguarded resmgr_attach().",
     cmd: "make -C codelab/starter minimal_resmgr\n# Host-only non-__QNXNTO__ stub check:\ngcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/minimal_resmgr && /tmp/minimal_resmgr",
     expected: "minimal_resmgr: compiled cleanly with zero warnings under -Wall -Wextra -Werror",
-    proves: "Proves clean compilation; runtime enforcement is only verified inside QNX 8.0.",
+    proves: "Host execution proves only the non-QNX stub. A successful qcc build proves target compilation, not runtime attachment. The separate kprobe harness in later steps is not this resource-manager service.",
     quiz: {
       q: "Which QNX 8.0 API enforces allow_attach when registering a device path?",
       opts: ["secpol_resmgr_attach()", "open()", "malloc()"],
@@ -193,14 +195,14 @@ const STEPS = [
     }
   },
   {
-    title: "Step 6 — Remediate & Verify 12-Type ADAS Proof",
-    mode: "QNX 8.0 QEMU",
-    badge: "b-qnx",
-    what: "Verify the remediated M0 and 12-type ADAS fixed policies against their live QNX 8.0 QEMU captures.",
-    why: "Confirms distinct kernel policy IDs and 16/16 COMPLETE coverage including QNX 8.0 allow_attach channel-type overrides (can_chan_t).",
-    cmd: "secpol-audit blast qnx_demo/mutants/ADAS_12svc_fixed_blast.secpol \\\n  --ifs qnx_demo/build_adas_blast.ifs.in \\\n  --expected-probes-file qnx_demo/adas_expected_probes.json \\\n  --log evidence/adas_blast/ADAS_12svc_fixed_blast.log",
+    title: "Step 6 — Automated Remediation & Historical Replay",
+    mode: "HOST + HISTORICAL REPLAY",
+    badge: "b-host",
+    what: "Replay committed historical M0 and 12-type ADAS QNX 8.0 QEMU captures. This step does not compile or boot the automated min-cut output.",
+    why: "Confirms the committed capture contains distinct kernel policy IDs and 16/16 COMPLETE coverage including QNX 8.0 allow_attach channel-type overrides (can_chan_t). Treat it as historical evidence, not a fresh run.",
+    cmd: "secpol-audit fix codelab/starter/vulnerable.secpol --out /tmp/codelab.generated.secpol --patch\nsecpol-audit check /tmp/codelab.generated.secpol\n# Historical fixed-fixture capture replay (separate from generated output):\nsecpol-audit blast qnx_demo/mutants/ADAS_12svc_fixed_blast.secpol \\\n  --ifs qnx_demo/build_adas_blast.ifs.in \\\n  --expected-probes-file qnx_demo/adas_expected_probes.json \\\n  --log evidence/adas_blast/ADAS_12svc_fixed_blast.log",
     expected: "Evidence Completeness: COMPLETE (probes=16/16, correlated=16, unobservable=0, dropped=0, mismatches=0, policy_id=3119197131)",
-    proves: "Proves the remediated 12-type ADAS policy blocks escalation under live QNX 8.0 enforcement.",
+    proves: "Proves the committed historical capture records a remediated policy blocking escalation. It does not prove the generated output from the remediation command below was compiled or booted.",
     quiz: {
       q: "What does policy_id changing from 2418320052 to 3119197131 confirm?",
       opts: ["Two distinct compiled policies were active in the QNX 8.0 kernel", "QEMU crashed", "The log was synthetic"],
@@ -211,11 +213,11 @@ const STEPS = [
     title: "Step 7 — Hands-On Challenge",
     mode: "HOST",
     badge: "b-host",
-    what: "Audit codelab/starter/challenge.secpol, remove the indirect escalation edge, and compare with challenge_solution.secpol.",
-    why: "Validates that you can identify and break transitive privilege escalation in a fresh QNX 8.0 policy.",
+    what: "Audit the separate web_ui_t -> logger_helper_t -> sensor_hal_t challenge. Propose the narrowest justified repair, then compare with the reference solution; static zero-findings alone is not a minimality proof.",
+    why: "Tests transfer to a separate policy graph. Preserve the required web_ui_t-to-logger_helper_t channel-connect relationship; do not delete unrelated functionality just to make the finding disappear.",
     cmd: "secpol-audit check codelab/starter/challenge.secpol --no-secpolcompile\nsecpol-audit check codelab/starter/challenge_solution.secpol --no-secpolcompile",
     expected: "challenge.secpol: exit 1 (ESCALATION_CHAIN found)\nchallenge_solution.secpol: Result: PASS (0 findings, exit 0)",
-    proves: "Proves your remediation eliminates the escalation chain while passing all static checks.",
+    proves: "Proves only that the supplied solution has zero static findings. The current challenge does not yet score repair minimality or live-QEMU behavior.",
     quiz: {
       q: "What exit code confirms challenge_solution.secpol has zero findings?",
       opts: ["0", "1", "2"],
