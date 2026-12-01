@@ -99,19 +99,24 @@ jobs:
             qnx_demo/build/blast/M3_blast_explorer.html; do
             test -s "$f" || { echo "Missing or empty artifact: $f"; exit 1; }
           done
-          python3 -c '
+          python3 - <<'PY'
           import json
-          for p in ("qnx_demo/build/blast/M0_blast_completeness.json", "qnx_demo/build/blast/M3_blast_completeness.json"):
-              d = json.load(open(p))
-              assert d["result"] == "COMPLETE", f"{p}: result=" + str(d["result"])
-              assert d["probes_total"] == 12, f"{p}: probes_total=" + str(d["probes_total"])
-              assert d["probes_completed"] == 12, f"{p}: probes_completed=" + str(d["probes_completed"])
-              assert d["kernel_events_correlated"] == 12, f"{p}: kernel_events_correlated=" + str(d["kernel_events_correlated"])
-              assert d["unobservable_operations"] == 0, f"{p}: unobservable_operations=" + str(d["unobservable_operations"])
-              assert d["mismatches"] == 0, f"{p}: mismatches=" + str(d["mismatches"])
-              assert d["dropped_events"] == 0, f"{p}: dropped_events=" + str(d["dropped_events"])
+          from pathlib import Path
+
+          for p in (
+              "qnx_demo/build/blast/M0_blast_completeness.json",
+              "qnx_demo/build/blast/M3_blast_completeness.json",
+          ):
+              d = json.loads(Path(p).read_text(encoding="utf-8"))
+              assert d["result"] == "COMPLETE", f"{p}: result={d.get('result')!r}"
+              assert d["probes_total"] == 12, f"{p}: probes_total={d.get('probes_total')!r}"
+              assert d["probes_completed"] == 12, f"{p}: probes_completed={d.get('probes_completed')!r}"
+              assert d["kernel_events_correlated"] == 12, f"{p}: kernel_events_correlated={d.get('kernel_events_correlated')!r}"
+              assert d["unobservable_operations"] == 0, f"{p}: unobservable_operations={d.get('unobservable_operations')!r}"
+              assert d["mismatches"] == 0, f"{p}: mismatches={d.get('mismatches')!r}"
+              assert d["dropped_events"] == 0, f"{p}: dropped_events={d.get('dropped_events')!r}"
           print("All blast completeness checks PASSED")
-          '
+          PY
 
       - name: Build & boot 12-type ADAS policy-model QNX 8.0 QEMU verification (16 probes + channel-type override)
         shell: bash
