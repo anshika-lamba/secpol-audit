@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#080b0e"><meta name="description" content="An eight-step hands-on QNX 8.0 security-policy codelab, from static analysis to correlated runtime evidence."><title>secpol-audit — QNX 8.0 Codelab</title>
+<meta name="theme-color" content="#080b0e"><meta name="description" content="A reproducible QNX 8.0 codelab with a persistent resource manager, generated policy remediation, and fresh QEMU validation."><title>secpol-audit — QNX 8.0 Codelab</title>
 <style>
 :root {
   --bg: #080b0e;
@@ -72,6 +72,7 @@ pre{background:#080d10;border-color:var(--border);border-radius:8px}.callout,.qu
 h1{font-size:clamp(28px,4vw,40px);font-weight:680;letter-spacing:-.055em;line-height:1.12}h3{letter-spacing:.1em;color:var(--accent)}
 @media(max-width:900px){.product-header{align-items:flex-start;flex-direction:column;gap:9px}.global-nav{justify-content:flex-start;width:100%}}
 @media(max-width:720px){.layout{grid-template-columns:1fr}.sidebar{border-bottom:1px solid var(--border);padding:14px}.step-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.step-btn{font-size:11px}.main{max-width:none;padding:24px 16px}.aside{display:block;border-left:0;border-top:1px solid var(--border)}}
+.detail-panel{background:var(--panel);border:1px solid var(--border);border-radius:9px;padding:12px 14px;margin:12px 0}.detail-panel p{margin:4px 0}.evidence-label{font-family:var(--mono);font-size:11px;color:var(--accent)}.meta-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(max-width:520px){.meta-grid{grid-template-columns:1fr}.actions>div{flex-wrap:wrap;justify-content:flex-end}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}.btn:focus-visible,.step-btn:focus-visible,.quiz-opt:focus-visible,.copy-btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 </style>
 </head>
 <body>
@@ -79,9 +80,9 @@ h1{font-size:clamp(28px,4vw,40px);font-weight:680;letter-spacing:-.055em;line-he
 <div class="layout">
   <aside class="sidebar" aria-label="Codelab Steps">
     <div class="side-title">secpol-audit Codelab</div>
-    <div style="font-size:12px;color:var(--muted);">QNX 8.0 Policy to Correlated Runtime Evidence · 30 min</div>
+    <div style="font-size:12px;color:var(--muted);">QNX 8.0 policy, runtime, and remediation lab · 45–70 min</div>
     <div class="progress-track"><div id="prog-fill" class="progress-fill"></div></div>
-    <div id="prog-text" style="font-family:var(--mono);font-size:11px;color:var(--muted);">0 / 8 completed</div>
+    <div id="prog-text" style="font-family:var(--mono);font-size:11px;color:var(--muted);">0 / 9 completed</div>
     <ul id="step-list" class="step-list"></ul>
     <button id="reset-btn" class="btn" style="margin-top:auto;font-size:12px;">Reset Progress</button>
   </aside>
@@ -90,8 +91,8 @@ h1{font-size:clamp(28px,4vw,40px);font-weight:680;letter-spacing:-.055em;line-he
 
   <aside class="aside" aria-label="Reference Panel">
     <h3>Evidence Legend</h3>
-    <p><span class="badge b-qnx">QNX 8.0 QEMU</span> Verified against committed <code>a6b4f653</code> QEMU x86_64 TCG logs.</p>
-    <p><span class="badge b-host">HOST</span> Runs offline on Python 3.10+ with zero QNX SDK required.</p>
+    <p><span class="badge b-qnx">QNX 8.0 QEMU</span> Historical replay is labelled separately; live lessons require a fresh QEMU log.</p>
+    <p><span class="badge b-host">HOST</span> Static analysis and tests run on Python 3.10+.</p><p>Fresh QNX proof requires QNX SDP 8.0 and QEMU.</p>
     <p><span class="badge b-mock">MOCK</span> Deterministic offline fixture for host testing.</p>
     <h3 style="margin-top:18px;">Errno Semantics</h3>
     <p><code>errno=13 (EACCES)</code>: Policy denied <code>allow_attach</code>.</p>
@@ -103,124 +104,112 @@ h1{font-size:clamp(28px,4vw,40px);font-weight:680;letter-spacing:-.055em;line-he
 <script>
 const STEPS = [
   {
-    title: "Step 0 — Preflight & Offline Verification",
-    mode: "HOST",
-    badge: "b-host",
-    what: "Verify your host Python environment and replay the committed QNX 8.0 QEMU logs from commit a6b4f653.",
-    why: "Confirms the analyzer and committed evidence replay cleanly before touching any policy.",
-    cmd: "python3 -m venv .venv && source .venv/bin/activate\npip install -e \".[dev]\"\npython3 harness/verify_offline.py",
-    expected: "M0_clean             | PASS (0 chains, 0 wiring errors) | direct=DENIED, hop1=DENIED | MATCH\nM3_2hop_escalate     | FAIL: ivi_ui_t -> diag_helper_t -> can_hal_t | hop2=GRANTED | MATCH",
-    proves: "Proves offline replay reproduces all 5 mutant verdicts against committed QNX 8.0 logs; does NOT replace booting QNX 8.0 yourself.",
-    quiz: {
-      q: "Why does offline replay NOT replace live QNX 8.0 QEMU execution?",
-      opts: ["It replays historical logs rather than executing a fresh kernel boot", "Python cannot parse JSON", "QNX policies are encrypted"],
-      ans: 0
-    }
+    title: "Step 0 — Clean-machine setup",
+    mode: "HOST / REPLAY", badge: "b-host",
+    objective: "Install the analyzer and identify which checks run on the host, replay historical logs, or require a live QNX toolchain.",
+    prerequisites: "Git, Python 3.10+, and pip. QNX SDP 8.0 plus QEMU x86_64 are needed only for live lessons.",
+    cmd: "git clone REPOSITORY_URL\ncd secpol-audit\npython3 -m venv .venv && source .venv/bin/activate\npip install -e \".[dev]\"\npytest -q\npython3 harness/verify_offline.py\n# Live path only:\nsource \"$HOME/qnx800/qnxsdp-env.sh\"\ncommand -v qcc secpolcompile mkifs qemu-system-x86_64",
+    expected: "Host: secpol-audit is installed; pytest passes.\nReplay: committed QNX captures are reported as matches.\nLive preflight: qcc, secpolcompile, mkifs, and qemu-system-x86_64 resolve on PATH.",
+    explanation: "The offline verifier reads committed QNX serial logs. Replaying a historical capture tests the parser and analyzer; it does not boot QNX on this machine.",
+    failure: "If the command is missing, activate .venv and reinstall. If a QNX tool is missing, source the correct qnxsdp-env.sh. A missing SDK blocks live steps, not host tests.",
+    evidenceClass: "HOST_ONLY + HISTORICAL_REPLAY",
+    quiz: {q:"Which command performs a fresh QNX boot rather than replaying an existing log?", opts:["python3 harness/verify_offline.py","bash harness/run_qemu.sh image.ifs output.log 60","pytest -q"], ans:1}
   },
   {
-    title: "Step 1 — Build Minimal Resource Manager",
-    mode: "QNX 8.0 QEMU",
-    badge: "b-qnx",
-    what: "Compile codelab/starter/minimal_resmgr.c with QNX SDP 8.0 qcc (or host gcc stub smoke-test).",
-    why: "secpol_resmgr_attach() binds a pathname to QNX security-policy enforcement instead of unguarded resmgr_attach().",
-    cmd: "make -C codelab/starter minimal_resmgr\n# Host-only non-__QNXNTO__ stub check:\ngcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/minimal_resmgr && /tmp/minimal_resmgr",
-    expected: "minimal_resmgr: compiled cleanly with zero warnings under -Wall -Wextra -Werror",
-    proves: "Proves clean compilation; runtime enforcement is only verified inside QNX 8.0.",
-    quiz: {
-      q: "Which QNX 8.0 API enforces allow_attach when registering a device path?",
-      opts: ["secpol_resmgr_attach()", "open()", "malloc()"],
-      ans: 0
-    }
+    title: "Step 1 — Build and run the resource manager",
+    mode: "LIVE QNX 8.0", badge: "b-qnx",
+    objective: "Compile a persistent service with qcc, attach its path using secpol_resmgr_attach(), and observe an allowed and denied domain.",
+    prerequisites: "QNX SDP 8.0, QEMU x86_64, and the host package. The GCC fallback is only a host smoke test.",
+    cmd: "bash codelab/run_resource_manager.sh\ngrep -E 'ATTACH=|RESOURCE_MANAGER=READY|SECPOL_AUDIT_DONE' codelab/build/resource_manager.log",
+    expected: "ATTACH=ALLOW path=/dev/codelab_resmgr_allowed ...\nRESOURCE_MANAGER=READY path=/dev/codelab_resmgr_allowed ...\nATTACH=DENIED path=/dev/codelab_resmgr_denied ... errno=13 ...\nRESOURCE_MANAGER_QEMU: PASS",
+    explanation: "Both domains have pathspace. Only codelab_allowed_t has allow_attach for its exact path. The allowed process stays in dispatch_block() with the path registered. This is distinct from qnx_demo/kprobe.c.",
+    failure: "Missing tools means the SDK environment is inactive. ENOENT or a missing completion marker means startup did not finish. EEXIST is a path collision, not a policy denial.",
+    evidenceClass: "FRESH_QNX_QEMU (only after assertions pass)",
+    quiz: {q:"Why is the denied attach expected to return EACCES rather than EPERM?", opts:["The denied type has pathspace; only allow_attach is missing","The process has no PID","The denied type was built by GCC"], ans:0}
   },
   {
-    title: "Step 2 — Static Multi-Hop Policy Audit",
-    mode: "HOST",
-    badge: "b-host",
-    what: "Run secpol-audit check on the vulnerable two-hop policy.",
-    why: "Individual rules look benign in isolation, but ivi_ui_t -> diag_helper_t -> can_hal_t composes into hardware access.",
-    cmd: "secpol-audit check qnx_demo/mutants/M3_sentry_escalate.secpol --ifs qnx_demo/build_sentry.ifs.in --no-secpolcompile",
-    expected: "[CRITICAL] ESCALATION_CHAIN: 2-hop privilege escalation chain: ivi_ui_t -> diag_helper_t -> can_hal_t\n(exit code 1 — findings present)",
-    proves: "Proves static transitive reachability in the policy graph; does not yet prove runtime execution.",
-    quiz: {
-      q: "What exit code does secpol-audit check return when CRITICAL findings are present?",
-      opts: ["0", "1", "127"],
-      ans: 1
-    }
+    title: "Step 2 — Find the multi-hop policy path",
+    mode: "HOST STATIC ANALYSIS", badge: "b-host",
+    objective: "Trace the settypeid transitions from ivi_ui_t through diag_helper_t to privileged can_hal_t.",
+    prerequisites: "Host package installed; no QNX SDK required.",
+    cmd: "secpol-audit check qnx_demo/mutants/M3_blast_escalate.secpol --ifs qnx_demo/build_blast.ifs.in --no-secpolcompile",
+    expected: "[CRITICAL] ESCALATION_CHAIN: ivi_ui_t -> diag_helper_t -> can_hal_t\nExit code 1 is expected for this intentionally vulnerable policy.",
+    explanation: "This is a static reachability prediction. It does not prove that a process attempted either transition or that the kernel granted it.",
+    failure: "Exit code 2 is a parser/input failure, not a vulnerable-policy verdict. Run from the repository root and verify both paths.",
+    evidenceClass: "STATIC_ONLY",
+    quiz: {q:"What does a static escalation path prove?", opts:["The analyzer predicts a permitted path in the policy model","A process definitely traversed it at runtime","The kernel emitted a trace event"], ans:0}
   },
   {
-    title: "Step 3 — Enforce & Classify allow_attach",
-    mode: "QNX 8.0 QEMU",
-    badge: "b-qnx",
-    what: "Inspect verbatim KPROBE_JSON receipts from evidence/blast/M3_blast_escalate.log.",
-    why: "Distinguishing EACCES (policy denial) from EPERM (missing ability) and EEXIST (path collision) prevents false security conclusions.",
-    cmd: "grep -m 2 allow_attach evidence/blast/M3_blast_escalate.log",
-    expected: "KPROBE_JSON:{\"origin\":\"ivi_ui_t\",\"op\":\"allow_attach\",\"target\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"path\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"target_id\":null,\"pid\":16388,\"ret\":-1,\"outcome\":\"DENY\",\"errno\":13,\"errno_name\":\"EACCES\",\"stage\":\"resmgr_attach\"}",
-    proves: "Proves kernel rejected the attach due to missing allow_attach (errno=13), correlated 1-to-1 by PID 16388.",
-    quiz: {
-      q: "How must secpol-audit classify allow_attach failing with errno=17 (EEXIST)?",
-      opts: ["DENY_POLICY", "INCONCLUSIVE (PATH_COLLISION)", "ALLOW"],
-      ans: 1
-    }
-  },
-  {
-    title: "Step 4 — Correlate Live libsecpolev Telemetry",
-    mode: "QNX 8.0 QEMU",
-    badge: "b-qnx",
-    what: "Run secpol-audit blast with --ifs, --expected-probes-file, and the live QNX 8.0 QEMU log.",
-    why: "COMPLETE requires exact IFS-to-manifest equality, a positive SECPOLEV_POLICY_ID, 0 dropped events, and 1-to-1 PID correlation.",
+    title: "Step 3 — Inspect syscall receipts and kernel events",
+    mode: "HISTORICAL REPLAY", badge: "b-mock",
+    objective: "Inspect KPROBE_JSON syscall receipts and SECPOLEV_JSON kernel telemetry without confusing replay with a new boot.",
+    prerequisites: "Host package and committed evidence/blast/M3_blast_escalate.log.",
     cmd: "secpol-audit blast qnx_demo/mutants/M3_blast_escalate.secpol \\\n  --ifs qnx_demo/build_blast.ifs.in \\\n  --expected-probes-file qnx_demo/blast_expected_probes.json \\\n  --log evidence/blast/M3_blast_escalate.log",
-    expected: "Evidence Completeness: COMPLETE (probes=12/12, correlated=12, unobservable=0, dropped=0, mismatches=0, policy_id=4059372418)",
-    proves: "Proves every static prediction matched live QNX 8.0 kernel enforcement in an independent verification boot.",
-    quiz: {
-      q: "What happens if a log omits SECPOLEV_POLICY_ID or has dropped > 0?",
-      opts: ["It fails closed to PARTIAL", "It still passes as COMPLETE", "It silently deletes the log"],
-      ans: 0
-    }
+    expected: "Evidence Completeness: COMPLETE for the committed 12-probe capture; correlated events and dropped=0.\nExit code 1 for the vulnerable policy finding is expected.",
+    explanation: "This re-analyzes a committed historical capture. KPROBE_JSON is a syscall receipt; SECPOLEV_JSON is a separate kernel witness. Correlate compatible records by PID and operation semantics.",
+    failure: "PARTIAL means a required probe, policy ID, final stats record, or correlation is missing. EEXIST is inconclusive; dropped>0 prevents a complete result.",
+    evidenceClass: "HISTORICAL_REPLAY; per-record classes vary",
+    quiz: {q:"A syscall receipt says DENY but has no matching kernel event. What classification is justified?", opts:["OBSERVED_AND_CORRELATED","SYSCALL_ONLY_UNOBSERVABLE","Fresh QNX boot proven"], ans:1}
   },
   {
-    title: "Step 5 — Build Doctor & Min-Cut Remediation",
-    mode: "HOST",
-    badge: "b-host",
-    what: "Run Build Doctor on the IFS recipe and preview the deterministic weighted min-cut remediation diff.",
-    why: "Catches recipe defects (BD-001..BD-014) and computes the minimum-cost policy cut without silently overwriting files.",
-    cmd: "python3 -c \"import json; from secpol_audit.service import SecpolPlatformService; s=SecpolPlatformService('.'); print(json.dumps(s.run_build_doctor('qnx_demo/build_blast.ifs.in','qnx_demo/mutants/M3_blast_escalate.secpol')['summary']))\"\nsecpol-audit remediate qnx_demo/mutants/M3_blast_escalate.secpol",
-    expected: "{\"errors\": 0, \"warnings\": 2, \"info\": 0, \"total\": 2, \"status\": \"PASS\"}\nCut edge: ivi_ui_t -> diag_helper_t (after_chains=0)",
-    proves: "Proves the minimal cut eliminates the 2-hop chain while preserving legitimate planner_t -> can_hal_t IPC.",
-    quiz: {
-      q: "Why does secpol-audit use sum(finite_weights) + 1 for protected-edge capacity?",
-      opts: ["So protected edges can never be cut even when custom weights exceed 10^9", "To speed up JSON parsing", "To disable Edmonds-Karp"],
-      ans: 0
-    }
+    title: "Step 4 — Generate and review a weighted minimum cut",
+    mode: "HOST REMEDIATION", badge: "b-host",
+    objective: "Generate a separate repair, inspect the selected transition cut, and confirm required review-only IPC remains.",
+    prerequisites: "Host package installed. No QNX SDK is needed for generation.",
+    cmd: "mkdir -p codelab/build\nsecpol-audit fix qnx_demo/mutants/M3_blast_escalate.secpol --out codelab/build/generated_fixed.secpol --format json > codelab/build/mincut.json\npython -c \"import json; r=json.load(open('codelab/build/mincut.json')); print(r['cut_edges']); print(r['preserved_review_edges']); assert r['verified_zero_escalation'] and r['cut_edges'] and r['preserved_review_edges']>0\"\ndiff -u qnx_demo/mutants/M3_blast_escalate.secpol codelab/build/generated_fixed.secpol\nsecpol-audit check codelab/build/generated_fixed.secpol --no-secpolcompile",
+    expected: "Before-chain count is nonzero; after-chain count is 0.\nCut edges are listed and preserved_review_edges > 0.\nGenerated policy passes static escalation analysis.",
+    explanation: "The remediator computes a deterministic weighted min-cut over escalation transitions, rewrites selected rules, prunes orphaned gain_priv entries, reparses output, and verifies no escalation paths remain. Review-only channel_connect edges are not cut.",
+    failure: "Do not proceed if after-chains is nonzero or preserved_review_edges is zero. Inspect the generated diff rather than assuming which equal-cost edge wins.",
+    evidenceClass: "HOST_STATIC_REMEDIATION",
+    quiz: {q:"Why is deleting every permission not an acceptable full-credit repair?", opts:["It can remove the attack path while destroying required functionality","It makes the diff larger","It changes the Python version"], ans:0}
   },
   {
-    title: "Step 6 — Remediate & Verify 12-Type ADAS Proof",
-    mode: "QNX 8.0 QEMU",
-    badge: "b-qnx",
-    what: "Verify the remediated M0 and 12-type ADAS fixed policies against their live QNX 8.0 QEMU captures.",
-    why: "Confirms distinct kernel policy IDs and 16/16 COMPLETE coverage including QNX 8.0 allow_attach channel-type overrides (can_chan_t).",
-    cmd: "secpol-audit blast qnx_demo/mutants/ADAS_12svc_fixed_blast.secpol \\\n  --ifs qnx_demo/build_adas_blast.ifs.in \\\n  --expected-probes-file qnx_demo/adas_expected_probes.json \\\n  --log evidence/adas_blast/ADAS_12svc_fixed_blast.log",
-    expected: "Evidence Completeness: COMPLETE (probes=16/16, correlated=16, unobservable=0, dropped=0, mismatches=0, policy_id=3119197131)",
-    proves: "Proves the remediated 12-type ADAS policy blocks escalation under live QNX 8.0 enforcement.",
-    quiz: {
-      q: "What does policy_id changing from 2418320052 to 3119197131 confirm?",
-      opts: ["Two distinct compiled policies were active in the QNX 8.0 kernel", "QEMU crashed", "The log was synthetic"],
-      ans: 0
-    }
+    title: "Step 5 — Compile, boot, and retest the generated policy",
+    mode: "LIVE QNX 8.0", badge: "b-qnx",
+    objective: "Validate the exact min-cut output with QNX tools and rerun the same attack on the fresh image.",
+    prerequisites: "QNX SDP 8.0, QEMU x86_64, host package, and a successful static repair.",
+    cmd: "bash codelab/run_generated_remediation.sh",
+    expected: "GENERATED_POLICY_QEMU: PASS\nsecpolcompile consumed codelab/build/generated_fixed.secpol\nmkifs built the generated IFS; QEMU booted it.\nSame first-hop attack denied; 12/12 correlated; dropped=0; nonzero kernel policy ID.",
+    explanation: "The script starts from M3_blast_escalate.secpol, runs secpol-audit fix, compiles that exact output, builds the IFS, boots QEMU, and analyzes the fresh capture. It never substitutes codelab/starter/fixed.secpol.",
+    failure: "Compiler/mkifs failure is a failed live validation. Missing completion marker, policy ID, probe, PID correlation, or dropped>0 must fail the script. Inspect codelab/build and qnx_demo/build.",
+    evidenceClass: "FRESH_QNX_QEMU (only after all assertions pass)",
+    quiz: {q:"Which file must be given to secpolcompile in this lesson?", opts:["codelab/starter/fixed.secpol","codelab/build/generated_fixed.secpol","qnx_demo/mutants/M0_blast_clean.secpol"], ans:1}
   },
   {
-    title: "Step 7 — Hands-On Challenge",
-    mode: "HOST",
-    badge: "b-host",
-    what: "Audit codelab/starter/challenge.secpol, remove the indirect escalation edge, and compare with challenge_solution.secpol.",
-    why: "Validates that you can identify and break transitive privilege escalation in a fresh QNX 8.0 policy.",
-    cmd: "secpol-audit check codelab/starter/challenge.secpol --no-secpolcompile\nsecpol-audit check codelab/starter/challenge_solution.secpol --no-secpolcompile",
-    expected: "challenge.secpol: exit 1 (ESCALATION_CHAIN found)\nchallenge_solution.secpol: Result: PASS (0 findings, exit 0)",
-    proves: "Proves your remediation eliminates the escalation chain while passing all static checks.",
-    quiz: {
-      q: "What exit code confirms challenge_solution.secpol has zero findings?",
-      opts: ["0", "1", "2"],
-      ans: 0
-    }
+    title: "Step 6 — Missing events and dropped telemetry",
+    mode: "EVIDENCE REASONING", badge: "b-mock",
+    objective: "Distinguish STATIC_ONLY, SYSCALL_ONLY_UNOBSERVABLE, and OBSERVED_AND_CORRELATED, and explain why missing telemetry is not proof of denial.",
+    prerequisites: "Understand KPROBE_JSON, SECPOLEV_JSON, and SECPOLEV_STATS records.",
+    cmd: "cat codelab/evidence-lab.md",
+    expected: "STATIC_ONLY: policy prediction only.\nSYSCALL_ONLY_UNOBSERVABLE: syscall receipt without matching kernel witness.\nOBSERVED_AND_CORRELATED: compatible PID-matched syscall and kernel records.\ndropped>0 or missing telemetry: capture is incomplete/unobservable.",
+    explanation: "A missing event can reflect a stopped reader, filter, truncated log, early consumer exit, or dropped buffer record. It is not a negative kernel observation.",
+    failure: "Do not correlate by PID alone; match operation and target/range/path too. Check the final dropped-event statistics.",
+    evidenceClass: "CONCEPTUAL_EXAMPLES (not live captures)",
+    quiz: {q:"What does SECPOLEV_STATS dropped=1 mean?", opts:["The capture is incomplete; absence cannot prove denial","The missing event was DENIED","It is safe to ignore when a syscall says DENY"], ans:0}
+  },
+  {
+    title: "Step 7 — Independent minimal-repair challenge",
+    mode: "HOST CHALLENGE", badge: "b-host",
+    objective: "Repair a separate graph by removing exactly one justified transition while preserving communication and sensor-service rules.",
+    prerequisites: "Host package installed.",
+    cmd: "cp codelab/starter/challenge.secpol codelab/build/my_answer.secpol\n# Edit the copy, then:\npython codelab/check_challenge.py codelab/build/my_answer.secpol",
+    expected: "CHALLENGE VALIDATION: PASS\nStatic escalation paths: 1 -> 0\nExactly one settypeid edge removed; channel and sensor functionality preserved.",
+    explanation: "Either one-edge cut that disconnects the web UI from the privileged sensor path can work. Removing both transitions or deleting required attach/communication rules is over-broad.",
+    failure: "If a path remains, inspect both transition edges. If minimality fails, too many or too few transitions were removed. Restore any required service rules.",
+    evidenceClass: "HOST_STATIC_CHALLENGE",
+    quiz: {q:"Why reject removing both settypeid transitions?", opts:["It is not a minimal repair and may delete required behavior","It leaves the graph vulnerable","The parser cannot read three types"], ans:0}
+  },
+  {
+    title: "Step 8 — Final verification and evidence inventory",
+    mode: "HOST TESTS / REPLAY", badge: "b-host",
+    objective: "Verify the host toolchain and keep host tests, historical replays, and fresh target evidence distinct.",
+    prerequisites: "Host package installed; QNX optional for this final host check.",
+    cmd: "pytest -q\npython3 harness/verify_offline.py\ngit status --short",
+    expected: "Host tests pass.\nHistorical replay reports matches for committed logs.\nOnly intended source changes or artifacts appear in git status.",
+    explanation: "pytest verifies host behavior. verify_offline.py replays old logs. Only fresh successful QNX script runs with newly written serial logs demonstrate the live exercises.",
+    failure: "If logs are missing, retain NOT RUN. Do not substitute synthetic fixtures or claim a historical replay as a new boot.",
+    evidenceClass: "HOST_TESTS + HISTORICAL_REPLAY",
+    quiz: {q:"Can host-only CI prove mkifs built and booted the generated policy?", opts:["Yes","No; fresh QNX/QEMU execution is required","Only when the tutorial has nine lessons"], ans:1}
   }
 ];
 
@@ -239,16 +228,21 @@ function renderSidebar() {
     const li = document.createElement("li");
     const btn = document.createElement("button");
     btn.className = "step-btn" + (i === active ? " active" : "") + (done.has(i) ? " done" : "");
-    btn.innerHTML = `<span>${s.title}</span><span class="step-dot" aria-hidden="true"></span>`;
+    const label = document.createElement("span");
+    label.textContent = s.title;
+    const dot = document.createElement("span");
+    dot.className = "step-dot";
+    dot.setAttribute("aria-hidden", "true");
+    btn.append(label, dot);
     btn.setAttribute("aria-current", i === active ? "step" : "false");
-    btn.setAttribute("aria-label", `${s.title}${done.has(i) ? ", completed" : ""}`);
-    btn.onclick = () => { active = i; render(); };
+    btn.setAttribute("aria-label", s.title + (done.has(i) ? ", completed" : ""));
+    btn.addEventListener("click", () => { active = i; render(); });
     li.appendChild(btn);
     ul.appendChild(li);
   });
   const pct = Math.round((done.size / STEPS.length) * 100);
   document.getElementById("prog-fill").style.width = pct + "%";
-  document.getElementById("prog-text").textContent = `${done.size} / ${STEPS.length} completed`;
+  document.getElementById("prog-text").textContent = done.size + " / " + STEPS.length + " completed";
   const progress = document.querySelector(".progress-track");
   progress.setAttribute("role", "progressbar");
   progress.setAttribute("aria-label", "Codelab completion");
@@ -260,64 +254,75 @@ function renderSidebar() {
 function renderLesson() {
   const s = STEPS[active];
   const root = document.getElementById("lesson-root");
-  root.innerHTML = `
-    <div><span class="badge ${s.badge}">${s.mode}</span></div>
-    <h1>${s.title}</h1>
-    <p><strong>What:</strong> ${s.what}</p>
-    <p><strong>Why:</strong> ${s.why}</p>
-    <h3>Command</h3>
-    <div class="code-box">
-      <pre id="cmd-pre"></pre>
-      <button class="copy-btn" id="copy-cmd">Copy</button>
-    </div>
-    <h3>Expected Output</h3>
-    <pre id="exp-pre"></pre>
-    <div class="callout"><strong>Scope &amp; Proof Boundary:</strong> ${s.proves}</div>
-    <div class="quiz">
-      <strong>Check Your Understanding:</strong> ${s.quiz.q}
-      <div id="quiz-opts"></div>
-      <div id="quiz-fb" class="quiz-feedback"></div>
-    </div>
-    <div class="actions">
-      <button class="btn" id="prev-btn" ${active === 0 ? "disabled" : ""}>Previous</button>
-      <div style="display:flex;gap:8px;">
-        <button class="btn" id="mark-btn">${done.has(active) ? "Completed" : "Mark Step Complete"}</button>
-        <button class="btn btn-primary" id="next-btn" ${active === STEPS.length - 1 ? "disabled" : ""}>Next Step</button>
-      </div>
-    </div>
-  `;
+  root.innerHTML =
+    '<div><span class="badge ' + s.badge + '">' + s.mode + '</span></div>' +
+    '<h1>' + s.title + '</h1>' +
+    '<section class="detail-panel"><h3>Learning objective</h3><p id="objective"></p></section>' +
+    '<section class="detail-panel"><h3>Prerequisites</h3><p id="prerequisites"></p></section>' +
+    '<h3>Command</h3><div class="code-box"><pre id="cmd-pre"></pre><button class="copy-btn" id="copy-cmd" aria-label="Copy lesson command">Copy</button></div>' +
+    '<h3>Expected output</h3><pre id="exp-pre"></pre>' +
+    '<section class="detail-panel"><h3>What the result means</h3><p id="explanation"></p></section>' +
+    '<section class="detail-panel"><h3>Common failure and diagnosis</h3><p id="failure"></p></section>' +
+    '<div class="callout"><strong>Evidence class:</strong> <span class="evidence-label" id="evidence-class"></span></div>' +
+    '<div class="quiz"><strong>Check your understanding:</strong> <span id="quiz-question"></span><div id="quiz-opts"></div><div id="quiz-fb" class="quiz-feedback" role="status" aria-live="polite"></div></div>' +
+    '<div class="actions"><button class="btn" id="prev-btn" ' + (active === 0 ? "disabled" : "") + '>Previous</button>' +
+    '<div style="display:flex;gap:8px"><button class="btn" id="mark-btn">' + (done.has(active) ? "Completed" : "Mark step complete") + '</button>' +
+    '<button class="btn btn-primary" id="next-btn" ' + (active === STEPS.length - 1 ? "disabled" : "") + '>Next step</button></div></div>';
+
+  document.getElementById("objective").textContent = s.objective;
+  document.getElementById("prerequisites").textContent = s.prerequisites;
   document.getElementById("cmd-pre").textContent = s.cmd;
   document.getElementById("exp-pre").textContent = s.expected;
-  document.getElementById("copy-cmd").onclick = () => {
-    if (navigator.clipboard) navigator.clipboard.writeText(s.cmd).catch(() => {});
-    document.getElementById("copy-cmd").textContent = "Copied";
-    setTimeout(() => { const b = document.getElementById("copy-cmd"); if (b) b.textContent = "Copy"; }, 1200);
-  };
+  document.getElementById("explanation").textContent = s.explanation;
+  document.getElementById("failure").textContent = s.failure;
+  document.getElementById("evidence-class").textContent = s.evidenceClass;
+  document.getElementById("quiz-question").textContent = s.quiz.q;
+
+  document.getElementById("copy-cmd").addEventListener("click", () => {
+    const btn = document.getElementById("copy-cmd");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(s.cmd).then(
+        () => { btn.textContent = "Copied"; },
+        () => { btn.textContent = "Select text to copy"; }
+      );
+    } else {
+      btn.textContent = "Select text to copy";
+    }
+  });
+
   const qOpts = document.getElementById("quiz-opts");
   const qFb = document.getElementById("quiz-fb");
   s.quiz.opts.forEach((opt, idx) => {
     const b = document.createElement("button");
     b.className = "quiz-opt";
     b.textContent = opt;
-    b.onclick = () => {
+    b.addEventListener("click", () => {
       if (idx === s.quiz.ans) {
         qFb.style.color = "var(--pass)";
-        qFb.textContent = "Correct — step marked complete.";
-        done.add(active); save(); renderSidebar();
+        qFb.textContent = "Correct — this step is marked complete.";
+        done.add(active);
+        save();
+        renderSidebar();
+        document.getElementById("mark-btn").textContent = "Completed";
       } else {
         qFb.style.color = "var(--fail)";
-        qFb.textContent = "Not quite — review the command output and scope note above.";
+        qFb.textContent = "Not quite — use the explanation and evidence boundary to reason it through.";
       }
-    };
+    });
     qOpts.appendChild(b);
   });
+
   document.getElementById("prev-btn").onclick = () => { if (active > 0) { active--; render(); } };
   document.getElementById("next-btn").onclick = () => { if (active < STEPS.length - 1) { active++; render(); } };
   document.getElementById("mark-btn").onclick = () => { done.add(active); save(); render(); };
 }
 
 document.getElementById("reset-btn").onclick = () => { done.clear(); save(); active = 0; render(); };
-
+document.addEventListener("keydown", (event) => {
+  if (!event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key === "ArrowRight" && active < STEPS.length - 1) { active++; render(); }
+  if (event.key === "ArrowLeft" && active > 0) { active--; render(); }
+});
 function render() { renderSidebar(); renderLesson(); }
 render();
 </script>

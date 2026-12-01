@@ -159,6 +159,12 @@ jobs:
           print("All 12-service ADAS 16/16 COMPLETE + kernel_policy_id checks PASSED")
           PY
 
+      - name: Validate codelab resource-manager and generated min-cut QEMU exercises
+        shell: bash
+        run: |
+          QNX_ENV=/tmp/qnx800/qnxsdp-env.sh bash codelab/run_resource_manager.sh
+          QNX_ENV=/tmp/qnx800/qnxsdp-env.sh bash codelab/run_generated_remediation.sh
+
       - name: Build secpolgen_capture.ifs and boot stock QNX 8.0 secpolgenerate capture
         shell: bash
         run: |
@@ -274,6 +280,16 @@ jobs:
             evidence/qemu_logs/M3_fixed.log
             qnx_demo/build/M3_fixed.ifs
             qnx_demo/build/M3_fixed.secpol.bin
+          if-no-files-found: warn
+
+      - name: Upload fresh codelab QNX 8.0 exercise evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qnx8-codelab-live-${{ github.sha }}
+          path: |
+            codelab/build/*
+            qnx_demo/build/codelab_generated_fixed.*
           if-no-files-found: warn
 
       - name: Upload real QNX 8.0 sentry logs

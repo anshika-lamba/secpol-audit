@@ -1,14 +1,16 @@
-# Codelab Challenge Solution: Removed unsafe settypeid transitions
-
+# One-edge repair: preserve functionality, remove the web UI transition.
 type sensor_hal_t;
 type logger_helper_t;
 type web_ui_t;
-
 allow_attach sensor_hal_t /dev/sensor_hal;
 allow sensor_hal_t self:ability {
     nonroot
     mem_phys:0xfd000000-0xfd010000
     pathspace
 };
-
+allow logger_helper_t self:ability {
+    nonroot
+    settypeid:sensor_hal_t
+    gain_priv:mem_phys,pathspace
+};
 allow web_ui_t logger_helper_t : channel connect;

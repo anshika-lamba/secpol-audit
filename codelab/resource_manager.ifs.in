@@ -1,0 +1,25 @@
+[virtual=x86_64,multiboot] boot = {
+    startup-x86 -D 8250
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib procnto-smp-instr
+}
+[+script] startup-script = {
+    PATH=/proc/boot:/bin:/usr/bin
+    LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
+    reopen /dev/text
+    display_msg "=== SECPOL_AUDIT_RESOURCE_MANAGER ==="
+    secpolpush /proc/boot/secpol.bin
+    on -T codelab_allowed_t -u 26:26 /proc/boot/minimal_resmgr /dev/codelab_resmgr_allowed &
+    waitfor /dev/codelab_resmgr_allowed 5
+    # pathspace exists but allow_attach is absent: expect EACCES.
+    on -T codelab_denied_t -u 27:27 /proc/boot/minimal_resmgr /dev/codelab_resmgr_denied
+    display_msg "=== SECPOL_AUDIT_DONE ==="
+}
+/proc/boot/secpol.bin=build/resource_manager.secpol.bin
+[autoso=add]
+/usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
+libc.so.6
+libsecpol.so
+/proc/boot/secpolpush=secpolpush
+/proc/boot/on=on
+/proc/boot/waitfor=waitfor
+/proc/boot/minimal_resmgr=starter/minimal_resmgr

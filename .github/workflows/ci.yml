@@ -29,6 +29,28 @@ jobs:
       - name: Run full pytest suite
         run: pytest -v
 
+      - name: Validate codelab host exercises and browser script
+        run: |
+          bash -n codelab/run_resource_manager.sh
+          bash -n codelab/run_generated_remediation.sh
+          python -m py_compile codelab/check_challenge.py
+          gcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/codelab-minimal-resmgr
+          /tmp/codelab-minimal-resmgr | grep -F "Host syntax-check build only"
+          python codelab/check_challenge.py codelab/starter/challenge_solution.secpol
+          python - <<'PY'
+          import re
+          import subprocess
+          from pathlib import Path
+          html = Path("docs/codelab/index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S | re.I)
+          assert scripts, "No codelab script found"
+          for i, script in enumerate(scripts):
+              path = Path(f"/tmp/secpol-codelab-{i}.js")
+              path.write_text(script, encoding="utf-8")
+              subprocess.run(["node", "--check", str(path)], check=True)
+          print(f"Syntax-checked {len(scripts)} codelab script block(s)")
+          PY
+
       - name: Build wheel and verify packaged dashboard asset
         run: |
           python -m pip install -q setuptools wheel

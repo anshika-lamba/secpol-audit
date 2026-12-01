@@ -1,0 +1,13 @@
+# Two isolated domains for the live secpol_resmgr_attach() tutorial.
+# Both have pathspace. Only codelab_allowed_t has the exact allow_attach rule.
+type codelab_allowed_t;
+type codelab_denied_t;
+allow_attach codelab_allowed_t /dev/codelab_resmgr_allowed;
+allow codelab_allowed_t self:ability {
+    nonroot
+    pathspace
+};
+allow codelab_denied_t self:ability {
+    nonroot
+    noinherit pathspace
+};
