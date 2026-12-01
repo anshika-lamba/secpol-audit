@@ -1,0 +1,142 @@
+{
+  "schema_version": "1.0",
+  "note": "SHA-256 hashes detect content modification only; they do not provide cryptographic provenance.",
+  "artifacts": [
+    {
+      "filename": "evidence/MANIFEST.json",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "7e46017ce44318ba74b64bc3beabf04e25752cc4d39e24ebd10712415777c88e"
+    },
+    {
+      "filename": "evidence/blast/M0_blast_clean.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "e995c461e4016470d5df3055aa6ee8ace5abd9195cfea9137892431fe587138b"
+    },
+    {
+      "filename": "evidence/blast/M0_blast_completeness.json",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "bb136c90ae61a1d567d9afeb078a73c74d512ff716b9247de6b7d1ecd9a7b86f"
+    },
+    {
+      "filename": "evidence/blast/M3_blast_completeness.json",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "f53095584b96436711dba0e2bbcf26868f708d8b1965b5eda2f320c2b4ab6270"
+    },
+    {
+      "filename": "evidence/blast/M3_blast_escalate.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "426b67966e15097e865e9b3897c4dfc8f6d048700d6c1d612a24e807b8bfbb1b"
+    },
+    {
+      "filename": "evidence/qemu_logs/M0_clean.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "b325d184129e524bda30f7602a13aad9198827b1b58beea65711a3fe26c068be"
+    },
+    {
+      "filename": "evidence/qemu_logs/M0_sentry_clean.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "1636dcf07e727c5693d9d6d06909170205fc100f04b659583a996557912a008c"
+    },
+    {
+      "filename": "evidence/qemu_logs/M1_no_connect.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "c8968d32f458861f1d98cde2208cf8d3b9fd0dabf78a28a6d4a2240276d4f29c"
+    },
+    {
+      "filename": "evidence/qemu_logs/M2_untyped_server.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "3c4b754338b05c3368edf62bb167c2141143d6d933b855ae94d4142a9e9e7cc7"
+    },
+    {
+      "filename": "evidence/qemu_logs/M3_2hop_escalate.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "df7db3f5586118b3a6c2b20202d497486f4881dca4361f2c26ad05fbbd781bd3"
+    },
+    {
+      "filename": "evidence/qemu_logs/M3_fixed.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "1105161f4ec190d4bcd84a60d91ba2375cb2aff65e3e17268ebd89c70f5891d5"
+    },
+    {
+      "filename": "evidence/qemu_logs/M3_sentry_escalate.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "fff1067a18f136437229718f63f70476c7b1b96a008cb83f938ceb5439bfe749"
+    },
+    {
+      "filename": "evidence/qemu_logs/README.md",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "ad2ffb0c6f747bb7c3a21a513664a7e88d07a4fece50ca5f66a41ed5becb743d"
+    },
+    {
+      "filename": "evidence/secpolgenerate/qnx8_errors.txt",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "5c3677c98aaffb72cbc22c6a840bc0b92ad6a7ac0ed10dc21b5faa79ba2cbb94"
+    },
+    {
+      "filename": "evidence/secpolgenerate/qnx8_generated.secpol",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "f08643016f4cee1e55f794e0dd04d509ae23cd96999aa45888784070927a8769"
+    },
+    {
+      "filename": "evidence/secpolgenerate/qnx8_unused.txt",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "1c1d7b7c302f9531e116bf9915ca12499bebf5315bd3beaa968d80ede82596c7"
+    },
+    {
+      "filename": "evidence/secpolgenerate/secpolgen_capture.log",
+      "target_arch": "x86_64",
+      "qnx_version": "8.0",
+      "execution_environment": "QEMU x86_64 TCG (historical capture)",
+      "evidence_classification": "historical_runtime_artifact",
+      "sha256": "be1494d6e7fe466aa5ece2a4fd21d8d9dd0f9e8dee020cbe74592dced8cfd3f6"
+    }
+  ]
+}
