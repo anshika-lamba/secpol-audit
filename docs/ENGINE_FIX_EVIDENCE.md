@@ -45,7 +45,7 @@ With QNX SDP 8.0, QEMU x86_64, and the configured QNX environment:
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh
-make -C qnx_demo qemu-m3-engine-fixed
+make qemu-m3-engine-fixed
 ```
 
 The target build generates the policy using `secpol-audit fix`, compiles it, boots it, and runs the content verifier. The full `.github/workflows/qemu-sentry.yml` workflow additionally generates and signs the provenance receipt.
