@@ -23,7 +23,7 @@ SOURCE = MUT / "M3_2hop_escalate.secpol"
 
 # Pinned so a change to the remediation rewrite is a conscious, reviewed event: the engine
 # output is the policy intended for the live boot (`make qemu-m3-engine-fixed`).
-ENGINE_OUTPUT_SHA256 = "a97dc520526ca0050a26e9b50e6aae8de3a8154d1ba364b8d6eb4f0b1913d602"
+ENGINE_OUTPUT_SHA256 = "e7ca03cda93131e4c764bb8f810c8cfefbb1e449f638c782a66c9b9f97203777"
 
 
 def _engine_text() -> str:
@@ -58,7 +58,8 @@ def test_booted_hand_fixes_are_not_the_engine_output() -> None:
     assert c["relation"] == "incomparable"
     assert any("ivi_ui_t -> diag_helper_t" in x for x in c["only_in_b"])
     c1 = compare_policies((MUT / "M1_no_connect.secpol").read_text(), _engine_text(), "M1", "engine")
-    assert c1["relation"] == "a_grants_more", "booted M1 grants strictly more than the engine's output"
+    assert c1["relation"] == "incomparable"
+    assert any("channel_connect" in x for x in c1["only_in_a"])
 
 
 def test_equivalence_ignores_comments_and_layout() -> None:

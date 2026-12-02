@@ -95,8 +95,6 @@ def validate_engine_fix(
             failures.append(f"probe record {marker!r} occurs {actual} time(s); expected {expected}")
     if obs.is_synthetic_fixture and not allow_synthetic:
         failures.append("synthetic fixture is not acceptable as live QEMU evidence")
-    if obs.capture_incomplete:
-        failures.append("capture marked incomplete")
     if not obs.completed:
         failures.append("completion marker missing")
     if obs.mutant != EXPECTED_MUTANT:

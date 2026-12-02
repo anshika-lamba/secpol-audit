@@ -29,6 +29,7 @@ from secpol_audit.paths import (
     SinkConfig,
     analyze_paths,
     collect_type_abilities,
+    collect_type_attaches,
     is_privileged_ability,
 )
 
@@ -636,6 +637,9 @@ def _prune_orphaned_gain_priv(
             for src in crule.sources:
                 if any(c == tname for c, _ in policy.expand_subject(src)):
                     held_ability_names[tname].add("channel_connect")
+    for tname, attaches in collect_type_attaches(policy).items():
+        if attaches:
+            held_ability_names.setdefault(tname, set()).add("pathspace")
 
     replacements: list[tuple[int, int, str]] = []
     pruned_records: list[PrunedGainPriv] = []
