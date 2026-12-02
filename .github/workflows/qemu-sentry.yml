@@ -218,9 +218,13 @@ jobs:
           QNX_SDP_VERSION: QNX SDP 8.0 baseline (patch level not independently reported)
         run: |
           source /tmp/qnx800/qnxsdp-env.sh
-          # Keep the fresh M3-FIX serial capture inside the manifest's evidence tree.
+          # Include the remediation-engine boot log in the same receipt that is
+          # signed by GitHub Actions. The generated policy is hashed separately.
           cp evidence/qemu_logs/M3_fixed.log qnx_demo/build/M3_fixed.log
+          cp evidence/qemu_logs/M3_engine_fixed.log qnx_demo/build/M3_engine_fixed.log
           test -s qnx_demo/build/M3_fixed.log
+          test -s qnx_demo/build/M3_engine_fixed.log
+          test -s qnx_demo/build/M3_engine_fixed.secpol
           python3 harness/generate_manifest.py \
             --out qnx_demo/build/PROVENANCE_MANIFEST.json \
             --evidence-dir qnx_demo/build \
@@ -244,13 +248,17 @@ jobs:
           assert capture["repository"] == os.environ["GITHUB_REPOSITORY"]
           assert capture["runner"]["os"] == os.environ["RUNNER_OS"]
           assert capture["runner"]["architecture"] == os.environ["RUNNER_ARCH"]
-          for key in ("policies_sha256", "images_sha256", "compiled_policies_sha256", "evidence_logs_sha256"):
+          for key in ("policies_sha256", "generated_policies_sha256", "images_sha256", "compiled_policies_sha256", "evidence_logs_sha256"):
               values = doc[key]
               assert values, f"No {key} entries were recorded"
               assert all(len(value) == 64 for value in values.values()), f"Malformed SHA-256 in {key}"
           assert "M3_fixed.log" in doc["evidence_logs_sha256"], "Fresh M3-FIX QEMU log missing from provenance receipt"
+          assert "M3_engine_fixed.log" in doc["evidence_logs_sha256"], "Engine-fixed QEMU log missing from provenance receipt"
+          assert "M3_engine_fixed.secpol" in doc["generated_policies_sha256"], "Generated remediation policy missing from provenance receipt"
           assert "M3_fixed.ifs" in doc["images_sha256"], "Fresh M3-FIX IFS missing from provenance receipt"
           assert "M3_fixed.secpol.bin" in doc["compiled_policies_sha256"], "Fresh M3-FIX compiled policy missing from provenance receipt"
+          assert "M3_engine_fixed.ifs" in doc["images_sha256"], "Engine-fixed IFS missing from provenance receipt"
+          assert "M3_engine_fixed.secpol.bin" in doc["compiled_policies_sha256"], "Engine-fixed compiled policy missing from provenance receipt"
           print(
               "Provenance receipt verified: "
               f"{len(doc['images_sha256'])} images, "
@@ -264,6 +272,15 @@ jobs:
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: qnx_demo/build/PROVENANCE_MANIFEST.json
+
+      - name: Verify GitHub-signed build provenance attestation
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify qnx_demo/build/PROVENANCE_MANIFEST.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --source-digest "$GITHUB_SHA"
 
       - name: Upload QNX 8.0 image binaries and provenance manifest
         if: always()
