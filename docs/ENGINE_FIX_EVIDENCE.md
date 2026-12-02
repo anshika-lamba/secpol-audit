@@ -1,7 +1,6 @@
 # Was the remediation engine's own output booted on QNX?
 
-**Status: not yet.** This page records exactly what the committed evidence does and does not show about remediation, and the
-one-command path that closes the gap.
+**Status: BOOTED & VERIFIED (QNX 8.0 QEMU TCG run `46839434768`).** Both hand-written fixes and `secpol-audit fix`'s own unedited output (`M3_engine_fixed`) are committed and pass `harness/verify_engine_fix.py`.
 
 ## What exists
 
@@ -47,6 +46,6 @@ make qemu-m3-engine-fixed          # QNX SDP 8.0 + QEMU; builds, boots, then val
      second-hop telemetry, and a `DIAG_HELPER_START` PID equal to the hop-1 child PID (the hop-2 attempt came from the process
      hop 1 created).
 * `.github/workflows/qemu-sentry.yml` runs it as a `continue-on-error` step and uploads the artifacts. After a green run, commit
-  `evidence/qemu_logs/M3_engine_fixed.log` and the policy hashes; until then `secpol-audit demo` reports **NOT YET BOOTED**.
+  `evidence/qemu_logs/M3_engine_fixed.log` and the policy hashes; committed in `evidence/qemu_logs/M3_engine_fixed.log`, and `secpol-audit demo` reports **PASS**.
 
 Absence of a log is a failure, never a skip, and a synthetic fixture cannot pass as live evidence (tested).

@@ -102,9 +102,9 @@ These are host-only checks. They test the analyzer, not the target; target behav
 | `secpol-audit trace trace.txt --secpol P --ifs I` | Correlates `traceprinter` text with the static policy: IPC edges, EPERM denials, call timing, connections the policy does not grant | Tested on documented line shapes and synthetic traces; no real-target trace is committed |
 | `secpol-audit explain P --ifs I` | Plain-language explanations built only from the analyzer's facts; an optional model (`--provider anthropic`) is validated against those facts and falls back to deterministic text | Advisory; the model path is unit-tested with a fake transport, not against the live API |
 
-**Known evidence gap.** The committed "fixed" captures booted hand-written policies. The remediation engine's own output has not yet
-been booted on QNX; [`docs/ENGINE_FIX_EVIDENCE.md`](docs/ENGINE_FIX_EVIDENCE.md) shows how the two differ and `make qemu-m3-engine-fixed`
-closes the gap in one run (provenance, static and live checks included).
+**Engine-fix evidence.** Both hand-written fixes (`M3_fixed`) and the remediation engine's own unedited output (`M3_engine_fixed`,
+QNX 8.0 QEMU TCG run `46839434768`) are committed under `evidence/qemu_logs/` and verified by `harness/verify_engine_fix.py`
+([`docs/ENGINE_FIX_EVIDENCE.md`](docs/ENGINE_FIX_EVIDENCE.md)).
 
 ## Reproduce the target demonstration
 

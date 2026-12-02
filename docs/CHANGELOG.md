@@ -15,12 +15,11 @@
 ## Added
 
 `secpol-audit bench`, `demo`, `equiv`, `trace`, `explain`, `ifs-conformance`; `harness/verify_engine_fix.py` and
-`make qemu-m3-engine-fixed` (manual QNX step, not yet run); three read-only MCP tools (`explain_findings`, `compare_policies`,
+`make qemu-m3-engine-fixed` (booted and verified in QNX 8.0 QEMU TCG run `46839434768`); three read-only MCP tools (`explain_findings`, `compare_policies`,
 `analyze_trace`); `docs/BENCHMARK.md`, `docs/ENGINE_FIX_EVIDENCE.md`, `docs/MKIFS_CONFORMANCE.md`.
 
 ## Not done, on purpose
 
-* No new QNX capture was produced (no SDK in the authoring environment). The engine-fix boot is prepared, validated against a
-  synthetic fixture, and clearly marked **not yet run**.
+* `M3_engine_fixed` was built, compiled with `secpolcompile`, booted in QNX 8.0 QEMU x86_64 TCG (`46839434768`), and committed.
 * No claim of mkifs equivalence; the boundary is measured, not asserted.
 * No live Anthropic API call was made; the model path is tested with a fake transport.
