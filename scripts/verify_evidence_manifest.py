@@ -23,11 +23,23 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _confined(root: Path, path: Path, label: str) -> Path:
+    resolved_root = root.resolve()
+    resolved = path.resolve()
+    try:
+        resolved.relative_to(resolved_root)
+    except ValueError as exc:
+        raise ValueError(f"{label}: path escapes repository root ({path})") from exc
+    if not resolved.is_file():
+        raise ValueError(f"{label}: file is missing ({path})")
+    return resolved
+
+
 def _resolve_policy(root: Path, name: str) -> Path:
     matches = [p for p in root.rglob(name) if ".git" not in p.parts]
     if len(matches) != 1:
         raise ValueError(f"policy {name!r}: expected one repository file, found {len(matches)}")
-    return matches[0]
+    return _confined(root, matches[0], f"policy {name!r}")
 
 
 def verify_manifest(root: Path, manifest_path: Path) -> list[str]:
@@ -64,18 +76,18 @@ def verify_manifest(root: Path, manifest_path: Path) -> list[str]:
                 errors.append(f"{section}.{name}: expected a lowercase SHA-256 digest")
                 continue
             try:
-                path = resolver(root, name)
-            except ValueError as exc:
+                path = _confined(root, resolver(root, name), f"{section}.{name}")
+            except (ValueError, OSError) as exc:
                 errors.append(str(exc))
-                continue
-            if not path.is_file():
-                errors.append(f"{section}.{name}: file is missing ({path})")
                 continue
             actual = _sha256(path)
             if actual != expected:
                 errors.append(f"{section}.{name}: SHA-256 mismatch (expected {expected}, got {actual})")
 
     retained = data.get("retained_logs_not_recaptured", {})
+    if retained and not isinstance(retained, dict):
+        errors.append("retained_logs_not_recaptured must be an object")
+        retained = {}
     if retained:
         names = retained.get("logs", [])
         if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
