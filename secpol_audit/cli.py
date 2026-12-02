@@ -562,21 +562,36 @@ def _cmd_fix(args: argparse.Namespace) -> int:
     raw_text = policy_path.read_text(encoding="utf-8")
     res = remediate_policy_text(raw_text, str(policy_path), ifs=ifs)
 
-    if args.out:
+    verified = res.after_chains == 0
+    # Never materialize a partial remediation as a successful policy artifact.
+    # Keep any pre-existing destination untouched when residual escalation remains.
+    if args.out and verified:
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(res.fixed_text, encoding="utf-8")
 
     if args.format == "json":
         payload = res.to_dict()
-        if args.out:
+        if args.out and verified:
             payload["written_to"] = str(args.out)
+        elif args.out:
+            payload["write_blocked"] = True
         _write_output(json.dumps(payload, indent=2), args.output)
     elif args.patch:
-        _write_output(res.unified_diff or "# No changes required (0 escalation chains).\n", args.output)
+        if verified:
+            _write_output(res.unified_diff or "# No changes required (0 escalation chains).\n", args.output)
+        else:
+            _write_output(
+                f"# ERROR: remediation incomplete; {res.after_chains} escalation chain(s) remain. Patch withheld.\n",
+                args.output,
+            )
     else:
         lines: list[str] = [f"secpol-audit fix: {policy_path}"]
-        if res.already_clean:
+        if not verified:
+            lines.append(
+                f"Result: FAILED CLOSED ({res.after_chains} escalation chain(s) remain; no output written)"
+            )
+        elif res.already_clean:
             lines.append("Result: ALREADY CLEAN (0 escalation chains; no edits required)")
         else:
             lines.append(
@@ -594,13 +609,18 @@ def _cmd_fix(args: argparse.Namespace) -> int:
                     f"  PRUNE orphaned gain_priv on {gp.subject}: removed {','.join(gp.removed_args)}"
                 )
             if args.out:
-                lines.append(f"Wrote remediated policy to: {args.out}")
+                lines.append(f"Wrote verified remediated policy to: {args.out}")
             if res.unified_diff:
                 lines.append("")
                 lines.append(res.unified_diff.rstrip("\n"))
         _write_output("\n".join(lines), args.output)
 
-    return 0 if res.after_chains == 0 else 1
+    if not verified:
+        sys.stderr.write(
+            f"ERROR: remediation incomplete; {res.after_chains} escalation chain(s) remain. "
+            "No policy output was written.\n"
+        )
+    return 0 if verified else 1
 
 
 def _cmd_audit_firmware(args: argparse.Namespace) -> int:
