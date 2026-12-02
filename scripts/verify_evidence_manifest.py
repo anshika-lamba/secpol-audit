@@ -64,7 +64,7 @@ def verify_manifest(root: Path, manifest_path: Path) -> list[str]:
 
     sections = (
         ("policies_sha256", _resolve_policy),
-        ("evidence_logs_sha256", lambda _root, name: _root / name),
+        ("evidence_logs_sha256", lambda _root, name: manifest_path.parent / name),
     )
     for section, resolver in sections:
         entries = data.get(section)
