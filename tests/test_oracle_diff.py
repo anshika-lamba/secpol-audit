@@ -22,20 +22,18 @@ def test_missing_real_qnx_tools_fails_without_receipt(tmp_path: Path, monkeypatc
     assert not output.exists()
 
 
-def test_mkifs_runner_marks_host_mock_as_non_authoritative(tmp_path: Path) -> None:
+def test_mkifs_runner_marks_host_mock_as_non_authoritative(tmp_path: Path, monkeypatch) -> None:
     """HOST_MOCK: exercise subprocess plumbing without claiming QNX conformance."""
-    fake = tmp_path / "mkifs-host-mock"
-    fake.write_text(
-        "#!/usr/bin/env python3\n"
-        "import pathlib, sys\n"
-        "pathlib.Path(sys.argv[-1]).write_bytes(b'HOST_MOCK_ONLY')\n",
-        encoding="utf-8",
-    )
-    fake.chmod(0o755)
+    from types import SimpleNamespace
     from secpol_audit.mkifs_conformance import Case
 
+    def fake_run(command, **kwargs):
+        Path(command[-1]).write_bytes(b"HOST_MOCK_ONLY")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(oracle_diff.subprocess, "run", fake_run)
     result = oracle_diff._run_mkifs(
-        str(fake),
+        "HOST_MOCK_mkifs",
         Case("HOST-MOCK-01", "mock", "HOST_MOCK", "accepted", body="svc &"),
     )
     assert result["status"] == "pass"
