@@ -25,6 +25,14 @@ def test_no_construct_is_silently_ignored() -> None:
     assert mc.silent_ignore_count(ROWS) == 0
 
 
+def test_documentation_baseline_is_never_labelled_as_live_qnx() -> None:
+    rendered = mc.render_markdown(ROWS)
+    assert "QNX_7_1_DOC_TABLE" in rendered
+    assert "HOST_STATIC" in rendered
+    assert "QNX_8_0_LIVE_ORACLE" in rendered
+    assert "does not execute mkifs" in rendered
+
+
 def test_checked_in_conformance_doc_matches_the_code() -> None:
     doc = (ROOT / "docs/MKIFS_CONFORMANCE.md").read_text(encoding="utf-8")
     assert doc == mc.render_markdown(ROWS), "regenerate with: python -m secpol_audit.mkifs_conformance --markdown > docs/MKIFS_CONFORMANCE.md"
