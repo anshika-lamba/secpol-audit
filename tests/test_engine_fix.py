@@ -138,3 +138,14 @@ def test_makefile_target_generates_policy_from_the_engine() -> None:
     assert r.returncode == 0, r.stderr
     assert "secpol_audit fix mutants/M3_2hop_escalate.secpol --out build/M3_engine_fixed.secpol" in r.stdout
     assert "M3_engine_fixed.secpol.bin" in r.stdout and "@MUTANT_NAME@|M3_engine_fixed|g" in r.stdout
+
+
+
+def test_verifier_compares_booted_policy_as_raw_bytes(tmp_path: Path) -> None:
+    # Universal-newline text reads would normalize this to the engine output.
+    # The QNX image input must instead match the generated policy byte-for-byte.
+    crlf = _engine_text().replace("\\n", "\\r\\n").encode("utf-8")
+    booted = tmp_path / "M3_engine_fixed_crlf.secpol"
+    booted.write_bytes(crlf)
+    failures = validate_engine_fix(SOURCE, booted, FIXTURE, allow_synthetic=True)
+    assert any("NOT byte-identical" in failure for failure in failures)
