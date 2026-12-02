@@ -29,6 +29,9 @@ jobs:
       - name: Run full pytest suite
         run: pytest -v
 
+      - name: Differential benchmark against an independent oracle, plus parser/CLI fuzz
+        run: python -m secpol_audit bench --cases 400 --fuzz-rounds 800 --cli-rounds 80
+
       - name: Build wheel and verify packaged dashboard asset
         run: |
           python -m pip install -q setuptools wheel

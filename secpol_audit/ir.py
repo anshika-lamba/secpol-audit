@@ -287,6 +287,10 @@ class IfsCommand:
     executable_path: str | None
     is_builtin: bool
     background: bool
+    # Unquoted shell operators (|, &&, >, a mid-line &, ...). mkifs startup scripts are parsed by
+    # mkifs and run by procnto, not a shell, so these are passed to the command as literal
+    # arguments and do NOT do what a shell would do (see IFS_SHELL_SYNTAX_IGNORED).
+    literal_shell_tokens: tuple[str, ...] = ()
 
 
 @dataclass

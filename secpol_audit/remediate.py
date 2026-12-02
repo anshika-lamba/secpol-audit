@@ -231,6 +231,47 @@ def _reachable_nodes(adj: dict[str, set[str]], start: str) -> set[str]:
     return visited
 
 
+def _escalating_pairs_after(
+    all_pairs: set[tuple[str, str]],
+    removed: set[tuple[str, str]],
+    priv_sets: dict[str, set[str]],
+    nodes: list[str],
+) -> set[tuple[str, str]]:
+    """Escalating (ancestor, sink) pairs that survive removing ``removed`` from the escalation graph."""
+    adj: dict[str, set[str]] = defaultdict(set)
+    for u, v in all_pairs - removed:
+        adj[u].add(v)
+    out: set[tuple[str, str]] = set()
+    for u in nodes:
+        if u not in adj:
+            continue
+        u_priv = priv_sets.get(u, set())
+        for s in _reachable_nodes(adj, u):
+            if s != u and (priv_sets.get(s, set()) - u_priv):
+                out.add((u, s))
+    return out
+
+
+def _drop_redundant_cut_edges(
+    chosen: list[tuple[str, str]],
+    edges_by_pair: dict[tuple[str, str], list[GraphEdge]],
+    priv_sets: dict[str, set[str]],
+    nodes: list[str],
+    weight_of: Any,
+) -> list[tuple[str, str]]:
+    kept: list[tuple[str, str]] = list(dict.fromkeys(chosen))
+    if len(kept) < 2:
+        return kept
+    all_pairs = set(edges_by_pair)
+    baseline = _escalating_pairs_after(all_pairs, set(kept), priv_sets, nodes)
+    # Heaviest first: dropping an expensive redundant edge saves the most.
+    for pair in sorted(kept, key=lambda p: (-weight_of(p), p)):
+        trial = set(kept) - {pair}
+        if _escalating_pairs_after(all_pairs, trial, priv_sets, nodes) == baseline:
+            kept.remove(pair)
+    return kept
+
+
 def compute_min_cut_edges(
     policy: PolicyIR,
     path_res: PathAnalysisResult,
@@ -369,6 +410,14 @@ def compute_min_cut_edges(
             if pair in active_pairs:
                 active_pairs.remove(pair)
                 chosen_pairs.append(pair)
+
+    # Reverse-delete: the tier-by-tier flow can leave a redundant edge on graphs with
+    # cycles (found by `secpol-audit bench`: ~1% of random policies). Drop any chosen edge
+    # whose restoration does not re-open an escalating (ancestor, sink) pair. Because
+    # validity is monotone in the cut set, a single pass yields an irredundant cut.
+    chosen_pairs = _drop_redundant_cut_edges(
+        chosen_pairs, edges_by_pair, priv_sets, sorted(path_res.nodes.keys()), _edge_weight
+    )
 
     # Deduplicate and wrap into CutEdge objects
     result: list[CutEdge] = []

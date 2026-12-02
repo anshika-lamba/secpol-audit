@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import os
 from pathlib import Path
 import re
@@ -165,6 +166,61 @@ def _tokenize_shell_cmd(cmd: str, source_path: str, line_no: int, base_col: int,
     return tokens
 
 
+# Script-line modifiers documented for mkifs startup scripts (QNX Utilities Reference, mkifs,
+# "Script files"): argv0, cpu, external, pri, sched_aps, session. uid/gid/perms are *file*
+# attributes, not script modifiers. Anything else is rejected rather than silently ignored.
+SCRIPT_MODIFIER_BOOLEAN = frozenset({"external", "session"})
+SCRIPT_MODIFIER_VALUE = frozenset({"argv0", "cpu", "pri", "sched_aps"})
+_DYNAMIC_NAME_RE = re.compile(r"[$`()]")
+_SHELL_RUN_RE = re.compile(r"[|&<>]+")
+
+
+def _reject(code: str, message: str, span: SourceSpan) -> "ParseDiagnostic":
+    return ParseDiagnostic(code, message, span)
+
+
+def _validate_script_modifiers(tokens: list[str], span: SourceSpan) -> None:
+    for tok in tokens:
+        if tok[:1] in "+-" and tok[1:] in SCRIPT_MODIFIER_BOOLEAN:
+            continue
+        name, eq, value = tok.partition("=")
+        if eq and name in SCRIPT_MODIFIER_VALUE and value != "":
+            continue
+        hint = ""
+        if name in ("uid", "gid", "perms", "dperms", "type", "prefix"):
+            hint = f" ({name} is a file attribute, not a startup-script modifier)"
+        raise _reject(
+            "UNSUPPORTED_CONSTRUCT",
+            f"Unsupported startup-script modifier {tok!r}{hint}. Documented modifiers: "
+            "argv0=, cpu=, +/-external, pri=, sched_aps=, +/-session. The line was not analyzed.",
+            span,
+        )
+
+
+def _unquoted_shell_operators(cmd: str) -> tuple[str, ...]:
+    """Operator runs outside quotes, excluding the single trailing '&' that means 'background'."""
+    runs: list[str] = []
+    quote: str | None = None
+    buf: list[str] = []
+    out_chars: list[str] = []
+    for ch in cmd:
+        if quote:
+            if ch == quote:
+                quote = None
+            out_chars.append(" ")
+        elif ch in ('"', "'"):
+            quote = ch
+            out_chars.append(" ")
+        else:
+            out_chars.append(ch)
+    masked = "".join(out_chars).rstrip()
+    if masked.endswith("&") and not masked.endswith("&&"):
+        masked = masked[:-1]
+    runs = _SHELL_RUN_RE.findall(masked)
+    del buf
+    return tuple(runs)
+
+
 def _parse_on_command(
     tokens: list[str],
     raw: str,
@@ -177,6 +233,21 @@ def _parse_on_command(
     on_user: str | None = None
     idx = 1
     n = len(tokens)
+    seen_type = seen_user = False
+
+    def _set_type(value: str) -> str:
+        nonlocal seen_type
+        if seen_type:
+            raise _reject("UNSUPPORTED_CONSTRUCT", "Repeated '-T' in 'on' command: the effective security type is ambiguous", span)
+        seen_type = True
+        return value
+
+    def _set_user(value: str) -> str:
+        nonlocal seen_user
+        if seen_user:
+            raise _reject("UNSUPPORTED_CONSTRUCT", "Repeated '-u' in 'on' command: the effective user is ambiguous", span)
+        seen_user = True
+        return value
 
     while idx < n:
         tok = tokens[idx]
@@ -188,11 +259,11 @@ def _parse_on_command(
 
         # Attached -T<type> or -u<uid:gid>
         if tok.startswith("-T") and len(tok) > 2:
-            on_type = tok[2:]
+            on_type = _set_type(tok[2:])
             idx += 1
             continue
         if tok.startswith("-u") and len(tok) > 2:
-            on_user = tok[2:]
+            on_user = _set_user(tok[2:])
             idx += 1
             continue
 
@@ -203,7 +274,7 @@ def _parse_on_command(
                     "Flag '-T' in 'on' command requires a security type argument",
                     span,
                 )
-            on_type = tokens[idx + 1]
+            on_type = _set_type(tokens[idx + 1])
             idx += 2
             continue
 
@@ -215,7 +286,7 @@ def _parse_on_command(
                     span,
                 )
             if tok == "-u":
-                on_user = tokens[idx + 1]
+                on_user = _set_user(tokens[idx + 1])
             idx += 2
             continue
 
@@ -243,9 +314,9 @@ def _parse_on_command(
                     span,
                 )
             if tail_flag == "-T":
-                on_type = tokens[idx + 1]
+                on_type = _set_type(tokens[idx + 1])
             elif tail_flag == "-u":
-                on_user = tokens[idx + 1]
+                on_user = _set_user(tokens[idx + 1])
             idx += 2
             continue
         raise ParseDiagnostic(
@@ -272,6 +343,13 @@ def _parse_on_command(
         )
 
     exe_path = tokens[idx]
+    if _DYNAMIC_NAME_RE.search(exe_path):
+        raise _reject(
+            "UNSUPPORTED_CONSTRUCT",
+            f"Command name {exe_path!r} contains variable expansion or shell syntax; the executable that "
+            "would run cannot be determined statically",
+            span,
+        )
     exe_name = os.path.basename(exe_path)
     is_secpolpush = exe_name == "secpolpush"
     is_builtin = exe_name in IFS_BUILTINS and not is_secpolpush and not force_external
@@ -292,7 +370,7 @@ def _parse_on_command(
     )
 
 
-def _parse_script_command(
+def _parse_script_command_inner(
     cmd: str,
     source_path: str,
     line_no: int,
@@ -342,6 +420,13 @@ def _parse_script_command(
 
     effective_tokens = tokens[idx:]
     head = effective_tokens[0]
+    if _DYNAMIC_NAME_RE.search(head):
+        raise _reject(
+            "UNSUPPORTED_CONSTRUCT",
+            f"Command name {head!r} contains variable expansion or shell syntax; the executable that "
+            "would run cannot be determined statically",
+            span,
+        )
     head_base = os.path.basename(head)
 
     if head_base == "secpolpush":
@@ -380,6 +465,21 @@ def _parse_script_command(
     )
 
 
+def _parse_script_command(
+    cmd: str,
+    source_path: str,
+    line_no: int,
+    col: int,
+    raw_line: str,
+    force_external: bool = False,
+) -> IfsCommand | None:
+    result = _parse_script_command_inner(cmd, source_path, line_no, col, raw_line, force_external)
+    if result is None:
+        return None
+    ops = _unquoted_shell_operators(cmd)
+    return dataclasses.replace(result, literal_shell_tokens=ops) if ops else result
+
+
 def _parse_script_segment(
     segment: str,
     source_path: str,
@@ -396,6 +496,16 @@ def _parse_script_segment(
         )
     modifier_text, command_text = modifier.groups()
     tokens = modifier_text.split()
+    seg_span = SourceSpan(file=source_path, line=line_no, col=col, snippet=raw_line.rstrip("\r\n"))
+    if command_text.lstrip().startswith("["):
+        raise _reject(
+            "UNSUPPORTED_CONSTRUCT",
+            "Several modifier groups on one startup-script line; mkifs expects a single bracket list "
+            "like '[+session pri=20f]'. The line was not analyzed.",
+            seg_span,
+        )
+    # Conditional '?+external' forms get their own, more specific diagnostic below.
+    _validate_script_modifiers([t for t in tokens if t not in ("?+external", "?-external")], seg_span)
     enable = "+external" in tokens
     disable = "-external" in tokens
     if enable and disable:
@@ -422,7 +532,36 @@ def _parse_script_segment(
     )
 
 
-def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
+def _host_script_spec(stripped_line: str) -> str | None:
+    """File spec of a `[+script] <file>` line, or None if the line has no file after the attributes."""
+    m = re.match(r"^\s*\[([^\]]*)\]\s*(.*?)\s*$", stripped_line)
+    if m is None or "+script" not in m.group(1).split():
+        return None
+    spec = m.group(2).split("#", 1)[0].strip()
+    return spec or None
+
+
+def _parse_host_script_text(text: str, source_path: str) -> list[IfsCommand]:
+    """Parse a host-file startup script with exactly the grammar used for inline scripts."""
+    commands: list[IfsCommand] = []
+    external_mode = {"enabled": False}
+    for line_no, raw_line in enumerate(text.splitlines(), start=1):
+        right = raw_line.rstrip()
+        if (len(right) - len(right.rstrip("\\"))) % 2 == 1:
+            raise ParseDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                "Trailing backslash in a startup script: whether mkifs treats it as a line continuation here is "
+                "ambiguous, so the script was not analyzed. Put the whole command on one line.",
+                SourceSpan(file=source_path, line=line_no, col=len(right), snippet=raw_line.rstrip("\r\n")),
+            )
+        for seg, col in _strip_comment_and_split_commands(raw_line, source_path, line_no):
+            cmd = _parse_script_segment(seg, source_path, line_no, col, raw_line, external_mode)
+            if cmd is not None:
+                commands.append(cmd)
+    return commands
+
+
+def parse_ifs_text(text: str, source_path: str = "<memory>", *, defer_host_scripts: bool = False) -> IfsIR:
     """Parse QNX 8.0 `build.ifs` text, extracting and validating startup-script blocks."""
     lines = text.splitlines()
     ir = IfsIR(source_path=source_path)
@@ -466,6 +605,21 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
 
             # Check if line has [+script] attribute (either standalone or on the header line)
             has_script_attr = bool(SCRIPT_ATTR_RE.search(stripped))
+
+            # `[+script] startup.sh`: the script is a HOST FILE, not an inline block. It can only be
+            # resolved by parse_ifs_file(); silently skipping it would hide every startup command
+            # (and, because no script is seen, disable all wiring checks), so refuse instead.
+            if has_script_attr and "=" not in stripped and _host_script_spec(stripped) is not None:
+                if not defer_host_scripts:
+                    raise ParseDiagnostic(
+                        "UNSUPPORTED_CONSTRUCT",
+                        "Startup script supplied as a host file ('[+script] <file>') cannot be resolved from text input; "
+                        "analyze the buildfile with parse_ifs_file()/the CLI so the file can be located and read.",
+                        SourceSpan(file=source_path, line=line_no, col=1, snippet=raw_line),
+                    )
+                ir.has_startup_script = True
+                i += 1
+                continue
 
             # Standalone `[+script]` line followed by `startup-script = {` on next line
             if has_script_attr and "=" not in stripped:
@@ -563,9 +717,18 @@ def parse_ifs_text(text: str, source_path: str = "<memory>") -> IfsIR:
         # Handle backslash line continuation
         combined_line = raw_line
         start_line_no = line_no
-        while combined_line.rstrip().endswith("\\") and i + 1 < total:
-            combined_line = combined_line.rstrip()[:-1] + " " + lines[i + 1].lstrip()
-            i += 1
+        stripped_right = combined_line.rstrip()
+        trailing_backslashes = len(stripped_right) - len(stripped_right.rstrip("\\"))
+        if trailing_backslashes % 2 == 1:
+            # mkifs: "Inside inline files, a backslash is always interpreted as an escape character ...
+            # This is true for newlines as well, so you can't use a backslash to break up long lines".
+            # Joining the lines (as a shell would) would misread the script, so refuse to guess.
+            raise ParseDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                "Backslash-newline inside an inline startup script is not a line continuation in mkifs; "
+                "the script's meaning is ambiguous. Put the whole command on one line.",
+                SourceSpan(file=source_path, line=line_no, col=len(stripped_right), snippet=raw_line.rstrip("\r\n")),
+            )
 
         # Check for closing `}` (outside quotes/comments)
         stripped_in = combined_line.strip()
@@ -757,6 +920,75 @@ def _default_mkifs_search_paths() -> list[Path]:
     return [Path(os.path.expanduser(os.path.expandvars(part))) for part in raw.split(separator) if part]
 
 
+def _load_host_script(
+    spec: str,
+    current: Path,
+    line_no: int,
+    raw_line: str,
+    search_paths: list[Path],
+    allowed_root: Path | None,
+    budget: dict[str, int],
+) -> list[IfsCommand]:
+    span = SourceSpan(file=str(current), line=line_no, col=1, snippet=raw_line.rstrip("\r\n"))
+    try:
+        parts = shlex.split(spec, comments=True, posix=True)
+    except ValueError as exc:
+        raise ParseDiagnostic("PARSE_ERROR", f"Malformed host startup-script path: {exc}", span) from exc
+    if len(parts) != 1:
+        raise ParseDiagnostic(
+            "UNSUPPORTED_CONSTRUCT",
+            "Several files after '[+script]' on one line; list one script file per line. The scripts were not analyzed.",
+            span,
+        )
+    name = parts[0]
+    if name.startswith("@") or "$" in os.path.expandvars(name):
+        raise ParseDiagnostic(
+            "UNSUPPORTED_CONSTRUCT",
+            f"Host startup-script path '{name}' depends on a variable or macro and cannot be resolved statically",
+            span,
+        )
+    candidate = Path(os.path.expanduser(os.path.expandvars(name)))
+    if candidate.is_absolute():
+        candidates = [candidate]
+    else:
+        candidates = [Path.cwd() / candidate, *(d / candidate for d in search_paths), current.parent / candidate]
+    resolved = next((c.resolve() for c in candidates if c.is_file()), None)
+    if resolved is None:
+        # Never skipped, even under +optional: a script that cannot be read cannot be audited.
+        raise ParseDiagnostic(
+            "PARSE_ERROR",
+            f"Host startup script not found: '{name}'. Startup commands in it cannot be audited.",
+            span,
+        )
+    if allowed_root is not None:
+        try:
+            resolved.relative_to(allowed_root)
+        except ValueError as exc:
+            raise ParseDiagnostic(
+                "UNSUPPORTED_CONSTRUCT",
+                f"Host startup script '{resolved}' escapes workspace root '{allowed_root}'",
+                span,
+            ) from exc
+    budget["files"] += 1
+    if budget["files"] > _MAX_INCLUDE_FILES:
+        raise ParseDiagnostic("UNSUPPORTED_CONSTRUCT", f"File count exceeds the static-analysis limit ({_MAX_INCLUDE_FILES})", span)
+    try:
+        raw = resolved.read_bytes()
+    except OSError as exc:
+        raise ParseDiagnostic("PARSE_ERROR", f"Unable to read host startup script: {exc}", span) from exc
+    budget["bytes"] += len(raw)
+    if budget["bytes"] > _MAX_INCLUDE_BYTES:
+        raise ParseDiagnostic("UNSUPPORTED_CONSTRUCT", f"Combined input exceeds the static-analysis limit ({_MAX_INCLUDE_BYTES} bytes)", span)
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ParseDiagnostic(
+            "PARSE_ERROR", f"Host startup script is not valid UTF-8 (byte offset {exc.start})",
+            SourceSpan(file=str(resolved), line=raw[: exc.start].count(b"\n") + 1, col=1),
+        ) from exc
+    return _parse_host_script_text(text, str(resolved))
+
+
 def parse_ifs_file(
     path: str | Path, *, workspace_root: str | Path | None = None
 ) -> IfsIR:
@@ -854,7 +1086,7 @@ def parse_ifs_file(
         seen.add(current)
         active.append(current)
         try:
-            own_ir = parse_ifs_text(text, str(current))
+            own_ir = parse_ifs_text(text, str(current), defer_host_scripts=True)
             own_by_line: dict[int, list[IfsCommand]] = {}
             for command in own_ir.commands:
                 own_by_line.setdefault(command.span.line, []).append(command)
@@ -867,6 +1099,12 @@ def parse_ifs_file(
                     one_shot_optional, optional_change, one_shot_search_paths = _include_options_from_line(
                         raw_line, current, line_no
                     )
+                    host_spec = _host_script_spec(raw_line.strip()) if "=" not in raw_line.split("#", 1)[0] else None
+                    if host_spec is not None:
+                        children_by_line.setdefault(line_no, []).extend(
+                            _load_host_script(host_spec, current, line_no, raw_line, global_search_paths, allowed_root, budget)
+                        )
+                        own_ir.has_startup_script = True
                     if mode_change is not None:
                         include_mode["enabled"] = mode_change
                     if optional_change is not None:

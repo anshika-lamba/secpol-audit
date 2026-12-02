@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 from typing import Sequence
@@ -537,6 +538,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_bdiff.add_argument("--output", "-o", help="Write output to file instead of stdout")
     p_bdiff.set_defaults(func=_cmd_blast_diff)
 
+    # bench / demo / explain / trace (see secpol_audit/extras.py)
+    from secpol_audit import extras
+
+    extras.register(sub)
+
     return parser
 
 
@@ -920,6 +926,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stderr.write(f"ERROR [{diag.code}] {diag.span.format_loc()}: {diag.message}\n")
         if diag.span.snippet:
             sys.stderr.write(f"  | {diag.span.snippet}\n")
+        return 2
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except Exception as exc:  # noqa: BLE001 - fail closed: a crash must never look like "findings" (exit 1)
+        if os.environ.get("SECPOL_AUDIT_DEBUG"):
+            raise
+        sys.stderr.write(
+            f"ERROR [INTERNAL_ERROR] {type(exc).__name__}: {exc}\n"
+            "  This is a bug in secpol-audit. The analysis did NOT complete; this is not a PASS.\n"
+            "  Re-run with SECPOL_AUDIT_DEBUG=1 for a traceback.\n"
+        )
         return 2
 
 

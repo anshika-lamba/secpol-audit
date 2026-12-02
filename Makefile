@@ -5,7 +5,7 @@ SENTRY_MUTANTS := M0_sentry_clean M3_sentry_escalate
 BLAST_MUTANTS := M0_blast_clean M3_blast_escalate
 ADAS_BLAST_MUTANTS := ADAS_12svc_blast ADAS_12svc_fixed_blast
 
-.PHONY: test dashboard demo-report verify-offline verify-fixtures qemu-mutants qemu-m3-fixed sentry-binaries sentry-images qemu-sentry blast-binaries blast-images qemu-blast adas-blast-images qemu-adas-blast secpolgen-image qemu-secpolgen clean
+.PHONY: test dashboard demo-report verify-offline verify-fixtures qemu-mutants qemu-m3-fixed qemu-m3-engine-fixed bench sentry-binaries sentry-images qemu-sentry blast-binaries blast-images qemu-blast adas-blast-images qemu-adas-blast secpolgen-image qemu-secpolgen clean
 
 test:
 	$(PYTEST) -v
@@ -40,6 +40,17 @@ qemu-m3-fixed:
 	@mkdir -p evidence/qemu_logs
 	bash harness/run_qemu.sh qnx_demo/build/M3_fixed.ifs evidence/qemu_logs/M3_fixed.log 60
 	$(PYTHON) harness/verify_m3_fixed.py --policy qnx_demo/mutants/M3_fixed.secpol --log evidence/qemu_logs/M3_fixed.log
+
+qemu-m3-engine-fixed:
+	$(MAKE) -C qnx_demo m3-engine-fixed-image
+	@mkdir -p evidence/qemu_logs
+	bash harness/run_qemu.sh qnx_demo/build/M3_engine_fixed.ifs evidence/qemu_logs/M3_engine_fixed.log 60
+	$(PYTHON) harness/verify_engine_fix.py --source qnx_demo/mutants/M3_2hop_escalate.secpol \
+		--policy qnx_demo/build/M3_engine_fixed.secpol --log evidence/qemu_logs/M3_engine_fixed.log
+
+bench:
+	$(PYTHON) -m secpol_audit bench --cases 1000 --fuzz-rounds 3000 --cli-rounds 300 --format json -o evidence/bench/bench_report.json
+	$(PYTHON) -m secpol_audit bench --cases 1000 --fuzz-rounds 3000 --cli-rounds 300
 
 sentry-binaries:
 	$(MAKE) -C qnx_demo sentry-binaries

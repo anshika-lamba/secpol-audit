@@ -1,0 +1,69 @@
+{
+  "cases": 1000,
+  "deep_chain_stress_cases": 100,
+  "deepest_required_hops": 12,
+  "detection": {
+    "false_negative": 0,
+    "false_positive": 0,
+    "global_mode_uncovered_pairs": 0,
+    "oracle_escalating_pairs": 4349,
+    "precision": 1.0,
+    "recall": 1.0,
+    "true_positive": 4349
+  },
+  "determinism": {
+    "nondeterministic": 0
+  },
+  "elapsed_seconds": 9.77,
+  "failures": [],
+  "fuzz": {
+    "cli": {
+      "accepted": 58,
+      "slowest_case_seconds": 0.0134,
+      "structured_diagnostic": 242,
+      "total": 300,
+      "unhandled": 0,
+      "unhandled_samples": []
+    },
+    "ifs": {
+      "accepted": 2346,
+      "slowest_case_seconds": 0.0014,
+      "structured_diagnostic": 654,
+      "total": 3000,
+      "unhandled": 0,
+      "unhandled_samples": []
+    },
+    "secpol": {
+      "accepted": 571,
+      "slowest_case_seconds": 0.0076,
+      "structured_diagnostic": 2429,
+      "total": 3000,
+      "unhandled": 0,
+      "unhandled_samples": []
+    }
+  },
+  "limits": [
+    "Generated policies use the documented dialect subset; real policies may use constructs the generator never emits.",
+    "The oracle shares the published edge-cost table (remediate.EDGE_KIND_WEIGHTS) but not the solver or the parser.",
+    "Optimality is verified exhaustively only for policies with <= 14 distinct escalation pair-edges.",
+    "Agreement with the oracle is evidence of internal consistency, not of agreement with QNX; target behaviour is established only by evidence/."
+  ],
+  "remediation": {
+    "collateral_pairs_total": 0,
+    "max_weight_gap": 0,
+    "optimal": 694,
+    "optimality_checked": 694,
+    "policies_with_collateral_removal": 0,
+    "policies_with_escalation": 803,
+    "preservation_violations": 0,
+    "sound_after_rewrite": 803,
+    "suboptimal": 0,
+    "suboptimal_seeds": [],
+    "unrelated_rules_preserved": 803,
+    "unsound": 0
+  },
+  "schema": "secpol-audit.bench/1",
+  "scope": "host-side differential test against an independent oracle; no QNX target involved",
+  "seed": 1,
+  "verdict": "PASS"
+}

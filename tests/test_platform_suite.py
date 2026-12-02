@@ -210,7 +210,15 @@ def test_mcp_stdio_subprocess_e2e_and_security_confinement(tmp_path: Path) -> No
     assert len(responses) == 8  # notification has no response
     by_id = {r["id"]: r for r in responses}
     assert by_id[1]["result"]["serverInfo"]["name"] == "secpol-audit-mcp"
-    assert len(by_id[2]["result"]["tools"]) == 10
+    advertised = sorted(t["name"] for t in by_id[2]["result"]["tools"])
+    assert advertised == sorted(
+        [
+            "analyze_blast_radius", "analyze_ipc_scenario", "analyze_policy", "analyze_trace", "build_witness_report",
+            "check_toolchain", "compare_policies", "explain_findings", "inspect_evidence_manifest", "inspect_target",
+            "list_policies", "preview_remediation", "run_build_doctor",
+        ]
+    ), advertised
+    assert all(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"] for t in by_id[2]["result"]["tools"])
     assert by_id[3]["result"]["isError"] is False
     assert "a6b4f653b7693f01468e8c2328485a1f505021ea" in by_id[3]["result"]["content"][0]["text"]
     assert by_id[4]["result"]["isError"] is True

@@ -1,0 +1,35 @@
+TRACEPRINTER version 1.02 (SYNTHETIC TEST TRACE, NOT A REAL CAPTURE)
+ -- HEADER FILE INFORMATION -- 
+t:0x00001040 CPU:00 PROCESS :PROCCREATE_NAME
+                      ppid:1
+                       pid:4100
+                      name:proc/boot/planner_svc
+t:0x00001080 CPU:00 PROCESS :PROCCREATE_NAME
+                      ppid:1
+                       pid:4101
+                      name:proc/boot/can_hal
+t:0x000010c0 CPU:00 PROCESS :PROCCREATE_NAME
+                      ppid:1
+                       pid:4102
+                      name:proc/boot/ivi_ui
+t:0x00001100 CPU:00 PROCESS :PROCCREATE_NAME
+                      ppid:1
+                       pid:4103
+                      name:proc/boot/cam_drv
+t:0x00001140 CPU:00 THREAD  :THRUNNING     pid:4100 tid:1 
+t:0x00001180 CPU:00 KER_CALL:CONNECT_ATTACH/39 nd:0 pid:4101 chid:1 index:0 flags:0x00000000
+t:0x000011a0 CPU:00 KER_EXIT:CONNECT_ATTACH/39 coid:0x40000001 empty:0x00000000
+t:0x000011e0 CPU:00 KER_CALL:CONNECT_ATTACH/39 nd:0 pid:4101 chid:1 index:0 flags:0x00000000
+t:0x00001200 CPU:00 KER_EXIT:CONNECT_ATTACH/39 coid:0x40000001 empty:0x00000000
+t:0x00001240 CPU:00 KER_CALL:CONNECT_ATTACH/39 nd:0 pid:4101 chid:1 index:0 flags:0x00000000
+t:0x000012d0 CPU:00 KER_EXIT:CONNECT_ATTACH/39 coid:0x40000001 empty:0x00000000
+t:0x00001310 CPU:00 THREAD  :THRUNNING     pid:4103 tid:1 
+t:0x00001350 CPU:00 KER_CALL:CONNECT_ATTACH/39 nd:0 pid:4101 chid:1 index:0 flags:0x00000000
+t:0x00001370 CPU:00 KER_EXIT:CONNECT_ATTACH/39 coid:0x40000001 empty:0x00000000
+t:0x000013b0 CPU:00 THREAD  :THRUNNING     pid:4102 tid:1 
+t:0x000013f0 CPU:00 KER_CALL:CONNECT_ATTACH/39 nd:0 pid:4101 chid:1 index:0 flags:0x00000000
+t:0x00001410 CPU:00 KER_EXIT :CONNECT_ATTACH/39  ret_val:-1, errno:1
+t:0x00001450 CPU:00 KER_CALL:CONNECT_ATTACH/39 nd:0 pid:4101 chid:1 index:0 flags:0x00000000
+t:0x00001470 CPU:00 KER_EXIT :CONNECT_ATTACH/39  ret_val:-1, errno:1
+t:0x000014b0 CPU:00 KER_CALL:CONNECT_ATTACH/39 nd:0 pid:4101 chid:1 index:0 flags:0x00000000
+t:0x000014d0 CPU:00 KER_EXIT:CONNECT_ATTACH/39 coid:0x40000001 empty:0x00000000

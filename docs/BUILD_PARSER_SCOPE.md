@@ -83,3 +83,29 @@ runs the repository's existing QEMU-evidence replay and host C checks.
 These tests validate the implemented static subset and committed evidence.
 They do not prove equivalence with the complete QNX mkifs parser, nor do they
 replace a fresh QNX 8.0 compile and QEMU boot.
+
+## Startup-script grammar boundary (conformance-checked)
+
+The mkifs documentation says startup scripts are "parsed by mkifs and executed by procnto, not a shell". The parser follows that
+and refuses, rather than guesses, anything it cannot model. The full table, with the documented basis of each case and the
+parser's measured outcome, is generated into [`MKIFS_CONFORMANCE.md`](MKIFS_CONFORMANCE.md) (`secpol-audit ifs-conformance`).
+
+* **Host-file scripts.** `[+script] startup.sh` is resolved with include-style search (working directory, `search=` paths,
+  `MKIFS_PATH`, the including file's directory), parsed with the same grammar as inline scripts, merged in stream order, and
+  reported with the host file's own path and line. A script that cannot be found is a parse error even under `+optional`,
+  because a script that cannot be read cannot be audited. Parsing bare text (no file context) refuses it. *Before this, such a
+  line produced zero commands and disabled every wiring check.*
+* **Modifiers.** Only the documented set is accepted: `argv0=`, `cpu=`, `+/-external`, `pri=`, `sched_aps=`, `+/-session`.
+  `uid`/`gid`/`perms` are file attributes, not script modifiers, so they and any unknown modifier are rejected, as are several
+  adjacent bracket groups.
+* **Unresolvable command names.** `${VAR}`, `$(...)`, backticks and subshell parentheses in command position are rejected.
+* **`on` flags.** A repeated `-T` or `-u` is rejected because the effective type or user would be ambiguous.
+* **Line continuation.** A trailing backslash inside an inline script is rejected: mkifs documents that inside inline files a
+  backslash is an escape character and cannot join lines, so joining (as a shell would) would misread the script.
+* **Shell syntax that is not shell.** Pipes, redirection, `&&` and a mid-line `&` are passed to the command as ordinary
+  arguments. The parser records them and `IFS_SHELL_SYNTAX_IGNORED` reports that whatever was written after them never starts
+  (for example `secpolpush p.bin && svc &`).
+* **Undocumented `;`.** `;` is treated as a command separator. mkifs does not document it, so this is a conservative
+  over-approximation, recorded as such in the table.
+
+The expectations come from the QNX 7.1 edition of the mkifs reference; confirm against the 8.0 edition and a real `mkifs` build.

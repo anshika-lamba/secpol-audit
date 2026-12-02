@@ -118,6 +118,48 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
         "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True},
     },
+    {
+        "name": "explain_findings",
+        "description": "Plain-language explanations of findings, built only from the analyzer's own facts (deterministic; this server never calls a model or the network).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "policy_path": {"type": "string"},
+                "ifs_path": {"type": "string"},
+                "finding_ids": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["policy_path"],
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True},
+    },
+    {
+        "name": "compare_policies",
+        "description": "Compare two .secpol policies by the permissions they grant (analysis-level equivalence), not by text.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"policy_a": {"type": "string"}, "policy_b": {"type": "string"}},
+            "required": ["policy_a", "policy_b"],
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True},
+    },
+    {
+        "name": "analyze_trace",
+        "description": "Correlate a traceprinter text trace with the static policy: observed IPC edges, kernel denials, timing and unexplained successes.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "trace_path": {"type": "string"},
+                "policy_path": {"type": "string"},
+                "ifs_path": {"type": "string"},
+                "storm_threshold": {"type": "integer", "minimum": 1},
+            },
+            "required": ["trace_path"],
+            "additionalProperties": False,
+        },
+        "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True},
+    },
 ]
 
 RESOURCE_DEFINITIONS: list[dict[str, Any]] = [
@@ -227,6 +269,17 @@ class SecpolMcpServer:
             res = self.service.analyze_ipc_scenario(args.get("scenario", "circular_msgsend_deadlock"))
         elif name == "build_witness_report":
             res = self.service.build_witness_from_manifest()
+        elif name == "explain_findings":
+            res = self.service.explain_findings(
+                args["policy_path"], ifs_path=args.get("ifs_path"), finding_ids=args.get("finding_ids")
+            )
+        elif name == "compare_policies":
+            res = self.service.compare_policies(args["policy_a"], args["policy_b"])
+        elif name == "analyze_trace":
+            res = self.service.analyze_trace(
+                args["trace_path"], policy_path=args.get("policy_path"), ifs_path=args.get("ifs_path"),
+                storm_threshold=int(args.get("storm_threshold", 5)),
+            )
         else:
             raise KeyError(f"Unknown MCP tool '{name}'")
         structured = self._bounded_result(res)

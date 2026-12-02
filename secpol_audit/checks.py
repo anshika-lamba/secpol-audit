@@ -205,6 +205,27 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
     if not ifs.has_startup_script:
         return findings
 
+    # 0. IFS_SHELL_SYNTAX_IGNORED: mkifs startup scripts are parsed by mkifs and executed by
+    # procnto, not a shell. Pipes, redirection, '&&' and a mid-line '&' are passed to the command
+    # as literal arguments, so whatever the author expected to start after them does not start.
+    for cmd in ifs.commands:
+        if cmd.literal_shell_tokens and not cmd.is_builtin:
+            ops = ", ".join(repr(o) for o in cmd.literal_shell_tokens)
+            findings.append(
+                Finding(
+                    rule_id="IFS_SHELL_SYNTAX_IGNORED",
+                    severity=Severity.HIGH,
+                    message=(
+                        f"Startup-script line {cmd.span.line} uses shell syntax ({ops}) with '{cmd.executable}'. "
+                        "mkifs scripts are not shell scripts: the operator is passed to the command as an ordinary "
+                        "argument, so any command written after it is never started."
+                    ),
+                    span=cmd.span,
+                    remediation="Put each command on its own line (append '&' only at the end of a line to background it).",
+                    metadata={"executable": cmd.executable, "operators": list(cmd.literal_shell_tokens)},
+                )
+            )
+
     has_typed_launch = any(cmd.on_type is not None for cmd in ifs.commands)
     has_service_launch = any(_is_audited_service_command(cmd) for cmd in ifs.commands)
 

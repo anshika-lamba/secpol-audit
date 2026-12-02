@@ -78,6 +78,9 @@ secpol-audit check examples/adas_12svc.secpol --ifs examples/adas_12svc.ifs
 # Inspect a transitive privilege path
 secpol-audit paths examples/adas_12svc.secpol --ifs examples/adas_12svc.ifs
 
+# One-command tour on shipped files: findings, chain, remediation, oracle check, evidence replay
+secpol-audit demo
+
 # Replay the committed QNX 8.0 evidence bundle (no QNX SDP required)
 make verify-offline
 
@@ -85,7 +88,23 @@ make verify-offline
 pytest -q
 ```
 
-A clean policy check exits `0`; policy findings exit `1`; command or parsing failures exit `2`. The exact command help is available through `secpol-audit --help`.
+A clean policy check exits `0`; policy findings exit `1`; command or parsing failures, and any internal error, exit `2` (an internal error is never reported as findings). The exact command help is available through `secpol-audit --help`.
+
+## Verification you can run without QNX
+
+These are host-only checks. They test the analyzer, not the target; target behaviour is established only by `evidence/`.
+
+| Command | What it establishes | Limits |
+| --- | --- | --- |
+| `secpol-audit bench` | Agreement with an independent oracle on 1,100 generated policies: detection precision/recall, remediation soundness, **exhaustively checked** cut optimality, plus parser/CLI fuzzing ([`docs/BENCHMARK.md`](docs/BENCHMARK.md)) | Generated dialect subset; consistency, not agreement with QNX |
+| `secpol-audit ifs-conformance` | How the buildfile parser treats 49 documented mkifs constructs: modelled, refused, or flagged, never silently ignored ([`docs/MKIFS_CONFORMANCE.md`](docs/MKIFS_CONFORMANCE.md)) | Expectations come from the QNX 7.1 mkifs reference, not from running mkifs |
+| `secpol-audit equiv A.secpol B.secpol` | Whether two policies grant the same modelled permissions, regardless of text | Analyzer-modelled atoms only |
+| `secpol-audit trace trace.txt --secpol P --ifs I` | Correlates `traceprinter` text with the static policy: IPC edges, EPERM denials, call timing, connections the policy does not grant | Tested on documented line shapes and synthetic traces; no real-target trace is committed |
+| `secpol-audit explain P --ifs I` | Plain-language explanations built only from the analyzer's facts; an optional model (`--provider anthropic`) is validated against those facts and falls back to deterministic text | Advisory; the model path is unit-tested with a fake transport, not against the live API |
+
+**Known evidence gap.** The committed "fixed" captures booted hand-written policies. The remediation engine's own output has not yet
+been booted on QNX; [`docs/ENGINE_FIX_EVIDENCE.md`](docs/ENGINE_FIX_EVIDENCE.md) shows how the two differ and `make qemu-m3-engine-fixed`
+closes the gap in one run (provenance, static and live checks included).
 
 ## Reproduce the target demonstration
 
@@ -140,7 +159,7 @@ The API binds to loopback by default. Keep it on a trusted local interface; do n
 | `secpol_audit/` | Parsers, graph analysis, checks, remediation, evidence verification, service layer, and interfaces |
 | `qnx_demo/` | QNX C probes, sentry, test resource managers, IFS templates, and policy variants |
 | `evidence/` | Committed QEMU serial captures, completeness records, and SHA-256 manifest |
-| `harness/` | QEMU runner, evidence verifier, dashboard generator, and manifest tooling |
+| `harness/` | QEMU runner, evidence verifier (including `verify_engine_fix.py`), dashboard generator, and manifest tooling |
 | `web-dashboard/` | Offline-first product workbench and its source template |
 | `docs/` | Product landing page, generated workbench, blast explorer, codelab, architecture, and submission material |
 | `tests/` | Host unit, regression, adversarial, CLI, C-parser, and evidence-replay tests |

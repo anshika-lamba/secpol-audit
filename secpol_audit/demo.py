@@ -1,0 +1,234 @@
+"""``secpol-audit demo``: a single-command tour that needs no QNX SDK.
+
+Each step runs the real analyzer on files shipped in this repository and prints what it
+established **and what it did not**. Nothing here is mocked: replayed evidence is the
+committed QNX 8.0 QEMU capture set, verified against ``evidence/MANIFEST.json``.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+from secpol_audit import bench
+from secpol_audit.blast import analyze_blast, load_expected_probes_manifest
+from secpol_audit.checks import run_all_checks
+from secpol_audit.equiv import compare_policies
+from secpol_audit.parser_ifs import parse_ifs_file
+from secpol_audit.parser_secpol import parse_secpol_file
+from secpol_audit.paths import analyze_paths
+from secpol_audit.remediate import remediate_policy_text
+
+_MARKERS = ("examples/adas_12svc.secpol", "evidence/MANIFEST.json", "qnx_demo/mutants")
+
+
+def find_root(explicit: str | None = None) -> Path | None:
+    candidates: list[Path] = []
+    if explicit:
+        candidates.append(Path(explicit))
+    cwd = Path.cwd()
+    candidates += [cwd, *cwd.parents, Path(__file__).resolve().parent.parent]
+    for c in candidates:
+        if all((c / m).exists() for m in _MARKERS):
+            return c
+    return None
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    h.update(path.read_bytes())
+    return h.hexdigest()
+
+
+class Step:
+    def __init__(self, title: str) -> None:
+        self.title = title
+        self.lines: list[str] = []
+        self.ok = True
+        self.data: dict[str, Any] = {}
+
+    def add(self, line: str) -> None:
+        self.lines.append(line)
+
+    def fail(self, line: str) -> None:
+        self.ok = False
+        self.lines.append("FAIL: " + line)
+
+
+def step_static(root: Path) -> Step:
+    s = Step("1. Static audit: policy + boot wiring (examples/adas_12svc)")
+    pol = parse_secpol_file(root / "examples/adas_12svc.secpol")
+    ifs = parse_ifs_file(root / "examples/adas_12svc.ifs")
+    findings, res = run_all_checks(pol, ifs=ifs, include_paths=True)
+    counts = Counter(f.rule_id for f in findings)
+    s.add(f"{len(pol.types)} types, {len(findings)} findings: " + ", ".join(f"{k}x{v}" for k, v in sorted(counts.items())))
+    for f in findings[:4]:
+        loc = f.span.format_loc().replace(str(root) + "/", "") if f.span else "-"
+        s.add(f"  {f.severity.value:<8} {f.rule_id}  {loc}")
+    s.add("Established: the planted flaws are found, each with a source location.")
+    s.add("Not established: that any flaw is exploitable on a target (see step 5).")
+    s.data = {"findings": dict(counts), "chains": len(res.escalation_paths)}
+    if not findings:
+        s.fail("expected the planted flaws to be reported")
+    return s
+
+
+def step_path(root: Path) -> Step:
+    s = Step("2. Multi-hop escalation: what secpolcompile accepts but should not")
+    pol = parse_secpol_file(root / "qnx_demo/mutants/M3_2hop_escalate.secpol")
+    res = analyze_paths(pol)
+    for p in res.escalation_paths:
+        s.add(f"{p.hops}-hop chain: {p.chain_str()}")
+        s.add(f"  gains: {', '.join(p.sink_reasons)}")
+    s.add("Established: a transitive path exists in the policy graph (static).")
+    s.add("Not established: that a process traversed it (that is the QEMU evidence in step 5).")
+    s.data = {"chains": [p.chain_str() for p in res.escalation_paths]}
+    if len(res.escalation_paths) != 1:
+        s.fail(f"expected exactly one chain, found {len(res.escalation_paths)}")
+    return s
+
+
+def step_fix(root: Path) -> Step:
+    s = Step("3. Minimum-cut remediation preview")
+    src = root / "qnx_demo/mutants/M3_2hop_escalate.secpol"
+    r = remediate_policy_text(src.read_text(encoding="utf-8"), str(src))
+    for c in r.cut_edges:
+        s.add(f"CUT {c.source} -> {c.target}  [{','.join(c.kinds)}] weight={c.weight}")
+    for p in r.pruned_gain_priv:
+        s.add(f"PRUNE orphaned gain_priv on {p.subject}: {','.join(p.removed_args)}")
+    s.add(f"chains {r.before_chains} -> {r.after_chains}; review edges preserved: {r.preserved_review_edges}")
+    s.add("Established: re-parsing the rewritten policy finds 0 chains (host analysis).")
+    s.add("Not established: that the rewritten policy compiles or behaves on QNX (see step 6).")
+    s.data = {"cut": [(c.source, c.target) for c in r.cut_edges], "after_chains": r.after_chains}
+    if r.after_chains != 0:
+        s.fail("remediation left escalation chains")
+    return s
+
+
+def step_oracle(quick: bool) -> Step:
+    s = Step("4. Is the analyzer itself right? Independent-oracle benchmark")
+    if quick:
+        s.add("skipped (--quick). Run `secpol-audit bench` for the full differential test.")
+        return s
+    rep = bench.run_benchmark(seed=1, cases=150, fuzz_rounds=200, cli_rounds=24, corpus_dir=None)
+    d, r, f = rep["detection"], rep["remediation"], rep["fuzz"]
+    s.add(f"detection  precision={d['precision']:.3f} recall={d['recall']:.3f} over {d['oracle_escalating_pairs']} escalating pairs")
+    s.add(f"remediation sound {r['sound_after_rewrite']}/{r['policies_with_escalation']}, optimal {r['optimal']}/{r['optimality_checked']}, collateral {r['policies_with_collateral_removal']}")
+    s.add(f"fuzz        {f['secpol']['total'] + f['ifs']['total'] + f['cli']['total']} corrupted inputs, unhandled crashes: "
+          f"{f['secpol']['unhandled'] + f['ifs']['unhandled'] + f['cli']['unhandled']}")
+    s.add("Established: agreement with an independent re-implementation on generated policies.")
+    s.add("Not established: agreement with QNX, or coverage of constructs the generator never emits.")
+    s.data = {"verdict": rep["verdict"]}
+    if rep["verdict"] != "PASS":
+        s.fail("benchmark disagreed with the oracle; run `secpol-audit bench` for details")
+    return s
+
+
+def step_evidence(root: Path) -> Step:
+    s = Step("5. Replay committed QNX 8.0 QEMU evidence (no SDK needed)")
+    man = json.loads((root / "evidence/MANIFEST.json").read_text(encoding="utf-8"))
+    bad: list[str] = []
+    logs = man.get("evidence_logs_sha256", {})
+    for rel, digest in sorted(logs.items()):
+        p = root / "evidence" / rel
+        if not p.is_file() or _sha256(p) != digest:
+            bad.append(rel)
+    s.add(f"manifest: {len(logs) - len(bad)}/{len(logs)} log hashes match (SHA-256)")
+    if bad:
+        s.fail("hash mismatch or missing: " + ", ".join(bad))
+    cases = (
+        ("M3 vulnerable (independent edge probes)", "M3_blast_escalate", "evidence/blast/M3_blast_escalate.log"),
+        ("M0 clean (independent edge probes)", "M0_blast_clean", "evidence/blast/M0_blast_clean.log"),
+    )
+    manifest = root / "qnx_demo/blast_expected_probes.json"
+    for label, name, rel in cases:
+        pol_path = root / f"qnx_demo/mutants/{name}.secpol"
+        pol = parse_secpol_file(pol_path)
+        ifs = parse_ifs_file(root / "qnx_demo/build_blast.ifs.in")
+        specs = load_expected_probes_manifest(manifest, policy=pol, ifs=ifs)
+        rep = analyze_blast(
+            pol, policy_source_bytes=pol_path.read_bytes(), ifs=ifs,
+            log_text=(root / rel).read_text(encoding="utf-8", errors="replace"), log_path=rel,
+            expected_probe_specs=specs,
+        )
+        c = rep.completeness
+        s.add(f"{label}: {c.result}  {c.probes_completed}/{c.probes_total} probes, {c.kernel_events_correlated} kernel-correlated, "
+              f"{c.dropped_events} dropped")
+        if c.result != "COMPLETE":
+            s.fail(f"{name} evidence is {c.result}")
+    s.add("Established: probe results are PID-correlated with kernel libsecpolev events (QEMU x86_64 TCG).")
+    s.add("Not established: physical-hardware behaviour. COMPLETE != secure (the M3 capture is complete while unsafe).")
+    return s
+
+
+def step_boundary(root: Path) -> Step:
+    s = Step("6. Evidence boundary: what has and has not been run on QNX")
+    src = root / "qnx_demo/mutants/M3_2hop_escalate.secpol"
+    engine = remediate_policy_text(src.read_text(encoding="utf-8"), str(src)).fixed_text
+    hand = (root / "qnx_demo/mutants/M3_fixed.secpol").read_text(encoding="utf-8")
+    cmp_ = compare_policies(hand, engine, "booted M3_fixed", "engine output")
+    s.add(f"booted M3_fixed vs engine output: {cmp_['relation'].upper()}")
+    for line in cmp_["only_in_b"][:2]:
+        s.add(f"  engine keeps (booted fix removed): {line}")
+    for line in cmp_["only_in_a"][:2]:
+        s.add(f"  booted fix adds: {line}")
+    log = root / "evidence/qemu_logs/M3_engine_fixed.log"
+    status = "NOT YET BOOTED"
+    if log.is_file():
+        sys.path.insert(0, str(root))
+        try:
+            from harness.verify_engine_fix import validate_engine_fix  # noqa: PLC0415
+
+            built = root / "qnx_demo/build/M3_engine_fixed.secpol"
+            fails = validate_engine_fix(src, built, log) if built.is_file() else ["booted policy copy missing"]
+            status = "PASS" if not fails else "FAIL: " + "; ".join(fails)
+        finally:
+            sys.path.pop(0)
+    s.add(f"engine output booted on QNX: {status}")
+    if status == "NOT YET BOOTED":
+        s.add("  close the gap: `make qemu-m3-engine-fixed` (QNX SDP 8.0 + QEMU); docs/ENGINE_FIX_EVIDENCE.md")
+    s.data = {"relation": cmp_["relation"], "engine_fix_status": status}
+    return s
+
+
+def run_demo(root: Path, quick: bool = False) -> list[Step]:
+    return [step_static(root), step_path(root), step_fix(root), step_oracle(quick), step_evidence(root), step_boundary(root)]
+
+
+def format_demo(steps: list[Step]) -> str:
+    out = ["secpol-audit demo  (host-only; replays committed QNX 8.0 QEMU captures; no SDK required)", ""]
+    for st in steps:
+        out.append(f"[{'ok' if st.ok else '!!'}] {st.title}")
+        out += [f"     {ln}" for ln in st.lines]
+        out.append("")
+    ok = all(s.ok for s in steps)
+    out.append("DEMO: " + ("COMPLETE" if ok else "A STEP FAILED"))
+    return "\n".join(out) + "\n"
+
+
+def register(sub: Any) -> None:
+    p = sub.add_parser("demo", help="One-command tour on shipped files: findings, chain, remediation, oracle check, evidence replay")
+    p.add_argument("--root", help="Repository root (default: auto-detect)")
+    p.add_argument("--quick", action="store_true", help="Skip the oracle benchmark step")
+    p.add_argument("--format", choices=("text", "json"), default="text")
+    p.set_defaults(func=_cmd_demo)
+
+
+def _cmd_demo(args: Any) -> int:
+    root = find_root(args.root)
+    if root is None:
+        sys.stderr.write(
+            "ERROR: could not find the repository files (examples/, evidence/, qnx_demo/).\n"
+            "Run from a source checkout or pass --root PATH.\n"
+        )
+        return 2
+    steps = run_demo(root, quick=args.quick)
+    if args.format == "json":
+        sys.stdout.write(json.dumps([{"title": s.title, "ok": s.ok, "lines": s.lines, "data": s.data} for s in steps], indent=2) + "\n")
+    else:
+        sys.stdout.write(format_demo(steps))
+    return 0 if all(s.ok for s in steps) else 1

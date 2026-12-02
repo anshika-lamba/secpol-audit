@@ -43,6 +43,7 @@ secpol-audit-mcp --workspace /path/to/secpol-audit
 ```
 
 ## Exposed Inventory
-- **10 Read-Only Tools:** `list_policies`, `check_toolchain`, `analyze_policy`, `analyze_blast_radius`, `preview_remediation`, `run_build_doctor`, `inspect_evidence_manifest`, `inspect_target`, `analyze_ipc_scenario`, `build_witness_report`.
+- **13 Read-Only Tools:** `list_policies`, `check_toolchain`, `analyze_policy`, `analyze_blast_radius`, `preview_remediation`, `run_build_doctor`, `inspect_evidence_manifest`, `inspect_target`, `analyze_ipc_scenario`, `build_witness_report`, `explain_findings`, `compare_policies`, `analyze_trace`.
+- **No network from the server.** `explain_findings` uses only the deterministic template explainer; model providers are available from the CLI (`secpol-audit explain --provider anthropic`) and never from the MCP server.
 - **3 Resources:** `secpol://workspace/policies`, `secpol://evidence/manifest`, `secpol://codelab/readme`.
 - **5 Prompts:** `audit_qnx_policy`, `trace_privilege_escalation`, `review_remediation`, `diagnose_qnx_build`, `investigate_ipc_deadlock`.

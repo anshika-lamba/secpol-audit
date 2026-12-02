@@ -142,6 +142,51 @@ class SecpolPlatformService:
         )
         return report.to_dict()
 
+    def explain_findings(
+        self, policy_path: str, *, ifs_path: str | None = None, finding_ids: list[str] | None = None
+    ) -> dict[str, Any]:
+        """Deterministic, validated explanations. Never calls a model or the network from the service."""
+        from secpol_audit import explain as _explain
+        from secpol_audit.remediate import remediate_policy_text
+
+        pp = self.resolve_safe_path(policy_path)
+        ip = self.resolve_safe_path(ifs_path) if ifs_path else None
+        policy = parse_secpol_file(pp)
+        ifs = parse_ifs_file(ip, workspace_root=self.workspace_root) if ip else None
+        findings, path_res = run_all_checks(policy, ifs=ifs, include_paths=True)
+        cuts = remediate_policy_text(pp.read_text(encoding="utf-8"), str(pp), ifs=ifs).cut_edges
+        facts = _explain.build_facts(findings, path_res, cuts, sorted(policy.types))
+        ids = list(finding_ids or list(facts["findings"])[:8])
+        unknown = [i for i in ids if i not in facts["findings"]]
+        if unknown:
+            raise ValueError(f"unknown finding ID(s): {', '.join(unknown)}")
+        results = _explain.explain_findings(facts, ids, _explain.TemplateProvider())
+        return {"provider": "template", "facts": facts, "explanations": results}
+
+    def compare_policies(self, policy_a: str, policy_b: str) -> dict[str, Any]:
+        from secpol_audit.equiv import compare_policies as _compare
+
+        a, b = self.resolve_safe_path(policy_a), self.resolve_safe_path(policy_b)
+        return _compare(
+            a.read_text(encoding="utf-8"), b.read_text(encoding="utf-8"),
+            a.relative_to(self.workspace_root).as_posix(), b.relative_to(self.workspace_root).as_posix(),
+        )
+
+    def analyze_trace(
+        self, trace_path: str, *, policy_path: str | None = None, ifs_path: str | None = None, storm_threshold: int = 5
+    ) -> dict[str, Any]:
+        from secpol_audit import trace as _trace
+
+        tp = self.resolve_safe_path(trace_path)
+        permitted = type_map = None
+        if policy_path:
+            permitted = _trace.policy_connect_pairs(parse_secpol_file(self.resolve_safe_path(policy_path)))
+        if ifs_path:
+            type_map = _trace.type_map_from_ifs(parse_ifs_file(self.resolve_safe_path(ifs_path), workspace_root=self.workspace_root))
+        with tp.open(encoding="utf-8", errors="replace") as fh:
+            model = _trace.parse_traceprinter(fh, tp.relative_to(self.workspace_root).as_posix())
+        return _trace.analyze_trace(model, type_map=type_map, permitted=permitted, storm_threshold=storm_threshold)
+
     def preview_remediation(self, policy_path: str) -> dict[str, Any]:
         pp = self.resolve_safe_path(policy_path)
         res = remediate_policy_text(pp.read_text(encoding='utf-8'))

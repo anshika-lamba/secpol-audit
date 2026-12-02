@@ -512,6 +512,47 @@ def analyze_paths(
                 if depth + 1 < max_depth:
                     queue.append((nxt, new_nodes, new_edges))
 
+        # Completeness pass. The depth-bounded enumeration above is a display convenience
+        # (it also caps paths per pair); it must never decide *whether* a source can escalate.
+        # Any sink that is reachable and gains privilege but was not reached within
+        # `max_depth` is added with its unbounded shortest path, so a long chain is reported
+        # instead of silently dropped. Found by `secpol-audit bench` (9-hop chain).
+        already = {sink for (_s, sink), cnt in pair_counts.items() if cnt}
+        parent: dict[str, tuple[str, GraphEdge] | None] = {src: None}
+        bfs: deque[str] = deque([src])
+        while bfs:
+            cur = bfs.popleft()
+            for edge in adj.get(cur, []):
+                if edge.dst not in parent:
+                    parent[edge.dst] = (cur, edge)
+                    bfs.append(edge.dst)
+        for nxt in sorted(parent):
+            if nxt == src or nxt in already or (to_type is not None and nxt != to_type):
+                continue
+            dst_reasons = sink_reasons_by_type.get(nxt, [])
+            gained_keys = sink_keys_by_type.get(nxt, set()) - src_keys
+            if not (dst_reasons and gained_keys):
+                continue
+            rev_nodes: list[str] = [nxt]
+            rev_edges: list[GraphEdge] = []
+            cursor = nxt
+            while parent[cursor] is not None:
+                prev, edge = parent[cursor]  # type: ignore[misc]
+                rev_edges.append(edge)
+                rev_nodes.append(prev)
+                cursor = prev
+            gained_reasons = tuple(r for r in dst_reasons if _normalize_reason_key(r) in gained_keys)
+            raw_paths.append(
+                EscalationPath(
+                    source=src,
+                    sink=nxt,
+                    nodes=tuple(reversed(rev_nodes)),
+                    edges=tuple(reversed(rev_edges)),
+                    sink_reasons=gained_reasons,
+                    hops=len(rev_edges),
+                )
+            )
+
     # Suppress strict-suffix subpaths when doing global analysis (so `ivi_ui_t -> diag_helper_t -> can_hal_t`
     # is reported as 1 maximal escalation chain rather than double-counting `diag_helper_t -> can_hal_t`).
     if from_type is None:
@@ -558,6 +599,7 @@ def analyze_paths(
                     "sink": ep.sink,
                     "nodes": list(ep.nodes),
                     "hops": ep.hops,
+                    "beyond_display_depth": ep.hops > max_depth,
                     "sink_reasons": list(ep.sink_reasons),
                 },
             )
