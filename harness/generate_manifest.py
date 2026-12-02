@@ -97,6 +97,9 @@ def build_manifest(
 
     images: dict[str, str] = {}
     compiled_policies: dict[str, str] = {}
+    generated_policies: dict[str, str] = {}
+    for path in _artifact_files(img_dir, ".secpol", recursive=True):
+        generated_policies[path.relative_to(img_dir).as_posix()] = _sha256_file(path)
     for path in _artifact_files(img_dir, ".ifs", recursive=True):
         images[path.relative_to(img_dir).as_posix()] = _sha256_file(path)
     for path in _artifact_files(img_dir, ".secpol.bin", recursive=True):
@@ -155,6 +158,7 @@ def build_manifest(
         },
         "build_command": build_command,
         "policies_sha256": policies,
+        "generated_policies_sha256": generated_policies,
         "compiled_policies_sha256": compiled_policies,
         "images_sha256": images,
         "evidence_logs_sha256": raw_logs,

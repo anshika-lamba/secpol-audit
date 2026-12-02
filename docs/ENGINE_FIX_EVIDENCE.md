@@ -1,51 +1,59 @@
-# Was the remediation engine's own output booted on QNX?
+# Remediation-engine QNX evidence
 
-**Status: BOOTED & VERIFIED (QNX 8.0 QEMU TCG run `46839434768`).** Both hand-written fixes and `secpol-audit fix`'s own unedited output (`M3_engine_fixed`) are committed and pass `harness/verify_engine_fix.py`.
+## What the current committed capture establishes
 
-## What exists
+The committed `M3_engine_fixed` capture was produced by QNX SDP 8.0 under QEMU x86_64 TCG (GitHub Actions run [46839434768](https://github.com/anshika-lamba/secpol-audit/actions/runs/46839434768)). Its serial records show:
 
-| Policy booted in QEMU | How it was made | Booted result |
-| --- | --- | --- |
-| `M3_2hop_escalate` | author-written vulnerable policy | direct denied, hop 1 granted, hop 2 granted |
-| `M1_no_connect` | author-written variant without the second transition | hop 1 granted, hop 2 spawn denied (`EPERM`) |
-| `M3_fixed`, `M0_*_clean` | **hand-written** fixes | hop 1 and hop 2 denied |
+- direct connection denied with `EPERM`;
+- hop 1 spawned successfully (child PID `16388`);
+- `DIAG_HELPER_START` ran as PID `16388`;
+- hop 2 was denied with `EPERM`; and
+- the completion marker was emitted.
 
-`secpol-audit fix` on `M3_2hop_escalate.secpol` removes one transition (`diag_helper_t -> can_hal_t`, weight 10) and prunes an
-orphaned `gain_priv`. Compare it with what was booted:
+The booted policy is the remediation engine's generated output. The content verifier checks the engine output, static residual paths, the expected serial-record cardinality, the denial outcomes, the process PID relationship, and the server type in the `pidin` snapshot.
 
-```text
-$ secpol-audit fix qnx_demo/mutants/M3_2hop_escalate.secpol --out engine.secpol
-$ secpol-audit equiv qnx_demo/mutants/M3_fixed.secpol engine.secpol
-Relation: incomparable
-  granted only by A: review: diag_helper_t -> slogger2_t (channel_connect)
-  granted only by B: ability: ivi_ui_t nonroot settypeid:diag_helper_t
-  granted only by B: escalation: ivi_ui_t -> diag_helper_t (settypeid)
-$ secpol-audit equiv qnx_demo/mutants/M1_no_connect.secpol engine.secpol
-Relation: a_grants_more
-  granted only by A: ability: ivi_ui_t gain_priv:pathspace,channel_connect
-  granted only by A: review: diag_helper_t -> slogger2_t (channel_connect)
-```
+This is meaningful target evidence, but two distinct claims must not be conflated:
 
-(A is the booted policy, B the engine output. The engine keeps the legitimate first transition `ivi_ui_t -> diag_helper_t`; the booted
-hand-fix removed it. Booted `M1_no_connect` grants strictly more than the engine output.)
+1. **Content validation:** a log and policy satisfy the expected record and policy checks.
+2. **Origin provenance:** a trusted CI workflow produced those exact bytes.
 
-So the committed captures show that *a* fix on the same edge works on QNX; they do not show that **the engine's rewrite**
-compiles, boots and behaves the same way. `M1_no_connect` is the nearest runtime analogue (hop 1 permitted, hop 2 refused).
+A text marker such as `SYNTHETIC UNIT-TEST FIXTURE` is only a fixture label. Removing it from a copied fixture cannot cryptographically establish that the remaining bytes came from QEMU. The parser/verifier is not, by itself, an authenticity mechanism.
 
-## Closing the gap
+## Signed provenance receipt
+
+The QNX workflow now includes the engine-fixed serial log and generated plaintext policy in `PROVENANCE_MANIFEST.json`:
+
+- `evidence_logs_sha256.M3_engine_fixed.log`
+- `generated_policies_sha256.M3_engine_fixed.secpol`
+- `images_sha256.M3_engine_fixed.ifs`
+- `compiled_policies_sha256.M3_engine_fixed.secpol.bin`
+
+The workflow then creates a GitHub build-provenance attestation for that manifest and verifies the attestation with the GitHub CLI before uploading the receipt. The attestation binds the manifest digest to the workflow identity; the manifest binds the listed artifact digests to the engine-fixed log, generated policy, IFS image, and compiled policy.
+
+After a fresh successful workflow run, download the `PROVENANCE_MANIFEST.json` from the `qnx8-images-and-provenance-<commit>` artifact and verify it:
 
 ```bash
-make qemu-m3-engine-fixed          # QNX SDP 8.0 + QEMU; builds, boots, then validates
+gh attestation verify PROVENANCE_MANIFEST.json \
+  --repo anshika-lamba/secpol-audit
 ```
 
-* `qnx_demo/Makefile` **generates** `build/M3_engine_fixed.secpol` with `secpol-audit fix` at build time; nothing is hand-edited.
-* `harness/verify_engine_fix.py` fails unless all three hold:
-  1. **Provenance** – the booted policy is byte-identical to a fresh `secpol-audit fix` of the vulnerable source.
-  2. **Static** – it has zero escalation paths.
-  3. **Live** – a non-synthetic QEMU log shows direct `DENIED`, hop 1 `OK` (the engine keeps it), hop 2 `DENIED` with `EPERM`, no
-     second-hop telemetry, and a `DIAG_HELPER_START` PID equal to the hop-1 child PID (the hop-2 attempt came from the process
-     hop 1 created).
-* `.github/workflows/qemu-sentry.yml` runs it as a `continue-on-error` step and uploads the artifacts. After a green run, commit
-  `evidence/qemu_logs/M3_engine_fixed.log` and the policy hashes; committed in `evidence/qemu_logs/M3_engine_fixed.log`, and `secpol-audit demo` reports **PASS**.
+Then compare the hashes in the receipt with the committed or downloaded evidence files. The attestation is only as current as the workflow run that produced it; the older run `46839434768` predates this expanded manifest coverage and does not retroactively attest the engine-fixed log.
 
-Absence of a log is a failure, never a skip, and a synthetic fixture cannot pass as live evidence (tested).
+## Reproduce the target demonstration
+
+With QNX SDP 8.0, QEMU x86_64, and the configured QNX environment:
+
+```bash
+source ~/qnx800/qnxsdp-env.sh
+make qemu-m3-engine-fixed
+```
+
+The target build generates the policy using `secpol-audit fix`, compiles it, boots it, and runs the content verifier. The full `.github/workflows/qemu-sentry.yml` workflow additionally generates and signs the provenance receipt.
+
+## Scope and limitations
+
+- Target evidence is QNX Neutrino 8.0 under QEMU x86_64 TCG, not physical-hardware validation.
+- The engine-fixed scenario is one declared probe schedule, not exhaustive proof of all QNX policy behavior.
+- The content verifier checks expected output and lineage but does not independently prove log origin.
+- GitHub's signed build-provenance attestation authenticates the workflow-produced receipt and its declared source context; it does not prove that QEMU or the QNX kernel is free of defects.
+- A SHA-256 receipt without a valid GitHub attestation is an integrity manifest, not an authenticated provenance claim.
