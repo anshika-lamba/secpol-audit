@@ -9,6 +9,7 @@ from secpol_audit.checks import run_all_checks
 from secpol_audit.cli import main
 from secpol_audit.parser_secpol import parse_secpol_text
 from secpol_audit.paths import analyze_paths
+import secpol_audit.remediate as remediate_module
 from secpol_audit.remediate import _edmonds_karp_min_cut, remediate_policy_text
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -259,6 +260,37 @@ def test_cli_fix_out_patch_json_and_error_exit_codes(tmp_path: Path, capsys) -> 
     rc_missing = main(["fix", str(tmp_path / "does_not_exist.secpol")])
     assert rc_missing == 2
 
+
+
+def test_cli_fix_fails_closed_without_overwriting_output_when_chains_remain(
+    tmp_path: Path, capsys, monkeypatch
+) -> None:
+    source = REPO_ROOT / "examples/adas_12svc.secpol"
+    destination = tmp_path / "must_stay_unchanged.secpol"
+    sentinel = "do not overwrite this file\\n"
+    destination.write_text(sentinel, encoding="utf-8")
+
+    # Simulate an unrepairable/protected-edge case: the analyzer still sees the
+    # original escalation, but the cut engine cannot offer a safe cut.
+    monkeypatch.setattr(remediate_module, "compute_min_cut_edges", lambda *args, **kwargs: [])
+    rc = main(["fix", str(source), "--out", str(destination), "--format", "json"])
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+
+    assert rc == 1
+    assert payload["verified_zero_escalation"] is False
+    assert payload["after_escalation_chains"] > 0
+    assert payload["write_blocked"] is True
+    assert "written_to" not in payload
+    assert destination.read_text(encoding="utf-8") == sentinel
+    assert "No policy output was written" in captured.err
+
+    # A partial diff must not be emitted as an applyable patch either.
+    rc_patch = main(["fix", str(source), "--patch"])
+    patch_out = capsys.readouterr()
+    assert rc_patch == 1
+    assert patch_out.out.startswith("# ERROR: remediation incomplete")
+    assert "Patch withheld" in patch_out.out
 
 def test_remediate_idempotent_on_second_pass() -> None:
     src_path = REPO_ROOT / "examples/adas_12svc.secpol"
