@@ -64,15 +64,21 @@ def validate_engine_fix(
 
     # 1. provenance
     src_text = src.read_text(encoding="utf-8")
-    booted_text = booted.read_text(encoding="utf-8")
+    try:
+        booted_bytes = booted.read_bytes()
+        booted_text = booted_bytes.decode("utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return [f"booted policy is not readable UTF-8: {type(exc).__name__}: {exc}"]
     try:
         engine_text = remediate_policy_text(src_text, str(src)).fixed_text
     except Exception as exc:  # noqa: BLE001 - fail closed
         return [f"remediation engine failed on source policy: {type(exc).__name__}: {exc}"]
-    if sha256_text(engine_text) != sha256_text(booted_text):
+    engine_bytes = engine_text.encode("utf-8")
+    if engine_bytes != booted_bytes:
         failures.append(
             "booted policy is NOT byte-identical to the engine output "
-            f"(engine sha256={sha256_text(engine_text)[:16]}…, booted sha256={sha256_text(booted_text)[:16]}…)"
+            f"(engine sha256={hashlib.sha256(engine_bytes).hexdigest()[:16]}…, "
+            f"booted sha256={hashlib.sha256(booted_bytes).hexdigest()[:16]}…)"
         )
 
     # 2. static
