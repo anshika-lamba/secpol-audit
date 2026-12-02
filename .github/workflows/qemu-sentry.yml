@@ -48,6 +48,43 @@ jobs:
             sleep 10
           done
 
+      - name: Run live QNX 8.0 mkifs and secpolcompile differential oracle
+        shell: bash
+        env:
+          QNX_SDP_VERSION: QNX SDP 8.0 baseline
+        run: |
+          source /tmp/qnx800/qnxsdp-env.sh
+          mkdir -p evidence/oracle
+          python3 -m secpol_audit.oracle_diff \
+            --mkifs-bin "$(command -v mkifs)" \
+            --secpolcompile-bin "$(command -v secpolcompile)" \
+            --secpol-corpus qnx_demo/mutants \
+            --output evidence/oracle/qnx8_oracle_receipt.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          receipt = json.loads(Path("evidence/oracle/qnx8_oracle_receipt.json").read_text())
+          assert receipt["classification"] == "QNX_8_0_LIVE_ORACLE"
+          assert receipt["capture_commit"]
+          assert receipt["summary"]["silent_disagreements"] == 0
+          assert receipt["summary"]["parser_crashes"] == 0
+          assert receipt["result"] == "PASS"
+          print("QNX_8_0_LIVE_ORACLE: 0 silent disagreements")
+          PY
+
+      - name: Attest live QNX 8.0 differential oracle receipt
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: evidence/oracle/qnx8_oracle_receipt.json
+
+      - name: Upload live QNX 8.0 oracle receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qnx8-live-oracle-${{ github.sha }}
+          path: evidence/oracle/qnx8_oracle_receipt.json
+          if-no-files-found: error
+
       - name: Build secpol_sentry and boot QNX 8.0 QEMU TCG
         shell: bash
         run: |
