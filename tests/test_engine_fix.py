@@ -144,7 +144,7 @@ def test_makefile_target_generates_policy_from_the_engine() -> None:
 def test_verifier_compares_booted_policy_as_raw_bytes(tmp_path: Path) -> None:
     # Universal-newline text reads would normalize this to the engine output.
     # The QNX image input must instead match the generated policy byte-for-byte.
-    crlf = _engine_text().replace("\\n", "\\r\\n").encode("utf-8")
+    crlf = _engine_text().replace("\n", "\r\n").encode("utf-8")
     booted = tmp_path / "M3_engine_fixed_crlf.secpol"
     booted.write_bytes(crlf)
     failures = validate_engine_fix(SOURCE, booted, FIXTURE, allow_synthetic=True)
