@@ -20,7 +20,7 @@ def _fixture(tmp_path: Path) -> Path:
         "source_commit": "a" * 40,
         "capture_date": "2026-12-01T12:00:00Z",
         "policies_sha256": {"policy.secpol": _digest(tmp_path / "policy.secpol")},
-        "evidence_logs_sha256": {"evidence/qemu_logs/run.log": _digest(log)},
+        "evidence_logs_sha256": {"qemu_logs/run.log": _digest(log)},
         "retained_logs_not_recaptured": {"logs": [], "note": "No retained logs."},
     }
     manifest = tmp_path / "evidence" / "MANIFEST.json"
@@ -74,6 +74,6 @@ def test_symlink_to_outside_log_is_rejected(tmp_path: Path) -> None:
     link = tmp_path / "evidence" / "qemu_logs" / "outside.log"
     link.symlink_to(outside)
     data = json.loads(manifest.read_text(encoding="utf-8"))
-    data["evidence_logs_sha256"]["evidence/qemu_logs/outside.log"] = _digest(outside)
+    data["evidence_logs_sha256"]["qemu_logs/outside.log"] = _digest(outside)
     manifest.write_text(json.dumps(data), encoding="utf-8")
     assert any("escapes repository root" in item for item in verify_manifest(tmp_path, manifest))
