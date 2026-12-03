@@ -67,6 +67,14 @@ def _run_mkifs(binary: str, case: mkifs_conformance.Case) -> dict[str, Any]:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(value, encoding="utf-8")
         buildfile = root / "main.build"
+        # mkifs resolves a bare host filename through its search attribute.
+        # The current working directory alone is not sufficient for names
+        # such as startup.sh (which contain no path separator).
+        original = buildfile.read_text(encoding="utf-8")
+        buildfile.write_text(
+            "[search=.:\u0024{MKIFS_PATH}]\n" + original,
+            encoding="utf-8",
+        )
         output = root / "oracle.ifs"
         try:
             proc = subprocess.run(
