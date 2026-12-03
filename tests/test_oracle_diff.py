@@ -87,26 +87,30 @@ def test_oracle_refuses_empty_policy_corpus(tmp_path: Path, monkeypatch) -> None
         )
 
 
-def test_target_architecture_comes_from_qnx_target(monkeypatch) -> None:
-    monkeypatch.setenv("QNX_TARGET", "/opt/qnx/target/qnx8/x86_64")
-    assert oracle_diff._target_architecture() == ("x86_64", "QNX_TARGET")
+def test_target_architecture_comes_from_qnx_makefile_target_flags(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("TARGET_FLAGS", raising=False)
+    makefile = tmp_path / "qnx_demo" / "Makefile"
+    makefile.parent.mkdir()
+    makefile.write_text("TARGET_FLAGS ?= -Vgcc_ntox86_64\n", encoding="utf-8")
+    assert oracle_diff._target_architecture() == ("x86_64", "qnx_demo/Makefile:TARGET_FLAGS")
 
 
-def test_unknown_target_architecture_is_not_guessed(monkeypatch) -> None:
-    monkeypatch.setenv("QNX_TARGET", "/opt/qnx/target/qnx8/unknown")
-    assert oracle_diff._target_architecture() == (
-        "UNREPORTED",
-        "UNRECOGNIZED_QNX_TARGET_BASENAME:unknown",
-    )
+def test_target_architecture_honors_explicit_compiler_variant(monkeypatch) -> None:
+    monkeypatch.setenv("TARGET_FLAGS", "-Vgcc_ntoaarch64le")
+    assert oracle_diff._target_architecture() == ("aarch64le", "TARGET_FLAGS_ENV")
 
 
-def test_missing_qnx_target_is_unreported(monkeypatch) -> None:
-    monkeypatch.delenv("QNX_TARGET", raising=False)
-    assert oracle_diff._target_architecture() == (
-        "UNREPORTED",
-        "QNX_TARGET_NOT_SET",
-    )
+def test_unknown_compiler_target_is_not_guessed(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("TARGET_FLAGS", "-Vgcc_nto_unknown")
+    assert oracle_diff._target_architecture() == ("UNREPORTED", "UNRECOGNIZED_QNX_COMPILER_TARGET:-Vgcc_nto_unknown")
 
+
+def test_missing_target_flags_are_unreported(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("TARGET_FLAGS", raising=False)
+    assert oracle_diff._target_architecture() == ("UNREPORTED", "TARGET_FLAGS_AND_QNX_MAKEFILE_UNAVAILABLE")
 
 def test_tool_metadata_uses_binary_hash_not_usage_as_version(tmp_path: Path) -> None:
     binary = tmp_path / "qnx-tool"
