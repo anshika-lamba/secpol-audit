@@ -22,8 +22,12 @@ def _facts() -> dict:
     pol = parse_secpol_file(SECPOL)
     ifs = parse_ifs_file(IFS)
     findings, paths = run_all_checks(pol, ifs=ifs, include_paths=True)
-    cuts = remediate_policy_text(SECPOL.read_text(), str(SECPOL), ifs=ifs).cut_edges
-    return explain.build_facts(findings, paths, cuts, sorted(pol.types))
+    remediation = remediate_policy_text(SECPOL.read_text(), str(SECPOL), ifs=ifs)
+    return explain.build_facts(
+        findings, paths, remediation.cut_edges, sorted(pol.types),
+        remediation_verified=remediation.after_chains == 0,
+        remediation_after_chains=remediation.after_chains,
+    )
 
 
 def _good(fid: str = "F1") -> dict:
@@ -48,6 +52,22 @@ def _transport(payload: dict | str, calls: list | None = None):
 
 
 # --- validator --------------------------------------------------------------
+
+
+def test_remediation_facts_distinguish_verified_state_from_proposed_cuts() -> None:
+    facts = _facts()
+    assert facts["remediation"]["verification"] == "verified_zero_escalation"
+    assert facts["remediation"]["after_escalation_chains"] == 0
+    assert facts["remediation"]["cut_edges_are_recommendations"] is True
+    assert all(c["status"] == "proposed_min_cut" for c in facts["cuts"].values())
+
+
+def test_build_facts_marks_incomplete_remediation_without_claiming_success() -> None:
+    facts = _facts()
+    facts["remediation"]["verification"] = "incomplete"
+    facts["remediation"]["after_escalation_chains"] = 2
+    assert facts["remediation"]["verification"] != "verified_zero_escalation"
+    assert all(c["status"] == "proposed_min_cut" for c in facts["cuts"].values())
 
 
 def test_template_items_always_pass_validation() -> None:

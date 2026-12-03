@@ -69,8 +69,19 @@ def _loc(f: Finding) -> str:
     return f.span.format_loc() if f.span else "-"
 
 
-def build_facts(findings: list[Finding], path_result: Any, cut_edges: list[Any], types: list[str]) -> dict[str, Any]:
-    facts: dict[str, Any] = {"schema": FACTS_SCHEMA, "findings": {}, "paths": {}, "cuts": {}, "types": sorted(types)}
+def build_facts(
+    findings: list[Finding], path_result: Any, cut_edges: list[Any], types: list[str],
+    *, remediation_verified: bool | None = None, remediation_after_chains: int | None = None,
+) -> dict[str, Any]:
+    facts: dict[str, Any] = {
+        "schema": FACTS_SCHEMA, "findings": {}, "paths": {}, "cuts": {}, "types": sorted(types),
+        "remediation": {
+            "verification": "verified_zero_escalation" if remediation_verified is True
+            else "incomplete" if remediation_verified is False else "not_evaluated",
+            "after_escalation_chains": remediation_after_chains,
+            "cut_edges_are_recommendations": True,
+        },
+    }
     for i, f in enumerate(findings, 1):
         facts["findings"][f"F{i}"] = {
             "rule_id": f.rule_id,
@@ -90,7 +101,7 @@ def build_facts(findings: list[Finding], path_result: Any, cut_edges: list[Any],
             "edge_locations": [e.span.format_loc() for e in p.edges],
         }
     for i, c in enumerate(cut_edges, 1):
-        facts["cuts"][f"C{i}"] = {"source": c.source, "target": c.target, "weight": c.weight, "kinds": list(c.kinds)}
+        facts["cuts"][f"C{i}"] = {"source": c.source, "target": c.target, "weight": c.weight, "kinds": list(c.kinds), "status": "proposed_min_cut"}
     return facts
 
 
@@ -397,8 +408,12 @@ def _cmd_explain(args: Any) -> int:
     if not findings:
         sys.stdout.write("No findings: nothing to explain.\n")
         return 0
-    cuts = remediate_policy_text(Path(args.secpol).read_text(encoding="utf-8"), str(args.secpol), ifs=ifs).cut_edges
-    facts = build_facts(findings, path_res, cuts, sorted(policy.types))
+    remediation = remediate_policy_text(Path(args.secpol).read_text(encoding="utf-8"), str(args.secpol), ifs=ifs)
+    facts = build_facts(
+        findings, path_res, remediation.cut_edges, sorted(policy.types),
+        remediation_verified=remediation.after_chains == 0,
+        remediation_after_chains=remediation.after_chains,
+    )
     ids = args.finding or list(facts["findings"])[: args.max_findings]
     bad = [i for i in ids if i not in facts["findings"]]
     if bad:
