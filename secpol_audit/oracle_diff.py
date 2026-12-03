@@ -33,15 +33,30 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _version(binary: str) -> str:
+def _tool_metadata(binary: str) -> dict[str, Any]:
+    """Record binary identity without treating generic usage text as a version."""
+    path = Path(binary).resolve()
+    metadata: dict[str, Any] = {"path": str(path)}
     try:
-        result = subprocess.run(
-            [binary, "--version"], capture_output=True, text=True,
-            timeout=15, check=False,
-        )
-        return (result.stdout or result.stderr).strip() or f"exit={result.returncode}"
-    except (OSError, subprocess.SubprocessError) as exc:
-        return f"UNAVAILABLE: {type(exc).__name__}: {exc}"
+        metadata["sha256"] = _sha256(path)
+        metadata["version"] = "NOT_EXPOSED_BY_SUPPORTED_CLI_PROBE"
+        metadata["version_probe"] = "NOT_ATTEMPTED"
+    except OSError as exc:
+        metadata["sha256"] = None
+        metadata["version"] = "UNAVAILABLE"
+        metadata["version_probe"] = f"FILE_ERROR: {type(exc).__name__}: {exc}"
+    return metadata
+
+
+def _target_architecture() -> tuple[str, str]:
+    """Infer target architecture only from the sourced QNX target directory."""
+    target = os.environ.get("QNX_TARGET")
+    if not target:
+        return "UNREPORTED", "QNX_TARGET_NOT_SET"
+    arch = Path(target.rstrip("/\\\\")).name
+    if arch in {"x86_64", "aarch64le"}:
+        return arch, "QNX_TARGET"
+    return "UNREPORTED", f"UNRECOGNIZED_QNX_TARGET_BASENAME:{arch}"
 
 
 def _resolve(explicit: str | None, name: str) -> str | None:
@@ -160,9 +175,10 @@ def run_oracle(*, mkifs_bin: str | None, secpolcompile_bin: str | None,
         "capture_commit": os.environ.get("GITHUB_SHA") or _git_head(),
         "workflow_run_id": os.environ.get("GITHUB_RUN_ID"),
         "qnx_sdp_version": os.environ.get("QNX_SDP_VERSION", "UNREPORTED"),
-        "target_arch": os.environ.get("PROCESSOR", "UNREPORTED"),
-        "tools": {"mkifs": mkifs, "mkifs_version": _version(mkifs),
-                  "secpolcompile": compiler, "secpolcompile_version": _version(compiler)},
+        "target_arch": _target_architecture()[0],
+        "target_arch_source": _target_architecture()[1],
+        "tools": {"mkifs": _tool_metadata(mkifs),
+                  "secpolcompile": _tool_metadata(compiler)},
         "mkifs_cases": mkifs_rows,
         "secpol_cases": policy_rows,
         "summary": {
