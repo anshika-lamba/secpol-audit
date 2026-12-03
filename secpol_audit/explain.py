@@ -76,9 +76,11 @@ def build_facts(
     facts: dict[str, Any] = {
         "schema": FACTS_SCHEMA, "findings": {}, "paths": {}, "cuts": {}, "types": sorted(types),
         "remediation": {
-            "verification": "verified_zero_escalation" if remediation_verified is True
-            else "incomplete" if remediation_verified is False else "not_evaluated",
+            "verification": "candidate_output_zero_escalation" if remediation_verified is True
+            else "candidate_output_incomplete" if remediation_verified is False else "not_evaluated",
             "after_escalation_chains": remediation_after_chains,
+            "scope": "proposed_in_memory_rewrite",
+            "applied_to_source": False,
             "cut_edges_are_recommendations": True,
         },
     }
