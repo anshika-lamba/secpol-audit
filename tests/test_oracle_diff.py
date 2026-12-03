@@ -53,8 +53,8 @@ def test_external_script_cases_add_current_directory_to_mkifs_search(tmp_path: P
         "HOST_MOCK",
         "accepted",
         files={
-            "main.build": BOOT + "[+script] startup.sh\\n",
-            "startup.sh": "svc &\\n",
+            "main.build": BOOT + "[+script] startup.sh\n",
+            "startup.sh": "svc &\n",
         },
     )
     observed: dict[str, object] = {}
@@ -71,7 +71,7 @@ def test_external_script_cases_add_current_directory_to_mkifs_search(tmp_path: P
     result = oracle_diff._run_mkifs("HOST_MOCK_mkifs", case)
 
     assert result["status"] == "pass"
-    assert observed["buildfile"].startswith("[search=.:\u0024{MKIFS_PATH}]\\n")
+    assert observed["buildfile"].startswith("[search=.:\u0024{MKIFS_PATH}]\n")
     assert observed["script_exists"] is True
     assert observed["cwd"] is not None
 
