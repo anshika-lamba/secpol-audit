@@ -85,3 +85,33 @@ def test_oracle_refuses_empty_policy_corpus(tmp_path: Path, monkeypatch) -> None
             secpol_corpus=tmp_path,
             output=tmp_path / "oracle.json",
         )
+
+
+def test_target_architecture_comes_from_qnx_target(monkeypatch) -> None:
+    monkeypatch.setenv("QNX_TARGET", "/opt/qnx/target/qnx8/x86_64")
+    assert oracle_diff._target_architecture() == ("x86_64", "QNX_TARGET")
+
+
+def test_unknown_target_architecture_is_not_guessed(monkeypatch) -> None:
+    monkeypatch.setenv("QNX_TARGET", "/opt/qnx/target/qnx8/unknown")
+    assert oracle_diff._target_architecture() == (
+        "UNREPORTED",
+        "UNRECOGNIZED_QNX_TARGET_BASENAME:unknown",
+    )
+
+
+def test_missing_qnx_target_is_unreported(monkeypatch) -> None:
+    monkeypatch.delenv("QNX_TARGET", raising=False)
+    assert oracle_diff._target_architecture() == (
+        "UNREPORTED",
+        "QNX_TARGET_NOT_SET",
+    )
+
+
+def test_tool_metadata_uses_binary_hash_not_usage_as_version(tmp_path: Path) -> None:
+    binary = tmp_path / "qnx-tool"
+    binary.write_bytes(b"deterministic test binary")
+    metadata = oracle_diff._tool_metadata(str(binary))
+    assert metadata["sha256"] == oracle_diff._sha256(binary)
+    assert metadata["version"] == "NOT_EXPOSED_BY_SUPPORTED_CLI_PROBE"
+    assert metadata["version_probe"] == "NOT_ATTEMPTED"
