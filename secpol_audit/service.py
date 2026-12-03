@@ -154,8 +154,12 @@ class SecpolPlatformService:
         policy = parse_secpol_file(pp)
         ifs = parse_ifs_file(ip, workspace_root=self.workspace_root) if ip else None
         findings, path_res = run_all_checks(policy, ifs=ifs, include_paths=True)
-        cuts = remediate_policy_text(pp.read_text(encoding="utf-8"), str(pp), ifs=ifs).cut_edges
-        facts = _explain.build_facts(findings, path_res, cuts, sorted(policy.types))
+        remediation = remediate_policy_text(pp.read_text(encoding="utf-8"), str(pp), ifs=ifs)
+        facts = _explain.build_facts(
+            findings, path_res, remediation.cut_edges, sorted(policy.types),
+            remediation_verified=remediation.after_chains == 0,
+            remediation_after_chains=remediation.after_chains,
+        )
         ids = list(finding_ids or list(facts["findings"])[:8])
         unknown = [i for i in ids if i not in facts["findings"]]
         if unknown:
