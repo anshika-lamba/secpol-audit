@@ -34,7 +34,7 @@ from secpol_audit.checks import run_ifs_checks
 from secpol_audit.ir import ParseDiagnostic
 from secpol_audit.parser_ifs import parse_ifs_file
 
-BOOT = "[virtual=x86_64,multiboot] boot = {\n startup-x86\n procnto\n}\n"
+BOOT = "[virtual=x86_64,multiboot] boot = {\n startup-x86\n procnto-smp-instr\n}\n"
 DOC_SCRIPT = "mkifs: Script files"
 DOC_ATTR = "mkifs: Buildfiles / Attributes"
 DOC_INCLUDE = "mkifs: include attribute"
