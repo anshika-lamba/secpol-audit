@@ -42,6 +42,40 @@ def test_mkifs_runner_marks_host_mock_as_non_authoritative(tmp_path: Path, monke
     assert "classification" not in result
 
 
+def test_external_script_cases_add_current_directory_to_mkifs_search(tmp_path: Path, monkeypatch) -> None:
+    """HOST_MOCK: verify staging and buildfile search directive, not QNX behavior."""
+    from types import SimpleNamespace
+    from secpol_audit.mkifs_conformance import Case, BOOT
+
+    case = Case(
+        "HOST-MOCK-FILE-01",
+        "external script",
+        "HOST_MOCK",
+        "accepted",
+        files={
+            "main.build": BOOT + "[+script] startup.sh\\n",
+            "startup.sh": "svc &\\n",
+        },
+    )
+    observed: dict[str, object] = {}
+
+    def fake_run(command, **kwargs):
+        buildfile = Path(command[-2])
+        observed["buildfile"] = buildfile.read_text(encoding="utf-8")
+        observed["cwd"] = Path(kwargs["cwd"])
+        observed["script_exists"] = (Path(kwargs["cwd"]) / "startup.sh").is_file()
+        Path(command[-1]).write_bytes(b"HOST_MOCK_ONLY")
+        return SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(oracle_diff.subprocess, "run", fake_run)
+    result = oracle_diff._run_mkifs("HOST_MOCK_mkifs", case)
+
+    assert result["status"] == "pass"
+    assert observed["buildfile"].startswith("[search=.:\u0024{MKIFS_PATH}]\\n")
+    assert observed["script_exists"] is True
+    assert observed["cwd"] is not None
+
+
 def test_oracle_refuses_empty_policy_corpus(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(oracle_diff, "_resolve", lambda explicit, name: "/unused/tool")
     with pytest.raises(RuntimeError, match="requires at least one .secpol fixture"):
@@ -49,5 +83,5 @@ def test_oracle_refuses_empty_policy_corpus(tmp_path: Path, monkeypatch) -> None
             mkifs_bin="/unused/mkifs",
             secpolcompile_bin="/unused/secpolcompile",
             secpol_corpus=tmp_path,
-            output=tmp_path / "receipt.json",
+            output=tmp_path / "oracle.json",
         )
