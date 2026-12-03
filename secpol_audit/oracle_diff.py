@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -49,15 +50,32 @@ def _tool_metadata(binary: str) -> dict[str, Any]:
 
 
 def _target_architecture() -> tuple[str, str]:
-    """Infer target architecture only from the sourced QNX target directory."""
-    target = os.environ.get("QNX_TARGET")
-    if not target:
-        return "UNREPORTED", "QNX_TARGET_NOT_SET"
-    arch = Path(target.rstrip("/\\\\")).name
-    if arch in {"x86_64", "aarch64le"}:
-        return arch, "QNX_TARGET"
-    return "UNREPORTED", f"UNRECOGNIZED_QNX_TARGET_BASENAME:{arch}"
+    """Read the selected QNX compiler target, not the host architecture.
 
+    QNX_TARGET commonly names a generic sysroot (for example, target/qnx).
+    The project selects its architecture through the qcc TARGET_FLAGS variant.
+    """
+    flags = os.environ.get("TARGET_FLAGS")
+    source = "TARGET_FLAGS_ENV"
+    if not flags:
+        makefile = Path("qnx_demo/Makefile")
+        try:
+            lines = makefile.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return "UNREPORTED", "TARGET_FLAGS_AND_QNX_MAKEFILE_UNAVAILABLE"
+        assignment = next(
+            (line for line in lines if re.match(r"^\s*TARGET_FLAGS\s*(?:\?=|:=|=)", line)),
+            None,
+        )
+        if assignment is None:
+            return "UNREPORTED", "TARGET_FLAGS_NOT_FOUND_IN_QNX_MAKEFILE"
+        flags = assignment.split("=", 1)[1].strip()
+        source = "qnx_demo/Makefile:TARGET_FLAGS"
+
+    match = re.search(r"-V(?:gcc_)?nto(x86_64|aarch64le)\b", flags)
+    if not match:
+        return "UNREPORTED", f"UNRECOGNIZED_QNX_COMPILER_TARGET:{flags}"
+    return match.group(1), source
 
 def _resolve(explicit: str | None, name: str) -> str | None:
     candidate = explicit or name
