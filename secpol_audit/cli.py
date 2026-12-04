@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import tempfile
 from typing import Sequence
 
 from secpol_audit import __version__
@@ -458,6 +459,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_fix.add_argument("--ifs", help="Optional path to matching QNX 8.0 build.ifs file")
     p_fix.add_argument("--out", help="Write remediated .secpol policy to this file path")
     p_fix.add_argument("--patch", action="store_true", help="Emit unified diff patch to stdout")
+    p_fix.add_argument("--verify-compile", action="store_true", help="Require QNX secpolcompile to compile the exact remediated candidate before emitting it")
+    p_fix.add_argument("--secpolcompile-bin", help="Optional path/name of QNX secpolcompile")
+    p_fix.add_argument("--compile-timeout", type=int, default=30, help="Compiler timeout in seconds (default: 30)")
     p_fix.add_argument("--format", choices=("text", "json"), default="text", help="Output format")
     p_fix.add_argument("--output", "-o", help="Write summary/patch output to file instead of stdout")
     p_fix.set_defaults(func=_cmd_fix)
@@ -563,8 +567,26 @@ def _cmd_fix(args: argparse.Namespace) -> int:
     res = remediate_policy_text(raw_text, str(policy_path), ifs=ifs)
 
     verified = res.after_chains == 0
-    # Never materialize a partial remediation as a successful policy artifact.
-    # Keep any pre-existing destination untouched when residual escalation remains.
+    compile_res: CompileResult | None = None
+    if verified and args.verify_compile:
+        # Compile the exact candidate text before writing or emitting a patch.
+        fd, candidate_name = tempfile.mkstemp(prefix="secpol_audit_candidate_", suffix=".secpol")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as candidate:
+                candidate.write(res.fixed_text)
+            compile_res = run_secpolcompile(
+                candidate_name,
+                secpolcompile_bin=args.secpolcompile_bin,
+                timeout=args.compile_timeout,
+            )
+        finally:
+            try:
+                Path(candidate_name).unlink(missing_ok=True)
+            except OSError:
+                pass
+        verified = compile_res.status == "pass"
+
+    # Never materialize a candidate unless every requested verification passed.
     if args.out and verified:
         out_path = Path(args.out)
         out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -572,6 +594,10 @@ def _cmd_fix(args: argparse.Namespace) -> int:
 
     if args.format == "json":
         payload = res.to_dict()
+        if compile_res is not None:
+            payload["compile_verification"] = compile_res.to_dict()
+        elif args.verify_compile:
+            payload["compile_verification"] = {"status": "not_run", "message": "Static remediation did not verify; compiler was not invoked."}
         if args.out and verified:
             payload["written_to"] = str(args.out)
         elif args.out:
@@ -587,9 +613,15 @@ def _cmd_fix(args: argparse.Namespace) -> int:
             )
     else:
         lines: list[str] = [f"secpol-audit fix: {policy_path}"]
-        if not verified:
+        if compile_res is not None:
+            lines.append(f"secpolcompile: {compile_res.status} ({compile_res.message})")
+        if not verified and res.after_chains:
             lines.append(
                 f"Result: FAILED CLOSED ({res.after_chains} escalation chain(s) remain; no output written)"
+            )
+        elif not verified:
+            lines.append(
+                f"Result: FAILED CLOSED (compiler verification {compile_res.status if compile_res else 'not run'}; no output written)"
             )
         elif res.already_clean:
             lines.append("Result: ALREADY CLEAN (0 escalation chains; no edits required)")
@@ -616,10 +648,14 @@ def _cmd_fix(args: argparse.Namespace) -> int:
         _write_output("\n".join(lines), args.output)
 
     if not verified:
-        sys.stderr.write(
-            f"ERROR: remediation incomplete; {res.after_chains} escalation chain(s) remain. "
-            "No policy output was written.\n"
-        )
+        if res.after_chains:
+            reason = f"remediation incomplete; {res.after_chains} escalation chain(s) remain"
+        else:
+            reason = (
+                f"compiler verification {compile_res.status if compile_res else 'not run'}: "
+                f"{compile_res.message if compile_res else 'not requested'}"
+            )
+        sys.stderr.write(f"ERROR: {reason}. No policy output was written.\n")
     return 0 if verified else 1
 
 
