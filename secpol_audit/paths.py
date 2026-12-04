@@ -558,19 +558,19 @@ def analyze_paths(
     if from_type is None:
         all_node_tuples = [p.nodes for p in raw_paths]
         escalation_paths: list[EscalationPath] = []
-        for path in raw_paths:
+        for escalation_path in raw_paths:
             is_strict_suffix = False
-            plen = len(path.nodes)
+            plen = len(escalation_path.nodes)
             only_gain_priv = all(r.startswith("ability:gain_priv") for r in path.sink_reasons)
             for other in all_node_tuples:
-                if len(other) > plen and other[-plen:] == path.nodes:
+                if len(other) > plen and other[-plen:] == escalation_path.nodes:
                     is_strict_suffix = True
                     break
-                if only_gain_priv and len(other) > plen and other[:plen] == path.nodes:
+                if only_gain_priv and len(other) > plen and other[:plen] == escalation_path.nodes:
                     is_strict_suffix = True
                     break
             if not is_strict_suffix:
-                escalation_paths.append(path)
+                escalation_paths.append(escalation_path)
     else:
         escalation_paths = raw_paths
 
