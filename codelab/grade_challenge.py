@@ -45,15 +45,24 @@ def grade(path: Path) -> list[str]:
     ):
         failures.append("required functionality removed: sensor_hal_t must retain /dev/sensor_hal attachment")
 
-    sensor_abilities = {
-        ability.canonical()
+    sensor_abilities = [
+        ability
         for rule in policy.ability_rules
         if "sensor_hal_t" in rule.sources
         for ability in rule.abilities
-    }
-    for required in ("nonroot", "mem_phys:0xfd000000-0xfd010000", "pathspace"):
-        if required not in sensor_abilities:
-            failures.append(f"required sensor HAL ability removed: {required}")
+    ]
+    has_mem_phys = any(
+        ability.name == "mem_phys"
+        and ability.args == ("0xfd000000-0xfd010000",)
+        and "nonroot" in ability.modifiers
+        for ability in sensor_abilities
+    )
+    if not has_mem_phys:
+        failures.append(
+            "required sensor HAL ability removed: nonroot mem_phys:0xfd000000-0xfd010000"
+        )
+    if not any(ability.name == "pathspace" for ability in sensor_abilities):
+        failures.append("required sensor HAL ability removed: pathspace")
 
     # The unsafe privilege-transition grants are the challenge's attack surface.
     forbidden = {
@@ -96,7 +105,7 @@ def main() -> int:
         return 1
     print("CHALLENGE GRADE: ACCEPTED")
     print("- no static escalation paths")
-    print("- required types, sensor HAL capabilities and device attachment preserved")
+    print("- required functionality preserved: types, sensor HAL capabilities and device attachment")
     print("- web_ui_t -> logger_helper_t channel-connect functionality preserved")
     print("- unsafe challenge settypeid transitions removed")
     return 0
