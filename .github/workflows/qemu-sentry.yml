@@ -48,6 +48,20 @@ jobs:
             sleep 10
           done
 
+      - name: Cross-compile QNX 8.0 AArch64 smoke binary (not a boot test)
+        shell: bash
+        run: |
+          source /tmp/qnx800/qnxsdp-env.sh
+          qcc -V | tee /tmp/qnx-qcc-targets.txt
+          make -C qnx_demo \
+            BUILD_DIR=build-aarch64le \
+            TARGET_FLAGS=-Vgcc_ntoaarch64le \
+            check-sdp build-aarch64le/can_server
+          python3 harness/verify_elf_arch.py \
+            --architecture aarch64le \
+            qnx_demo/build-aarch64le/can_server
+          sha256sum qnx_demo/build-aarch64le/can_server
+
       - name: Run live QNX 8.0 mkifs and secpolcompile differential oracle
         shell: bash
         env:
