@@ -1,0 +1,17 @@
+# Live codelab resource-manager exercise.
+# The allow type may attach one fresh pathname; the deny type has pathspace
+# but deliberately lacks allow_attach, so its failure must be EACCES.
+type codelab_resmgr_allow_t;
+type codelab_resmgr_deny_t;
+type codelab_probe_t;
+
+allow_attach codelab_resmgr_allow_t /dev/codelab_allow;
+allow codelab_resmgr_allow_t self:ability {
+    nonroot
+    pathspace
+};
+allow codelab_resmgr_deny_t self:ability {
+    nonroot
+    pathspace
+};
+allow codelab_probe_t codelab_resmgr_allow_t : channel connect;
