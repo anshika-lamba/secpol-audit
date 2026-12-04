@@ -561,7 +561,7 @@ def analyze_paths(
         for escalation_path in raw_paths:
             is_strict_suffix = False
             plen = len(escalation_path.nodes)
-            only_gain_priv = all(r.startswith("ability:gain_priv") for r in path.sink_reasons)
+            only_gain_priv = all(r.startswith("ability:gain_priv") for r in escalation_path.sink_reasons)
             for other in all_node_tuples:
                 if len(other) > plen and other[-plen:] == escalation_path.nodes:
                     is_strict_suffix = True
