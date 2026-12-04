@@ -168,3 +168,21 @@ def test_strict_capture_provenance_rejects_legacy_manifest(tmp_path: Path) -> No
     errors = verify_manifest(tmp_path, manifest, require_capture_provenance=True)
     assert any("schema_version must be 2" in item for item in errors)
     assert any("capture must be an object" in item for item in errors)
+
+
+
+def test_duplicate_json_keys_are_rejected(tmp_path: Path) -> None:
+    manifest = _fixture(tmp_path)
+    raw = manifest.read_text(encoding="utf-8")
+    raw = raw.replace('"source_commit": "' + "a" * 40 + '"',
+                      '"source_commit": "' + "a" * 40 + '", "source_commit": "' + "b" * 40 + '"')
+    manifest.write_text(raw, encoding="utf-8")
+    errors = verify_manifest(tmp_path, manifest)
+    assert any("duplicate JSON object key: 'source_commit'" in item for item in errors)
+
+
+def test_non_object_manifest_root_fails_closed(tmp_path: Path) -> None:
+    manifest = tmp_path / "evidence" / "MANIFEST.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text('["not", "an", "object"]', encoding="utf-8")
+    assert verify_manifest(tmp_path, manifest) == ["manifest root must be a JSON object"]
