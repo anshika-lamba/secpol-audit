@@ -21,6 +21,7 @@ class CompileResult:
     stdout: str
     stderr: str
     message: str
+    output_size: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -30,6 +31,7 @@ class CompileResult:
             "stdout": self.stdout,
             "stderr": self.stderr,
             "message": self.message,
+            "output_size": self.output_size,
         }
 
 
@@ -49,7 +51,7 @@ def run_secpolcompile(
     output_path: str | Path | None = None,
     timeout: int = 30,
 ) -> CompileResult:
-    """Invoke QNX `secpolcompile` if available; honestly report `skipped` if absent."""
+    """Run QNX's compiler and require a fresh, non-empty output artifact."""
     binary = _resolve_binary(secpolcompile_bin)
     if binary is None:
         detail = (
@@ -58,23 +60,28 @@ def run_secpolcompile(
             else "secpolcompile not found on PATH (QNX SDP 8.0 not installed on host)"
         )
         return CompileResult(
-            status="skipped",
-            binary=None,
-            returncode=None,
-            stdout="",
-            stderr="",
+            status="skipped", binary=None, returncode=None, stdout="", stderr="",
             message=f"{detail}; external secpolcompile validation skipped.",
         )
 
+    if timeout <= 0:
+        return CompileResult(
+            status="fail", binary=binary, returncode=None, stdout="", stderr="",
+            message=f"Invalid secpolcompile timeout: {timeout}s (must be positive).",
+        )
+
     tmp_file: Path | None = None
+    out_target = Path(output_path) if output_path is not None else None
     try:
-        if output_path is not None:
-            out_target = Path(output_path)
-        else:
+        if out_target is None:
             fd, tmp_name = tempfile.mkstemp(prefix="secpol_audit_", suffix=".bin")
             os.close(fd)
             tmp_file = Path(tmp_name)
             out_target = tmp_file
+        # A zero exit status is not proof of compilation. Remove any pre-existing
+        # destination so a stale artifact cannot satisfy the output check.
+        if out_target.exists():
+            out_target.unlink()
 
         proc = subprocess.run(
             [binary, "-o", str(out_target), str(policy_path)],
@@ -83,40 +90,44 @@ def run_secpolcompile(
             timeout=timeout,
             check=False,
         )
-        if proc.returncode == 0:
+        if proc.returncode != 0:
             return CompileResult(
-                status="pass",
-                binary=binary,
-                returncode=0,
-                stdout=proc.stdout,
-                stderr=proc.stderr,
-                message=f"secpolcompile succeeded via '{binary}'.",
+                status="fail", binary=binary, returncode=proc.returncode,
+                stdout=proc.stdout, stderr=proc.stderr,
+                message=(
+                    f"secpolcompile failed with exit code {proc.returncode}: "
+                    f"{proc.stderr.strip() or proc.stdout.strip()}"
+                ),
+            )
+
+        if not out_target.is_file():
+            return CompileResult(
+                status="fail", binary=binary, returncode=0,
+                stdout=proc.stdout, stderr=proc.stderr,
+                message="secpolcompile exited successfully but produced no output artifact.",
+            )
+        output_size = out_target.stat().st_size
+        if output_size <= 0:
+            return CompileResult(
+                status="fail", binary=binary, returncode=0,
+                stdout=proc.stdout, stderr=proc.stderr, output_size=output_size,
+                message="secpolcompile exited successfully but produced an empty output artifact.",
             )
         return CompileResult(
-            status="fail",
-            binary=binary,
-            returncode=proc.returncode,
-            stdout=proc.stdout,
-            stderr=proc.stderr,
-            message=f"secpolcompile failed with exit code {proc.returncode}: {proc.stderr.strip() or proc.stdout.strip()}",
+            status="pass", binary=binary, returncode=0, stdout=proc.stdout,
+            stderr=proc.stderr, output_size=output_size,
+            message=f"secpolcompile succeeded via '{binary}' and produced {output_size} bytes.",
         )
     except subprocess.TimeoutExpired as exc:
         return CompileResult(
-            status="fail",
-            binary=binary,
-            returncode=None,
-            stdout=str(exc.stdout or ""),
-            stderr=str(exc.stderr or ""),
+            status="fail", binary=binary, returncode=None,
+            stdout=str(exc.stdout or ""), stderr=str(exc.stderr or ""),
             message=f"secpolcompile timed out after {timeout}s.",
         )
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         return CompileResult(
-            status="fail",
-            binary=binary,
-            returncode=None,
-            stdout="",
-            stderr=str(exc),
-            message=f"Failed to execute secpolcompile '{binary}': {exc}",
+            status="fail", binary=binary, returncode=None, stdout="", stderr=str(exc),
+            message=f"Failed to execute or verify secpolcompile '{binary}': {exc}",
         )
     finally:
         if tmp_file is not None and tmp_file.exists():
