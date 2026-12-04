@@ -71,9 +71,22 @@ def verify_checksums(root: Path, inventory: Path) -> list[str]:
             continue
         verified += 1
 
+    # Require a complete inventory, not merely valid hashes for a chosen subset.
+    # The inventory itself is excluded; every other regular file under this evidence
+    # directory must appear exactly once.
+    inventory_dir = inventory_resolved.parent
+    for path in inventory_dir.rglob("*"):
+        if path == inventory_resolved:
+            continue
+        relative_name = path.relative_to(inventory_dir).as_posix()
+        if path.is_symlink():
+            errors.append(f"untrusted symlink in evidence directory: {relative_name!r}")
+        elif path.is_file() and relative_name not in seen:
+            errors.append(f"unlisted evidence file: {relative_name!r}")
+
     if errors:
         return errors
-    return [f"verified {verified} Run 46 evidence inventory entries"]
+    return [f"verified {verified} complete Run 46 evidence inventory entries"]
 
 
 def main() -> int:
