@@ -4,7 +4,7 @@
 **Audience:** systems programmers who can use a shell and read C and policy rules.  
 **Outcome:** distinguish a static prediction from a syscall probe and a PID-correlated QNX kernel event; exercise a real resource manager; inspect a two-hop policy path; and validate the remediation engine's exact generated policy in QNX 8.0 QEMU.
 
-> **Start here:** Read [the learner map](LEARNER_MAP.md) before running commands. It explains which experiments are independent, which evidence is historical, and what each step actually proves. The [implementation audit](AUDIT_BASELINE.md) records source-inspection findings and execution limits. The interactive [HTML codelab](../docs/codelab/index.html) is the browser-based companion.
+> **Start here:** Read [the learner map](LEARNER_MAP.md) before running commands. It explains which experiments are independent, which evidence is historical, and what each step actually proves. The [implementation audit](AUDIT_BASELINE.md) records source-inspection findings and execution limits. The interactive [HTML codelab](../docs/codelab/index.html) is the browser-based companion. Use the [independent learner test protocol](INDEPENDENT_LEARNER_TEST.md) before claiming external reproducibility.
 
 ## Choose your execution route
 
