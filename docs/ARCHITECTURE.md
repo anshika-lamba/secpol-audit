@@ -1,88 +1,73 @@
-# Architecture and verification boundaries
+# Architecture and code map
 
-`secpol-audit` is organized around one shared host-side service layer. The CLI, read-only MCP server, local FastAPI endpoints, terminal snapshot, and generated browser workbench call the same `SecpolPlatformService`; they do not each implement their own policy semantics.
+## Follow one finding through the repository
 
-## Data flow
+The tool has two evidence-producing sides: a host-side policy model and a QNX-side runtime harness. They meet in the evidence-aware report.
 
-```text
-.secpol + .ifs + expected-probe manifest
-                  │
-                  ▼
-        parsers and policy model
-                  │
-          static reachability
-                  │
-                  ▼
-  QNX-side independent syscall probes ── KPROBE_JSON
-                  │
-                  ├───────────────┐
-                  ▼               │
-    libsecpolev event observer    │
-          SECPOLEV_JSON           │
-                  │               │
-                  └──── PID correlation
-                           │
-                           ▼
-             completeness + evidence states
-                           │
-              JSON / SARIF / HTML / SVG
-                           │
-             CLI · MCP · API · workbench
+```mermaid
+flowchart TB
+    subgraph HOST["Host-side analysis"]
+      P[".secpol / .ifs inputs"] --> PARSE["secpol_audit parser + IR"]
+      PARSE --> GRAPH["Reachability and blast-radius analysis"]
+      GRAPH --> FIX["Remediation preview / policy diff"]
+      GRAPH --> SCHED["Expected probe schedule"]
+    end
+    subgraph TARGET["QNX Neutrino 8.0 target (QEMU x86_64 TCG)"]
+      SCHED --> PROBE["kprobe.c: independent syscall probes"]
+      SENT["secpol_sentry.c"] --> EVENTS["libsecpolev security-event capture"]
+      PROBE --> RESULTS["Structured probe records"]
+    end
+    RESULTS --> CORR["PID-based evidence correlation"]
+    EVENTS --> CORR
+    GRAPH --> REPORT["Evidence-aware report"]
+    FIX --> REPORT
+    CORR --> REPORT
+    REPORT --> UI["Blast Explorer / Workbench"]
 ```
 
-The diagram describes the verification flow. It does not imply that every analysis module runs in the QNX kernel: parsing, graph construction, joining, remediation calculation, and report generation run on the host; the probe and event-observer programs are the QNX-native portion.
+This is a conceptual data-flow map. It does not imply that every static relationship has a runtime witness. The report preserves the evidence level for each relationship.
 
-## Component map
+## Codebase map
 
-| Layer | Implementation | Responsibility | Verification status in this package |
-| --- | --- | --- | --- |
-| Shared service | `secpol_audit/service.py` | Workspace confinement, path validation, redaction, common operations | Host unit and integration tests |
-| Policy model | `parser_secpol.py`, `parser_ifs.py`, `ir.py`, `paths.py` | Parse supported policy/build constructs and model type relationships | Host tests; exercised by committed QNX cases |
-| Static checks | `checks.py`, `diff.py`, `firmware.py`, `prune.py` | Boot wiring, privilege expansion, firmware hardening, and generated-policy review | Host unit/regression tests |
-| Runtime evidence | `blast.py`, `events.py`, `runtime.py`, `sarif.py` | Parse probe and event records, classify outcomes, correlate PIDs, enforce completeness | Host tests plus committed QNX 8.0 QEMU captures |
-| Remediation | `remediate.py` | Deterministic weighted minimum-cut preview and post-rewrite static verification | Host tests, including an exhaustive small-graph oracle |
-| Verification harness | `bench.py`, `mkifs_conformance.py`, `equiv.py`, `harness/verify_engine_fix.py` | Differential oracle benchmark and fuzz, documented-construct conformance table, analysis-level policy equivalence, engine-output provenance check | Host tests; none of these runs QNX |
-| Trace correlation | `trace.py` | `traceprinter` text to IPC edges, EPERM denials and timing, compared with the static policy | Documented line shapes and synthetic traces only |
-| Explanation | `explain.py` | Fact-grounded explanations; model output validated against analyzer facts, deterministic fallback | Fake-transport tests; live API not exercised |
-| Build Doctor | `secpol_audit/build_doctor/` | Structured `.build` / `.ifs` diagnostics and policy cross-checks | Host tests; warnings remain heuristic where documented |
-| Target and IPC | `target/`, `ipc/`, `perf/` | Target inventory profiles, wait-for SCC analysis, and timing helpers | Host tests; capture-derived input where present; not all native target paths are QNX-compiled |
-| QNX-native programs | `qnx_demo/secpol_sentry.c`, `kprobe.c`, `secpol_inspector.c`, `ipc_demo.c` | `libsecpolev` observer, syscall probes, inspector and IPC examples | `secpol_sentry` and `kprobe` have QNX 8.0 QEMU evidence; inspector and IPC examples have host `gcc -Werror` checks, with target `qcc` status tracked separately |
-| MCP server | `secpol_audit/mcp_server/` | Read-only JSON-RPC 2.0 stdio tools, resources, and prompts | Host subprocess protocol and security tests |
-| API and browser UI | `api_server.py`, `web-dashboard/`, `docs/index.html` | Loopback API, offline-first dashboard, scenario and evidence inspection | Host tests and Chromium interaction checks at desktop and mobile widths |
-| Other developer surfaces | `tui/`, `vscode-extension/`, `docs/codelab/` | Terminal snapshot, editor integration, and guided reproduction | TUI host-tested; VS Code source present, packaging requires Node dependencies; codelab steps are documented against the checked-in fixtures |
-| Evidence packaging | `harness/`, `evidence/` | QEMU runner, manifest generation, offline replay, dashboard generation | Host replay and manifest consistency checks; actual target runs belong to QNX-enabled workflow |
+| Path | Responsibility | Important entry points |
+|---|---|---|
+| `secpol_audit/` | Host-side policy parsing, intermediate representation, reachability, remediation, verification and service APIs. | `ir.py`, parser modules, path/blast analysis and service layer. |
+| `qnx_demo/` | Target-side C programs and QNX build inputs. | `kprobe.c`, `secpol_sentry.c`, resource-manager demo, policy variants and IFS templates. |
+| `harness/` | QNX builds/QEMU boots, capture verification, manifests and browser generators. | QEMU runner, `verify_*.py`, `generate_dashboard.py`, `generate_blast_explorer.py`. |
+| `evidence/` | Committed target logs and verification metadata. | `qemu_logs/`, blast completeness records and provenance data. |
+| `web-dashboard/` | Source/template for the offline-first workbench. | `index.html`; generated from the service layer. |
+| `docs/` | GitHub Pages product surfaces and reviewer documentation. | `index.html`, `workbench.html`, `blast-explorer.html`, `codelab/`, `SUBMISSION.md`. |
+| `tests/` | Host tests, adversarial cases, parser tests, browser checks and offline evidence replay. | pytest suite and browser smoke scripts. |
+| `vscode-extension/` | VS Code integration source. | Extension package and TypeScript sources. |
 
-## Evidence states
+## What generates what?
 
-The product reports three non-interchangeable states:
+```mermaid
+flowchart LR
+    SERVICE["secpol_audit service layer"] --> GENW["harness/generate_dashboard.py"]
+    GENW --> TEMPLATE["web-dashboard/index.html"]
+    GENW --> PUBLISHED["docs/workbench.html"]
+    BLAST["Blast analysis + evidence fixtures"] --> GENB["harness/generate_blast_explorer.py"]
+    GENB --> EXPLORE["docs/blast-explorer.html"]
+    LANDING["docs/index.html"] -. "maintained separately" .-> SITE["GitHub Pages"]
+    PUBLISHED --> SITE
+    EXPLORE --> SITE
+```
 
-1. `STATIC_ONLY`: an edge or path is present in the parsed policy model. It has not been established by a matching target probe.
-2. `SYSCALL_ONLY_UNOBSERVABLE`: a syscall probe has a classified result, but a matching kernel event could not be correlated.
-3. `OBSERVED_AND_CORRELATED`: the probe outcome is joined to a QNX security event by PID; lineage records can additionally relate parent and child PIDs.
+Do not hand-edit generated workbench or explorer HTML without updating its generator/source. The landing page is maintained separately. CI regenerates the workbench and explorer and checks the generated outputs.
 
-An absent event, incomplete trace, missing pathname, path collision, or setup failure is not converted into a policy denial. The operation-specific classifiers preserve inconclusive and setup-error states.
+## Three evidence layers
 
-## Completeness contract
+1. **Static policy model:** declarations and transitions imply that a path may be reachable.
+2. **Syscall probe:** a QNX process attempts a selected operation and records its return value and errno.
+3. **Kernel-event correlation:** the QNX security-event stream contains a matching event attributed to the probe PID.
 
-`COMPLETE` is deliberately stricter than “the log parsed.” The verifier requires a non-empty expected-probe manifest, exact agreement between the IFS probe schedule and that manifest, valid unique probe records, the active nonzero QNX policy ID, a terminal completion marker and final statistics record, consistency between parsed event verdicts and terminal counters, and the required PID correlations. Duplicate, malformed, missing, or out-of-order records fail closed. Synthetic unit-test fixtures cannot be promoted to a real QNX capture.
+Only the third layer supports `OBSERVED_AND_CORRELATED`. Static findings remain useful without runtime evidence, but must not be presented as runtime observations.
 
-Completeness answers: *did this capture satisfy its declared evidence contract?* It does not answer: *is this policy secure?* The vulnerable M3 capture is `COMPLETE` because the test was fully observed, even though it demonstrates a permitted escalation path.
+## Trust boundaries
 
-## Remediation contract
-
-The weighted min-cut engine computes a candidate policy change and verifies the rewritten policy with the static graph model. The normal preview path does not mutate the input file. Applying a change requires an explicit CLI output path. Target-side confirmation is a separate boot and capture; the M0 evidence is shown independently of the in-memory remediation preview.
-
-## Browser workbench
-
-`harness/generate_dashboard.py` obtains data from `SecpolPlatformService`, relativizes workspace paths, and writes identical standalone pages to `web-dashboard/index.html` and `docs/index.html`. The template is self-contained: no remote JavaScript, fonts, CDN, charting package, or image dependency is required. When served through `secpol-audit-web`, the page attempts to hydrate its views from the loopback API; if that API is absent, the embedded verified snapshot remains usable.
-
-The workbench includes explicit labels for the selected capture, evidence state, unmeasured target fields, heuristic Build Doctor warnings, and the build-witness review gate. The interface does not treat `NOT_REVIEWED` as approval and does not represent null telemetry as zero.
-
-## Known boundaries
-
-- Live QNX evidence in this repository is from QEMU x86_64 TCG, not physical hardware.
-- The parser handles the documented subset of `.secpol` and `.ifs` constructs; it is not a formal semantics for all possible QNX policies.
-- The 12-type ADAS workload is a policy model, not a claim of twelve independent production services.
-- The target inventory contains unavailable fields when the source capture did not report them.
-- SHA-256 hash chaining detects changes relative to a chain but does not authenticate its original producer or wall-clock time without an external trust anchor.
-- Host tests of a C program or parser do not establish that the binary was built or executed on QNX. QNX-target claims are reserved for components with corresponding QNX build/capture evidence.
+- The host parser models supported QNX policy/buildfile constructs; it is not a replacement for `secpolcompile` or `mkifs`.
+- QEMU TCG is the demonstrated target environment. It is not physical QNX hardware.
+- The browser topology is a view of analysis/evidence data, not a live kernel graph.
+- A successful remediation preview is not enough: compilation and target-side verification are separate gates.
+- SHA-256 manifests detect changes relative to the recorded manifest. A GitHub-signed workflow attestation adds workflow provenance, but neither proves physical-hardware correctness or policy safety.
