@@ -1,5 +1,5 @@
 name: Import verified QNX Run 46 evidence
-# Re-run trigger after importer handles flattened artifact members.
+# Re-run trigger after manifest path normalization.
 
 on:
   push:
