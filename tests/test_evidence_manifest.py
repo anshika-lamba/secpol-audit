@@ -77,3 +77,94 @@ def test_symlink_to_outside_log_is_rejected(tmp_path: Path) -> None:
     data["evidence_logs_sha256"]["qemu_logs/outside.log"] = _digest(outside)
     manifest.write_text(json.dumps(data), encoding="utf-8")
     assert any("escapes repository root" in item for item in verify_manifest(tmp_path, manifest))
+
+
+def _strict_v2_manifest(tmp_path: Path) -> Path:
+    manifest_path = _fixture(tmp_path)
+    build = tmp_path / "qnx_demo" / "build"
+    build.mkdir(parents=True)
+    generated = build / "generated.secpol"
+    compiled = build / "compiled.secpol.bin"
+    image = build / "system.ifs"
+    generated.write_text("generated policy", encoding="utf-8")
+    compiled.write_bytes(b"compiled policy")
+    image.write_bytes(b"qnx image")
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    stamp = data["capture_date"]
+    data.update({
+        "schema_version": 2,
+        "generated_policies_sha256": {"generated.secpol": _digest(generated)},
+        "compiled_policies_sha256": {"compiled.secpol.bin": _digest(compiled)},
+        "images_sha256": {"system.ifs": _digest(image)},
+        "build_command": "make qemu-sentry",
+        "integrity_statement": "SHA-256 detects drift; it does not authenticate origin.",
+        "attestation": "Unsigned receipt; capture origin requires separate attestation.",
+        "capture": {
+            "kind": "fresh_qemu",
+            "receipt_generated_at_utc": stamp,
+            "source_commit": data["source_commit"],
+            "repository": "owner/repo",
+            "workflow": {
+                "name": "QNX Live Capture",
+                "run_id": "12345",
+                "run_attempt": "1",
+                "run_url": "https://github.com/owner/repo/actions/runs/12345",
+                "event": "workflow_dispatch",
+                "ref": "refs/heads/main",
+            },
+            "runner": {"os": "Linux", "architecture": "X64"},
+        },
+        "environment": {
+            "qnx_sdp_baseline": "com.qnx.qnx800",
+            "qnx_sdp_version": "QNX SDP 8.0",
+            "qnx_target": "/opt/qnx/target/qnx8",
+            "qcc_version": "QNX qcc 8.0",
+            "qemu_version": "QEMU 9.0",
+            "qnx_host_toolchain_root": "/opt/qnx/host/linux/x86_64",
+        },
+    })
+    manifest_path.write_text(json.dumps(data), encoding="utf-8")
+    return manifest_path
+
+
+def test_strict_capture_provenance_accepts_complete_schema_v2(tmp_path: Path) -> None:
+    manifest = _strict_v2_manifest(tmp_path)
+    assert verify_manifest(
+        tmp_path, manifest, require_capture_provenance=True,
+        expected_commit="a" * 40,
+    ) == []
+
+
+def test_strict_capture_provenance_rejects_unspecified_capture_and_missing_toolchain(
+    tmp_path: Path,
+) -> None:
+    manifest = _strict_v2_manifest(tmp_path)
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["capture"]["kind"] = "unspecified"
+    data["environment"]["qcc_version"] = "unreported"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    errors = verify_manifest(tmp_path, manifest, require_capture_provenance=True)
+    assert any("capture.kind" in item for item in errors)
+    assert any("environment.qcc_version" in item for item in errors)
+
+
+def test_strict_capture_provenance_rejects_wrong_workflow_url_and_commit(
+    tmp_path: Path,
+) -> None:
+    manifest = _strict_v2_manifest(tmp_path)
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    data["capture"]["workflow"]["run_url"] = "https://github.com/other/repo/actions/runs/12345"
+    manifest.write_text(json.dumps(data), encoding="utf-8")
+    errors = verify_manifest(
+        tmp_path, manifest, require_capture_provenance=True,
+        expected_commit="b" * 40,
+    )
+    assert any("run_url" in item for item in errors)
+    assert any("source_commit mismatch" in item for item in errors)
+
+
+def test_strict_capture_provenance_rejects_legacy_manifest(tmp_path: Path) -> None:
+    manifest = _fixture(tmp_path)
+    errors = verify_manifest(tmp_path, manifest, require_capture_provenance=True)
+    assert any("schema_version must be 2" in item for item in errors)
+    assert any("capture must be an object" in item for item in errors)

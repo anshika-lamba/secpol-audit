@@ -42,7 +42,10 @@ def _resolve_policy(root: Path, name: str) -> Path:
     return _confined(root, matches[0], f"policy {name!r}")
 
 
-def verify_manifest(root: Path, manifest_path: Path) -> list[str]:
+def verify_manifest(
+    root: Path, manifest_path: Path, *, require_capture_provenance: bool = False,
+    expected_commit: str | None = None,
+) -> list[str]:
     errors: list[str] = []
     try:
         data = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -62,10 +65,77 @@ def verify_manifest(root: Path, manifest_path: Path) -> list[str]:
         except ValueError:
             errors.append("capture_date is not valid ISO-8601")
 
+    if expected_commit is not None and commit != expected_commit:
+        errors.append(f"source_commit mismatch: expected {expected_commit}, got {commit}")
+
+    if require_capture_provenance:
+        if data.get("schema_version") != 2:
+            errors.append("schema_version must be 2 when capture provenance is required")
+        capture = data.get("capture")
+        if not isinstance(capture, dict):
+            errors.append("capture must be an object when capture provenance is required")
+            capture = {}
+        if capture.get("kind") in (None, "", "unspecified"):
+            errors.append("capture.kind must identify a concrete capture method")
+        if capture.get("source_commit") != commit:
+            errors.append("capture.source_commit must match top-level source_commit")
+        if capture.get("receipt_generated_at_utc") != capture_date:
+            errors.append("capture.receipt_generated_at_utc must match capture_date")
+        repository = capture.get("repository")
+        if not isinstance(repository, str) or not re.fullmatch(r"[^/\\s]+/[^/\\s]+", repository):
+            errors.append("capture.repository must be owner/repository")
+        workflow = capture.get("workflow")
+        if not isinstance(workflow, dict):
+            errors.append("capture.workflow must be an object")
+            workflow = {}
+        for key in ("name", "run_id", "run_attempt", "event", "ref"):
+            value = workflow.get(key)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"capture.workflow.{key} must be a non-empty string")
+        run_id = workflow.get("run_id")
+        if isinstance(run_id, str) and run_id.isdigit() and isinstance(repository, str):
+            expected_url = f"https://github.com/{repository}/actions/runs/{run_id}"
+            if workflow.get("run_url") != expected_url:
+                errors.append("capture.workflow.run_url does not match repository and run_id")
+        else:
+            errors.append("capture.workflow.run_url cannot be verified without repository and numeric run_id")
+        runner = capture.get("runner")
+        if not isinstance(runner, dict):
+            errors.append("capture.runner must be an object")
+            runner = {}
+        for key in ("os", "architecture"):
+            value = runner.get(key)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"capture.runner.{key} must be a non-empty string")
+        environment = data.get("environment")
+        if not isinstance(environment, dict):
+            errors.append("environment must be an object")
+            environment = {}
+        for key in ("qnx_sdp_baseline", "qnx_sdp_version", "qnx_target", "qcc_version", "qemu_version", "qnx_host_toolchain_root"):
+            value = environment.get(key)
+            if not isinstance(value, str) or not value.strip() or value == "unreported":
+                errors.append(f"environment.{key} must be reported")
+        if not isinstance(data.get("build_command"), str) or not data["build_command"].strip():
+            errors.append("build_command must be a non-empty string")
+        for key in ("integrity_statement", "attestation"):
+            value = data.get(key)
+            if not isinstance(value, str) or not value.strip():
+                errors.append(f"{key} must explain the receipt's trust limitations")
+        if not data.get("evidence_logs_sha256"):
+            errors.append("evidence_logs_sha256 must contain at least one captured log")
+        if not data.get("policies_sha256"):
+            errors.append("policies_sha256 must contain at least one source policy")
+
     sections = (
         ("policies_sha256", _resolve_policy),
         ("evidence_logs_sha256", lambda _root, name: manifest_path.parent / name),
     )
+    if require_capture_provenance:
+        sections += (
+            ("generated_policies_sha256", lambda _root, name: _root / "qnx_demo" / "build" / name),
+            ("compiled_policies_sha256", lambda _root, name: _root / "qnx_demo" / "build" / name),
+            ("images_sha256", lambda _root, name: _root / "qnx_demo" / "build" / name),
+        )
     for section, resolver in sections:
         entries = data.get(section)
         if not isinstance(entries, dict) or not entries:
@@ -106,10 +176,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="repository root")
     parser.add_argument("--manifest", type=Path, default=Path("evidence/MANIFEST.json"), help="manifest path relative to --root")
+    parser.add_argument("--require-capture-provenance", action="store_true", help="Require a complete schema-v2 QNX capture receipt, not just legacy hashes")
+    parser.add_argument("--expected-commit", help="Require the receipt's source commit to equal this full Git SHA")
     args = parser.parse_args()
     root = args.root.resolve()
     manifest = args.manifest if args.manifest.is_absolute() else root / args.manifest
-    errors = verify_manifest(root, manifest)
+    errors = verify_manifest(root, manifest, require_capture_provenance=args.require_capture_provenance, expected_commit=args.expected_commit)
     if errors:
         for error in errors:
             print(f"ERROR: {error}", file=sys.stderr)
