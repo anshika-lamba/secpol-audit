@@ -1,5 +1,5 @@
 name: Import verified QNX Run 46 evidence
-# Re-run trigger after importer accepted byte-identical duplicate artifacts.
+# Re-run trigger after importer handles flattened artifact members.
 
 on:
   push:
