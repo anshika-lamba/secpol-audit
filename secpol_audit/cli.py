@@ -607,10 +607,14 @@ def _cmd_fix(args: argparse.Namespace) -> int:
         if verified:
             _write_output(res.unified_diff or "# No changes required (0 escalation chains).\n", args.output)
         else:
-            _write_output(
-                f"# ERROR: remediation incomplete; {res.after_chains} escalation chain(s) remain. Patch withheld.\n",
-                args.output,
-            )
+            if res.after_chains:
+                reason = f"remediation incomplete; {res.after_chains} escalation chain(s) remain"
+            else:
+                reason = (
+                    f"compiler verification {compile_res.status if compile_res else 'not run'}: "
+                    f"{compile_res.message if compile_res else 'not requested'}"
+                )
+            _write_output(f"# ERROR: {reason}. Patch withheld.\n", args.output)
     else:
         lines: list[str] = [f"secpol-audit fix: {policy_path}"]
         if compile_res is not None:
