@@ -128,6 +128,14 @@ jobs:
           test -s evidence/qemu_logs/M3_engine_fixed.log
           sha256sum qnx_demo/build/M3_engine_fixed.secpol qnx_demo/build/M3_engine_fixed.secpol.bin
 
+      - name: Boot the actual codelab resource manager; verify allow, client open, and policy deny
+        shell: bash
+        run: |
+          source /tmp/qnx800/qnxsdp-env.sh
+          make qemu-codelab-resmgr
+          test -s evidence/qemu_logs/codelab_resmgr.log
+          sha256sum codelab/starter/build/resmgr_demo.secpol.bin codelab/starter/build/resmgr_demo.ifs evidence/qemu_logs/codelab_resmgr.log
+
       - name: Build kprobe blast images and boot independent QNX 8.0 verification
         shell: bash
         run: |
