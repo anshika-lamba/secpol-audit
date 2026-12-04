@@ -60,9 +60,9 @@ def test_secpolcompile_fail_with_mock_binary_captures_stderr(tmp_path: Path) -> 
 
 def test_secpolcompile_zero_exit_without_artifact_fails(tmp_path: Path) -> None:
     pol = tmp_path / "p.secpol"
-    pol.write_text("type a_t;\\n", encoding="utf-8")
+    pol.write_text("type a_t;\n", encoding="utf-8")
     fake_bin = tmp_path / "fake_no_output.sh"
-    fake_bin.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+    fake_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     fake_bin.chmod(fake_bin.stat().st_mode | stat.S_IXUSR)
     res = run_secpolcompile(pol, secpolcompile_bin=str(fake_bin))
     assert res.status == "fail"
@@ -70,9 +70,9 @@ def test_secpolcompile_zero_exit_without_artifact_fails(tmp_path: Path) -> None:
 
 def test_secpolcompile_zero_exit_with_empty_artifact_fails(tmp_path: Path) -> None:
     pol = tmp_path / "p.secpol"
-    pol.write_text("type a_t;\\n", encoding="utf-8")
+    pol.write_text("type a_t;\n", encoding="utf-8")
     fake_bin = tmp_path / "fake_empty.sh"
-    fake_bin.write_text("#!/bin/sh\\n: > \\\"$2\\\"\\nexit 0\\n", encoding="utf-8")
+    fake_bin.write_text("#!/bin/sh\n: > \\"$2\\"\nexit 0\n", encoding="utf-8")
     fake_bin.chmod(fake_bin.stat().st_mode | stat.S_IXUSR)
     res = run_secpolcompile(pol, secpolcompile_bin=str(fake_bin))
     assert res.status == "fail"
@@ -80,9 +80,9 @@ def test_secpolcompile_zero_exit_with_empty_artifact_fails(tmp_path: Path) -> No
 
 def test_secpolcompile_invalid_timeout_fails(tmp_path: Path) -> None:
     pol = tmp_path / "p.secpol"
-    pol.write_text("type a_t;\\n", encoding="utf-8")
+    pol.write_text("type a_t;\n", encoding="utf-8")
     fake_bin = tmp_path / "fake.sh"
-    fake_bin.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+    fake_bin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     fake_bin.chmod(fake_bin.stat().st_mode | stat.S_IXUSR)
     res = run_secpolcompile(pol, secpolcompile_bin=str(fake_bin), timeout=0)
     assert res.status == "fail"
