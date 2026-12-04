@@ -151,13 +151,13 @@ const STEPS = [
   },
   {
     title: "Step 3 — Enforce & Classify allow_attach",
-    mode: "QNX 8.0 QEMU",
+    mode: "HISTORICAL QNX 8.0 QEMU REPLAY",
     badge: "b-qnx",
-    what: "Inspect verbatim KPROBE_JSON receipts from evidence/blast/M3_blast_escalate.log.",
+    what: "Inspect verbatim KPROBE_JSON receipts from the committed evidence/blast/M3_blast_escalate.log capture. This command reads a historical log; it does not execute a fresh QNX probe.",
     why: "Distinguishing EACCES (policy denial) from EPERM (missing ability) and EEXIST (path collision) prevents false security conclusions.",
     cmd: "grep -m 2 allow_attach evidence/blast/M3_blast_escalate.log",
     expected: "KPROBE_JSON:{\"origin\":\"ivi_ui_t\",\"op\":\"allow_attach\",\"target\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"path\":\"/dev/secpol_probe_deny_ivi_ui_t\",\"target_id\":null,\"pid\":16388,\"ret\":-1,\"outcome\":\"DENY\",\"errno\":13,\"errno_name\":\"EACCES\",\"stage\":\"resmgr_attach\"}",
-    proves: "Proves kernel rejected the attach due to missing allow_attach (errno=13), correlated 1-to-1 by PID 16388.",
+    proves: "The committed historical QNX 8.0 capture records an EACCES result for this probe and a matching PID-correlated kernel event. This is evidence about that recorded run, not a new execution.",
     quiz: {
       q: "How must secpol-audit classify allow_attach failing with errno=17 (EEXIST)?",
       opts: ["DENY_POLICY", "INCONCLUSIVE (PATH_COLLISION)", "ALLOW"],
@@ -165,14 +165,14 @@ const STEPS = [
     }
   },
   {
-    title: "Step 4 — Correlate Live libsecpolev Telemetry",
-    mode: "QNX 8.0 QEMU",
+    title: "Step 4 — Inspect Correlated libsecpolev Telemetry",
+    mode: "HISTORICAL QNX 8.0 QEMU REPLAY",
     badge: "b-qnx",
-    what: "Run secpol-audit blast with --ifs, --expected-probes-file, and the live QNX 8.0 QEMU log.",
+    what: "Replay the committed QNX 8.0 QEMU capture with secpol-audit blast. The log path below points to a historical capture; it does not boot QEMU or collect new telemetry.",
     why: "COMPLETE requires exact IFS-to-manifest equality, a positive SECPOLEV_POLICY_ID, 0 dropped events, and 1-to-1 PID correlation.",
     cmd: "secpol-audit blast qnx_demo/mutants/M3_blast_escalate.secpol \\\n  --ifs qnx_demo/build_blast.ifs.in \\\n  --expected-probes-file qnx_demo/blast_expected_probes.json \\\n  --log evidence/blast/M3_blast_escalate.log",
-    expected: "Evidence Completeness: COMPLETE (probes=12/12, correlated=12, unobservable=0, dropped=0, mismatches=0, policy_id=4059372418)",
-    proves: "Proves every static prediction matched live QNX 8.0 kernel enforcement in an independent verification boot.",
+    expected: "For the committed M3 Blast capture: Evidence Completeness: COMPLETE (probes=12/12, correlated=12, unobservable=0, dropped=0, mismatches=0, policy_id=4059372418)",
+    proves: "The historical capture passed its declared schedule and PID-correlation checks. It establishes what that recorded QNX 8.0 run observed, not what a fresh boot would observe.",
     quiz: {
       q: "What happens if a log omits SECPOLEV_POLICY_ID or has dropped > 0?",
       opts: ["It fails closed to PARTIAL", "It still passes as COMPLETE", "It silently deletes the log"],
