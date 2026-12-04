@@ -38,7 +38,7 @@ jobs:
       - name: Verify committed evidence manifest hashes and provenance fields
         run: make verify-evidence
 
-      - name: Differential benchmark against an independent oracle, plus parser/CLI fuzz
+      - name: Verify detached Run 46 SHA-256 inventory\n        run: make verify-run46-checksums\n\n      - name: Differential benchmark against an independent oracle, plus parser/CLI fuzz
         run: python -m secpol_audit bench --cases 400 --fuzz-rounds 800 --cli-rounds 80
 
       - name: Build wheel and verify packaged dashboard asset
