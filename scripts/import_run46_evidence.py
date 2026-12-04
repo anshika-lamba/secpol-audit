@@ -25,8 +25,11 @@ def put(out, rel, data):
 def find_member(root, basename):
  hits=[]
  for artifact in ARTIFACTS.values(): hits.extend((root/artifact).rglob(basename))
- if len(hits)!=1: raise SystemExit(f"expected one artifact member {basename}; found {len(hits)}")
- return hits[0].read_bytes()
+ if not hits: raise SystemExit(f"missing artifact member {basename}")
+ payloads=[p.read_bytes() for p in hits]
+ digests={sha(data) for data in payloads}
+ if len(digests)!=1: raise SystemExit(f"conflicting duplicate artifact members {basename}: {hits}")
+ return payloads[0]
 def verify_source_policies(manifest):
  names=subprocess.check_output(["git","ls-tree","-r","--name-only",SOURCE_COMMIT],text=True).splitlines()
  for basename,expected in manifest.get("policies_sha256",{}).items():
