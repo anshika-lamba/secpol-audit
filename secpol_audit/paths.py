@@ -138,8 +138,8 @@ def _attach_matches_link(attach_path: str, link_path: str) -> bool:
         prefix = a[:-3].rstrip("/")
         if normalized_link_path == prefix or normalized_link_path.startswith(prefix + "/"):
             return True
-    if l.endswith("..."):
-        prefix = l[:-3].rstrip("/")
+    if normalized_link_path.endswith("..."):
+        prefix = normalized_link_path[:-3].rstrip("/")
         if a == prefix or a.startswith(prefix + "/"):
             return True
     return fnmatch.fnmatch(normalized_link_path, a) or fnmatch.fnmatch(a, normalized_link_path)
