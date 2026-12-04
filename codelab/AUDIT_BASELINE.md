@@ -57,3 +57,15 @@ This document distinguishes source-level inspection from execution. No QNX comma
 4. A challenge grader must check zero escalation paths plus preservation of specified required channel-connect functionality and compare repair cost/changed rules against an independently computed minimum.
 5. An evidence-lab fixture must model an intentionally dropped/missing event and require the learner to classify it as incomplete/unobservable, not denied.
 6. Every command must be tagged as host-only, offline replay, or live QNX/QEMU. Historical logs must remain visibly labeled as historical.
+
+
+## Follow-up implementation — WS8.4 (2026-12-04)
+
+The resource-manager gap identified above now has an implementation proposal on branch `codelab/ws8-4-live-resmgr-service`:
+
+- A dedicated `resmgr_demo.ifs.in` pushes a purpose-built policy and launches `minimal_resmgr` under `codelab_resmgr_allow_t`.
+- The allowed resource manager remains in its dispatch loop; a separate `codelab_probe_t` process opens its pathname.
+- A second instance under `codelab_resmgr_deny_t` attempts a different pathname without `allow_attach`; the verifier requires `EACCES` (errno 13), not a path-collision result.
+- `make qemu-codelab-resmgr` builds, boots, and verifies the sequence. The QNX workflow also runs it and adds its log, IFS, and compiled policy to the signed-run provenance inventory.
+
+**Validation status at branch creation:** host verifier tests are included in the normal pytest suite; the QNX compiler, mkifs build, and live QEMU run remain pending the workflow execution. Do not describe the resource-manager runtime gap as closed until that live QNX job passes and the resulting log shows the required three-record sequence.
