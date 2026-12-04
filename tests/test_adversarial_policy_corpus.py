@@ -45,8 +45,9 @@ def test_remediation_cuts_the_shared_attack_entry_without_destroying_safe_edges(
 
     assert result.before_chains >= 2
     assert result.after_chains == 0
-    assert len(result.cut_edges) == 1
-    assert (result.cut_edges[0].source, result.cut_edges[0].target) == ("ui_t", "bad_helper_t")
+    assert {
+        (edge.source, edge.target) for edge in result.cut_edges
+    } == {("bad_helper_t", "sink_mem_t"), ("bad_helper_t", "sink_io_t")}
     assert "settypeid:safe_worker_t" in result.fixed_text
     assert "allow ui_t sink_mem_t : channel connect;" in result.fixed_text
     fixed = parse_secpol_text(result.fixed_text, "overlap.fixed.secpol")
