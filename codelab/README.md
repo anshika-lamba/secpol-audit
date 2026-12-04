@@ -1,10 +1,66 @@
 # From QNX Security Policy to Runtime Proof: Locking Down and Auditing a Resource Manager
 
-**Estimated time:** 35–50 minutes  
-**Learning outcome:** Build and launch a real `minimal_resmgr` service in a dedicated QNX 8.0 QEMU image; prove an allowed attachment, a successful open from a separate client, and a policy-denied attachment; use the separate QNX `kprobe`/`secpol_sentry` harness and its committed captures to study PID-correlated telemetry; audit a two-hop escalation chain; and boot the remediation engine's exact generated output. **Scope boundary:** the generated-policy runtime target uses the separate `M3_2hop_escalate.secpol` fixture, not the independent `codelab/starter/vulnerable.secpol` challenge. The challenge grader is a focused static exercise rubric, not a QNX compile/runtime proof or global policy-equivalence check. See [the source/evidence audit](AUDIT_BASELINE.md).
+**Estimated time:** 35–50 minutes for the guided path; allow extra time for a local QNX SDK/QEMU setup.  
+**Audience:** systems programmers who can use a shell and read C and policy rules.  
+**Outcome:** distinguish a static prediction from a syscall probe and a PID-correlated QNX kernel event; exercise a real resource manager; inspect a two-hop policy path; and validate the remediation engine's exact generated policy in QNX 8.0 QEMU.
+
+> **Start here:** Read [the learner map](LEARNER_MAP.md) before running commands. It explains which experiments are independent, which evidence is historical, and what each step actually proves. The [implementation audit](AUDIT_BASELINE.md) records source-inspection findings and execution limits. The interactive [HTML codelab](../docs/codelab/index.html) is the browser-based companion. Use the [independent learner test protocol](INDEPENDENT_LEARNER_TEST.md) before claiming external reproducibility.
+
+## Choose your execution route
+
+| Route | What you need | What it proves |
+|---|---|---|
+| **Host / offline** | Python 3.10+ and the project dependencies | Replays committed evidence and runs static analysis. It does not boot QNX. |
+| **Live QNX 8.0 QEMU** | QNX SDP 8.0 tools (`qcc`, `secpolcompile`, `mkifs`) and `qemu-system-x86_64` | Builds and boots the documented QNX images; produces fresh run-specific output. |
+| **Host C stub** | GCC or compatible host compiler | Syntax-checks the non-QNX stub only. It is not a resource-manager runtime test. |
+
+For a host-only start:
+
+```bash
+python3 --version
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev]"
+python3 harness/verify_offline.py
+```
+
+For a live QNX start:
+
+```bash
+source ~/qnx800/qnxsdp-env.sh
+command -v qcc secpolcompile mkifs qemu-system-x86_64
+```
+
+Do not proceed to a live step if a required tool is missing. Complete the offline route first if you only want to inspect the committed evidence.
+
+## Learner journey
+
+1. **Preflight** — establish whether you are running host replay or live QNX/QEMU.
+2. **Launch a real resource manager** — verify allow, a separate client's successful open, and policy-denied attachment.
+3. **Predict the multi-hop path** — inspect the vulnerable policy and identify the static chain.
+4. **Probe and classify** — distinguish policy denial, missing ability, and path collision.
+5. **Correlate telemetry** — match probe records to kernel events by PID; understand incomplete evidence.
+6. **Explain the remediation** — inspect the cut and the policy diff rather than treating the algorithm as magic.
+7. **Boot the exact generated policy** — compile and boot the remediation engine's output, then verify the same attack.
+8. **Transfer the skill** — repair the separate challenge while preserving required functionality.
+
+The resource-manager service exercise and the `kprobe`/`secpol_sentry` experiment are **separate experiments**. The challenge is also a separate policy fixture. Do not combine their outputs into one implied execution trace.
+
+## Evidence labels
+
+- **LIVE QNX 8.0 QEMU:** a fresh build/boot performed by the command shown.
+- **HISTORICAL QNX 8.0 QEMU REPLAY:** committed output from an earlier run; replaying it does not create a fresh observation.
+- **HOST:** static analysis, grading, or local verification without a QNX kernel.
+- **HOST STUB:** compilation of a non-QNX fallback; never target evidence.
+
+Evidence states used by the analyzer:
+- `STATIC_ONLY`: inferred from policy/IFS inputs.
+- `SYSCALL_ONLY_UNOBSERVABLE`: a probe ran but no matching kernel-event witness was available.
+- `OBSERVED_AND_CORRELATED`: the probe and kernel event were matched under the documented PID-correlation rules.
+
+**Important:** no event is not proof of denial. Missing, dropped, mismatched, or unobservable events must remain incomplete/unknown—not be upgraded to a denial verdict.
 
 ---
-
 ## Step 0 — Preflight
 
 Check that QNX SDP 8.0 (`qcc`, `secpolcompile`, `mkifs`) and QEMU `x86_64` are available:
