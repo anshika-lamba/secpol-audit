@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "source_commit": "1a6c97f274dcd000d3c98d574e697d732c2228db",
+  "capture_date": "2026-12-04T02:56:59Z",
+  "qnx_sdp_version": "QNX SDP 8.0 baseline (patch level not independently reported)",
+  "qcc_version": "Toolchain:  gcc\tVersion:  12.2.0",
+  "qemu_version": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+  "capture": {
+    "kind": "fresh_qemu",
+    "receipt_generated_at_utc": "2026-12-04T02:56:59Z",
+    "source_commit": "1a6c97f274dcd000d3c98d574e697d732c2228db",
+    "repository": "anshika-lamba/secpol-audit",
+    "workflow": {
+      "name": "QNX 8.0 Live QEMU Sentry",
+      "run_id": "47253832034",
+      "run_attempt": "1",
+      "run_url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/47253832034",
+      "event": "workflow_dispatch",
+      "ref": "refs/heads/main"
+    },
+    "runner": {
+      "os": "Linux",
+      "architecture": "X64"
+    }
+  },
+  "environment": {
+    "qnx_sdp_baseline": "com.qnx.qnx800",
+    "qnx_sdp_version": "QNX SDP 8.0 baseline (patch level not independently reported)",
+    "qnx_target": "/tmp/qnx800/target/qnx",
+    "qcc_version": "Toolchain:  gcc\tVersion:  12.2.0",
+    "qemu_version": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+    "qnx_host_toolchain_root": "/tmp/qnx800/host/linux/x86_64"
+  },
+  "build_command": "make qemu-sentry qemu-m3-fixed qemu-blast qemu-adas-blast secpolgen-image",
+  "policies_sha256": {
+    "ADAS_12svc_blast.secpol": "a5759f03316d4b4568a07a1752b1ecae23febd8f82f6897de20ac82433722825",
+    "ADAS_12svc_fixed_blast.secpol": "690c27ae01832a9664a60d2f8ae41cac0171ecbe62fa01b78dc4566b670895a8",
+    "M0_blast_clean.secpol": "e39d1656db194638d8cc02047fc169a9558d5fae1438921279e6ef9c9436f6ee",
+    "M0_clean.secpol": "f87318679e30ddddedd7258fb18890e617223c464380c87bdff7b946200c6159",
+    "M0_sentry_clean.secpol": "77c9b135166491777ed1e179c1f1f87950d5d47c3d7857489b818550b3df8a10",
+    "M1_no_connect.secpol": "ca5c7d025ff389fce6cadd8d9daac2ee3ce42388db282af8fc79e5e2257cdb25",
+    "M3_2hop_escalate.secpol": "c5ce22aa48878e0e1a2f93becdf6af36e2d9b38298d5066cfdd47977d94d9000",
+    "M3_blast_escalate.secpol": "369d2cdd79696576a858f451309c5edc6af87cef8b5396a12147a1fc8f029cf7",
+    "M3_fixed.secpol": "8378867f6268cdf6d2ef130e02e048075128ccccf6e8c133ac98317f585b9fdb",
+    "M3_sentry_escalate.secpol": "0e8846961ecca1807e99773a56ceed4efb0d71ec74314a707a4790bc68053794"
+  },
+  "generated_policies_sha256": {
+    "M3_engine_fixed.secpol": "e7ca03cda93131e4c764bb8f810c8cfefbb1e449f638c782a66c9b9f97203777",
+    "secpolgen/qnx8_generated.secpol": "f08643016f4cee1e55f794e0dd04d509ae23cd96999aa45888784070927a8769"
+  },
+  "compiled_policies_sha256": {
+    "ADAS_12svc_blast.secpol.bin": "2a6459ad40e77230542b08e6446a839432859ea39dd23b285e834a2f19f85a67",
+    "ADAS_12svc_fixed_blast.secpol.bin": "b644c6d5507061141c0da00234146853cb86d3c2a0f701458ad88ce8437a0e81",
+    "M0_blast_clean.secpol.bin": "3e4081f973c3e41ed6001467fde075a82593d2ddaa3fdf3367fc82b35f07d964",
+    "M0_sentry_clean.secpol.bin": "29a3471639122973b7ea33c4262f8de7648fa3dd3b929b5dde419e471d068c16",
+    "M3_blast_escalate.secpol.bin": "4ad8b3a65fac586d65266ef7cb04e103b8b8b242e684455a86246053ae592ab8",
+    "M3_engine_fixed.secpol.bin": "ce9746ef5fdb94b3dc1c5a3b40a44a2f927bcbe3158b5702b5754490faa14ce7",
+    "M3_fixed.secpol.bin": "ce28c8b89b4635944dac89d656e6f98658d3bd8efee2790bb09bca2e21f3c784",
+    "M3_sentry_escalate.secpol.bin": "1e71cb2251631b6f169fd26db12a211e70e81726969a465c7ef61c0ff50bc107"
+  },
+  "images_sha256": {
+    "ADAS_12svc_blast.ifs": "9a57b3a7985868ae71d4f239a1ee88f913fb2bd7248901fbced2595b8653d721",
+    "ADAS_12svc_fixed_blast.ifs": "966ea5978e49b20bed916d78a5080745950e1fa7f7baa7661193a81670e28f1f",
+    "M0_blast_clean.ifs": "1a967cf78d5fbae488cc89d1d44774d1aef3f833fc1985fab2169e8ac9fb3530",
+    "M0_sentry_clean.ifs": "73fc2260e9baca18ac4bc162123765f84d26e4e9c1ee538a45c4b93e2a8c4e4c",
+    "M3_blast_escalate.ifs": "2690786772119782c8d43095847f2b82ad61cdd733feb1487ab99b0cfbb53631",
+    "M3_engine_fixed.ifs": "d31b776000ecfc41da8e0d6c7f951f45d915e16ca5263da9e04da31f76a23f41",
+    "M3_fixed.ifs": "e52ff5dac2a0f59262b0d2312db037e559021707abe177488c8df9bdcf8862a1",
+    "M3_sentry_escalate.ifs": "90ece3c5bc35781286dc904a66a83bb394cdc22f6f2732320428bc8a00219d90",
+    "secpolgen_capture.ifs": "a9d6a23e6d09f65a4e28fd25109087c0e19433cbaca1af94d85b046b8f7fe03d"
+  },
+  "evidence_logs_sha256": {
+    "M3_engine_fixed.log": "788411b3177a4af364d9d8b7f9348408ce23ee4cca472ec7136e64bd6bcf69cd",
+    "M3_fixed.log": "741bc06fc0704ab7d5b7516ee7d5fa98a30755acbe995c92ae9d2782569f5c7f",
+    "adas_blast/ADAS_12svc_blast.log": "ce93e2ff89f77ebd2bf3606461c564cb275acce16fb87ef81be36db06e7f06dd",
+    "adas_blast/ADAS_12svc_fixed_blast.log": "754648e32396cad4dafbfbb8f6c982f7b4cfb14333b3eb9e12519e84df6942a4",
+    "blast/M0_blast_clean.log": "4e9dd3bf48b5823dd7dc13a182ed171f20fc03e25551107b8583ca73a4873991",
+    "blast/M3_blast_escalate.log": "aeef8b778075c8bb17932c35e45c2a64f8bf676d7b650b3aa3e3d7b0e4b9ce5b",
+    "secpolgen/secpolgen_capture.log": "be1494d6e7fe466aa5ece2a4fd21d8d9dd0f9e8dee020cbe74592dced8cfd3f6"
+  },
+  "integrity_statement": "SHA-256 hashes detect content drift relative to this receipt. This unsigned receipt does not authenticate capture origin or time.",
+  "attestation": "Unsigned SHA-256 integrity receipt only; it does not authenticate who captured the evidence or when."
+}

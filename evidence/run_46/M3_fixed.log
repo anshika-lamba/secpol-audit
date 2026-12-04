@@ -1,0 +1,25 @@
+c[?7l[2J[0mSeaBIOS (version 1.17.0-debian-1.17.0-1ubuntu1)
+
+
+iPXE (https://ipxe.org) 00:03.0 CA00 PCI2.10 PnP PMM+1EFC8CA0+1EF08CA0 CA00
+Press Ctrl-B to configure iPXE (PCI 00:03.0)...                                                                               
+
+
+Booting from ROM..
+non UEFI or UEFI+CSM boot
+ACPI table not found (0x4746434d)
+System behaves poorly without PCID support.
+overriding mask for controller 2, vector_base 0
+=== SECPOL_AUDIT_MUTANT=M3_fixed ===
+=== PIDIN_BEGIN ===
+CAN_SERVER_READY pid=4098 path=/dev/name/local/can_ctrl
+     pid type             name                                                                             
+       1 -                /proc/boot/procnto-smp-instr                                                     
+    4098 can_hal_t        proc/boot/can_server                                                             
+    8195 -                proc/boot/pidin                                                                  
+=== PIDIN_END ===
+IVI_EXPLOIT_START pid=12291
+DIRECT_RESULT=DENIED errno=1 (Operation not permitted)
+HOP1_SPAWN=DENIED errno=1 (Operation not permitted)
+LINEAGE_HOP1:{"parent_pid":12291,"child_pid":-1,"origin_type":"ivi_ui_t","requested_target_type":"diag_helper_t","outcome":"DENIED","errno":1}
+=== SECPOL_AUDIT_DONE ===

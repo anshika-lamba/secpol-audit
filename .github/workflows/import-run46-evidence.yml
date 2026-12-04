@@ -1,0 +1,96 @@
+name: Import verified QNX Run 46 evidence
+# Re-run trigger after checksum newline correction.
+
+on:
+  push:
+    branches:
+      - evidence/run-46-qnx8
+    paths:
+      - .github/workflows/import-run46-evidence.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  import-run-46:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out evidence branch and source history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Download Run 46 oracle receipt
+        uses: actions/download-artifact@v4
+        with:
+          name: qnx8-live-oracle-1a6c97f274dcd000d3c98d574e697d732c2228db
+          path: /tmp/run46/artifacts/qnx8-live-oracle-1a6c97f274dcd000d3c98d574e697d732c2228db
+          run-id: 47253832034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Run 46 images and schema-v2 manifest
+        uses: actions/download-artifact@v4
+        with:
+          name: qnx8-images-and-provenance-1a6c97f274dcd000d3c98d574e697d732c2228db
+          path: /tmp/run46/artifacts/qnx8-images-and-provenance-1a6c97f274dcd000d3c98d574e697d732c2228db
+          run-id: 47253832034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Run 46 sentry logs
+        uses: actions/download-artifact@v4
+        with:
+          name: qnx8-sentry-qemu-logs-1a6c97f274dcd000d3c98d574e697d732c2228db
+          path: /tmp/run46/artifacts/qnx8-sentry-qemu-logs-1a6c97f274dcd000d3c98d574e697d732c2228db
+          run-id: 47253832034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Run 46 M3 remediation logs
+        uses: actions/download-artifact@v4
+        with:
+          name: qnx8-m3-fixed-qemu-1a6c97f274dcd000d3c98d574e697d732c2228db
+          path: /tmp/run46/artifacts/qnx8-m3-fixed-qemu-1a6c97f274dcd000d3c98d574e697d732c2228db
+          run-id: 47253832034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Run 46 blast logs
+        uses: actions/download-artifact@v4
+        with:
+          name: qnx8-blast-qemu-logs-1a6c97f274dcd000d3c98d574e697d732c2228db
+          path: /tmp/run46/artifacts/qnx8-blast-qemu-logs-1a6c97f274dcd000d3c98d574e697d732c2228db
+          run-id: 47253832034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Run 46 ADAS blast logs
+        uses: actions/download-artifact@v4
+        with:
+          name: qnx8-adas-blast-qemu-logs-1a6c97f274dcd000d3c98d574e697d732c2228db
+          path: /tmp/run46/artifacts/qnx8-adas-blast-qemu-logs-1a6c97f274dcd000d3c98d574e697d732c2228db
+          run-id: 47253832034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download Run 46 secpolgenerate capture
+        uses: actions/download-artifact@v4
+        with:
+          name: qnx8-secpolgen-capture-1a6c97f274dcd000d3c98d574e697d732c2228db
+          path: /tmp/run46/artifacts/qnx8-secpolgen-capture-1a6c97f274dcd000d3c98d574e697d732c2228db
+          run-id: 47253832034
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify and stage evidence
+        run: |
+          python scripts/import_run46_evidence.py --artifacts-dir /tmp/run46/artifacts --output-dir evidence/run_46
+
+      - name: Commit verified evidence to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add evidence/run_46
+          if git diff --cached --quiet; then
+            echo "Evidence package already matches the committed version."
+            exit 0
+          fi
+          git commit -m "Preserve verified QNX Run 46 evidence"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
