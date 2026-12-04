@@ -129,3 +129,41 @@ Current public routes:
 - `docs/blast-explorer.html`: standalone blast-radius explorer.
 
 The v5 checks include the full host regression suite, committed QNX evidence replay, synthetic fixture replay, host C parser test, and desktop/mobile browser interaction checks. These validate the package and UI behavior; they do not substitute for a fresh QNX-enabled build/boot or a public demo video.
+
+
+## v6 reviewer comprehension and evidence-navigation pass (2026-12-04)
+
+This pass improves how a first-time reviewer moves from the product claim to
+the underlying policy and runtime evidence. It changes presentation and
+documentation; it does not change the QNX probe implementation, policy
+semantics, or the evidence-verification trust model.
+
+- PR #108 added a reviewer-first README, a codebase/architecture map, and a
+  concrete two-hop walkthrough. The Workbench's deterministic findings panel
+  links findings to relevant policy locations and remediation context; it is
+  not an autonomous or generative reviewer.
+- PR #109 replaced the concentric blast-radius visualization with a
+  left-to-right hop map: compromised origin, successive reachability hops, and
+  sinks. Escalation and review-only edges are visually distinct, with selected
+  evidence and nodes highlighted. The map presents the existing analysis
+  model; it is not a live kernel-discovered graph.
+- PR #110 connected Workbench findings to the corresponding blast-analysis
+  path model and capture receipts. Scenario-level receipt counts are contextual
+  and are not proof that a particular finding executed.
+
+### Verification record
+
+- PR #108 checks passed, including Python 3.10/3.12, browser smoke, VS Code
+  extension build, and Ubuntu/macOS/Windows package-install smoke.
+- PR #109 checks passed; main CI and GitHub Pages deployment succeeded.
+- PR #110 was merged after its required checks passed.
+- Main-branch CI after PR #110 merge (GitHub Actions run
+  `47315253391`) completed with all seven jobs successful: Python 3.10,
+  Python 3.12, browser smoke, VS Code extension build, and package-install
+  smoke on Ubuntu, Windows, and macOS.
+
+No new QNX compilation, QEMU boot, or target-side evidence capture was performed
+as part of this v6 presentation pass. Existing target-side claims remain
+bounded by the QNX 8.0 QEMU x86_64 TCG evidence and its recorded provenance.
+The public demo video and a clean-clone codelab rehearsal remain separate
+submission-readiness tasks.
