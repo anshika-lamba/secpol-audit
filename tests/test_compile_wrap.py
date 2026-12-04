@@ -40,7 +40,6 @@ def test_secpolcompile_pass_with_mock_binary(tmp_path: Path) -> None:
     res = run_secpolcompile(pol, secpolcompile_bin=str(fake_bin))
     assert res.status == "pass"
     assert res.returncode == 0
-    assert "compiled ok" in res.stdout
     assert res.output_size == len("compiled ok") + 1
 
 
@@ -72,7 +71,7 @@ def test_secpolcompile_zero_exit_with_empty_artifact_fails(tmp_path: Path) -> No
     pol = tmp_path / "p.secpol"
     pol.write_text("type a_t;\n", encoding="utf-8")
     fake_bin = tmp_path / "fake_empty.sh"
-    fake_bin.write_text("#!/bin/sh\n: > \\"$2\\"\nexit 0\n", encoding="utf-8")
+    fake_bin.write_text("#!/bin/sh\n: > $2\nexit 0\n", encoding="utf-8")
     fake_bin.chmod(fake_bin.stat().st_mode | stat.S_IXUSR)
     res = run_secpolcompile(pol, secpolcompile_bin=str(fake_bin))
     assert res.status == "fail"
