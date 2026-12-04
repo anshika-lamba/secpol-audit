@@ -187,6 +187,20 @@ SECPOLEV_STATS: ok=278 denied=3 dropped=0
 | **Before (`M3`)** | `OK` (`pid=16388 -> 20485`) | `OK` (`pid=20485 -> 20486`) | `GRANTED` |
 | **After (`M0`)** | `DENIED` (`errno=1`, `child_pid=-1`) | Not reached | Blocked |
 
+### Automated semantic grader
+
+Work on a copy of `codelab/starter/challenge.secpol`, then grade it:
+
+```bash
+python3 codelab/grade_challenge.py codelab/starter/challenge.secpol
+python3 codelab/grade_challenge.py /path/to/my-repaired.secpol
+python3 codelab/grade_challenge.py codelab/starter/challenge_solution.secpol
+```
+
+The vulnerable starter should return exit code 1; the reference solution should return 0. A candidate is accepted only when it removes the unsafe challenge `settypeid` transitions, has zero static escalation paths, retains all three challenge types, preserves `sensor_hal_t` attachment to `/dev/sensor_hal` and its `nonroot`, `mem_phys` and `pathspace` abilities, and preserves `web_ui_t -> logger_helper_t` channel-connect functionality.
+
+The grader reports actionable reasons for rejection. This is a focused exercise rubric, not a general policy-equivalence proof, QNX compiler acceptance test, or live-runtime proof. It does not require byte identity with the reference solution.
+
 ### Hands-On Challenge
 1. Run `secpol-audit check codelab/starter/challenge.secpol` to find the indirect escalation chain.
 2. Fix `codelab/starter/challenge.secpol` and re-run `secpol-audit check` until it exits `0`.
