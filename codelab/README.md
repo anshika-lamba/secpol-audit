@@ -1,7 +1,7 @@
 # From QNX Security Policy to Runtime Proof: Locking Down and Auditing a Resource Manager
 
-**Estimated time:** 30–45 minutes  
-**Learning outcome:** Inspect and host-compile a minimal resource-manager example; use the separate QNX `kprobe`/`secpol_sentry` harness and its committed QNX 8.0 captures to study attachment decisions and PID-correlated telemetry; audit a two-hop escalation chain; and compare vulnerable and hardened policy evidence. **Important scope boundary:** this current codelab does not yet package and launch `minimal_resmgr` as a service in its QEMU image, and its fixed-policy boot uses the checked-in `fixed.secpol` fixture rather than the output of automated min-cut remediation. Those are tracked implementation gaps, not demonstrated outcomes. See [the source/evidence audit](AUDIT_BASELINE.md).
+**Estimated time:** 35–50 minutes  
+**Learning outcome:** Build and launch a real `minimal_resmgr` service in a dedicated QNX 8.0 QEMU image; prove an allowed attachment, a successful open from a separate client, and a policy-denied attachment; use the separate QNX `kprobe`/`secpol_sentry` harness and its committed captures to study PID-correlated telemetry; audit a two-hop escalation chain; and boot the remediation engine's exact generated output. **Scope boundary:** the generated-policy runtime target uses the separate `M3_2hop_escalate.secpol` fixture, not the independent `codelab/starter/vulnerable.secpol` challenge. The challenge grader is a focused static exercise rubric, not a QNX compile/runtime proof or global policy-equivalence check. See [the source/evidence audit](AUDIT_BASELINE.md).
 
 ---
 
