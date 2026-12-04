@@ -327,3 +327,37 @@ allow ui_t self:ability { nonroot settypeid:helper_t gain_priv:mem_phys,public_c
     assert "mem_phys" not in res.fixed_text.split("allow ui_t")[1]
     assert "gain_priv:public_channel" in res.fixed_text
 
+def test_remediate_prunes_gain_priv_per_concrete_type_in_shared_attribute() -> None:
+    policy_text = """
+attribute grp;
+type source_a_t, grp;
+type source_b_t, grp;
+type helper_t;
+type bad_t;
+type sink_t;
+
+allow helper_t self:ability { nonroot public_channel };
+allow source_a_t self:ability { nonroot settypeid:helper_t };
+allow grp self:ability { nonroot gain_priv:public_channel };
+allow sink_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+allow bad_t self:ability { nonroot settypeid:sink_t };
+"""
+    res = remediate_policy_text(policy_text, "shared_gain_priv.secpol")
+    assert res.before_chains == 1
+    assert res.after_chains == 0
+
+    after_policy = parse_secpol_text(res.fixed_text, "shared_gain_priv.secpol")
+    source_a = [
+        spec
+        for rule in after_policy.ability_rules
+        if any(t == "source_a_t" for src in rule.sources for t, _ in after_policy.expand_subject(src))
+        for spec in rule.abilities
+    ]
+    source_b = [
+        spec
+        for rule in after_policy.ability_rules
+        if any(t == "source_b_t" for src in rule.sources for t, _ in after_policy.expand_subject(src))
+        for spec in rule.abilities
+    ]
+    assert any(spec.name == "gain_priv" and "public_channel" in spec.args for spec in source_a)
+    assert not any(spec.name == "gain_priv" for spec in source_b)

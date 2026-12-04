@@ -617,26 +617,29 @@ def _prune_orphaned_gain_priv(
     text: str,
     policy_path: str,
 ) -> tuple[str, list[PrunedGainPriv]]:
-    """Prune `gain_priv` abilities that no longer correspond to any active transition target."""
+    """Prune gain_priv per concrete subject, splitting shared attributes when needed.
+
+    A shared attribute rule must not retain a gain_priv argument for every member
+    merely because one member can still reach a target with that ability.
+    """
     policy = parse_secpol_text(text, policy_path)
     path_res = analyze_paths(policy)
     abilities_by_type = collect_type_abilities(policy)
 
-    # Build reachability over remaining ESCALATION edges
     adj: dict[str, set[str]] = defaultdict(set)
     for edge in path_res.escalation_edges:
         if edge.src != edge.dst:
             adj[edge.src].add(edge.dst)
 
-    # Determine which ability names each type holds (excluding gain_priv itself)
     held_ability_names: dict[str, set[str]] = {}
     for tname, spec_list in abilities_by_type.items():
-        held_ability_names[tname] = {s.name for s, _ in spec_list if s.name != "gain_priv"}
-        # If target has channel connect rules, allow `channel_connect` in gain_priv
-        for crule in policy.connect_rules:
-            for src in crule.sources:
-                if any(c == tname for c, _ in policy.expand_subject(src)):
-                    held_ability_names[tname].add("channel_connect")
+        held_ability_names[tname] = {
+            spec.name for spec, _ in spec_list if spec.name != "gain_priv"
+        }
+    for crule in policy.connect_rules:
+        for src in crule.sources:
+            for tname, _ in policy.expand_subject(src):
+                held_ability_names.setdefault(tname, set()).add("channel_connect")
     for tname, attaches in collect_type_attaches(policy).items():
         if attaches:
             held_ability_names.setdefault(tname, set()).add("pathspace")
@@ -648,69 +651,61 @@ def _prune_orphaned_gain_priv(
         if not any(spec.name == "gain_priv" for spec in rule.abilities):
             continue
 
-        # Collect union of abilities held by any reachable transition target of any concrete subject in this rule
-        reachable_target_abilities: set[str] = set()
-        has_any_outgoing = False
-        for src in rule.sources:
-            for ct, _ in policy.expand_subject(src):
-                reach = _reachable_nodes(adj, ct) - {ct}
-                if reach:
-                    has_any_outgoing = True
-                    for tgt in reach:
-                        reachable_target_abilities.update(held_ability_names.get(tgt, set()))
-
-        new_specs: list[AbilitySpec] = []
+        rendered_rules: list[str] = []
         rule_changed = False
-        for spec in rule.abilities:
-            if spec.name != "gain_priv":
-                new_specs.append(spec)
-                continue
-            if not has_any_outgoing:
-                # No outgoing transitions remain -> entire gain_priv is orphaned
-                rule_changed = True
-                pruned_records.append(
-                    PrunedGainPriv(
-                        subject=",".join(rule.sources),
-                        removed_args=spec.args or ("*",),
-                        kept_args=(),
-                        location=spec.span.format_loc(),
-                    )
-                )
-                continue
-            if not spec.args:
-                new_specs.append(spec)
-                continue
-            kept = tuple(a for a in spec.args if a in reachable_target_abilities)
-            removed = tuple(a for a in spec.args if a not in reachable_target_abilities)
-            if removed:
-                rule_changed = True
-                pruned_records.append(
-                    PrunedGainPriv(
-                        subject=",".join(rule.sources),
-                        removed_args=removed,
-                        kept_args=kept,
-                        location=spec.span.format_loc(),
-                    )
-                )
-                if kept:
-                    raw_arg = ",".join(kept)
-                    new_specs.append(
-                        AbilitySpec(
-                            name=spec.name,
-                            modifiers=spec.modifiers,
-                            args=kept,
-                            raw_arg=raw_arg,
-                            span=spec.span,
-                            raw=f"{spec.name}:{raw_arg}",
+        for src in rule.sources:
+            concrete_types = [t for t, _ in policy.expand_subject(src)]
+            for concrete_type in concrete_types:
+                reachable = _reachable_nodes(adj, concrete_type) - {concrete_type}
+                reachable_abilities: set[str] = set()
+                for target in reachable:
+                    reachable_abilities.update(held_ability_names.get(target, set()))
+
+                new_specs: list[AbilitySpec] = []
+                for spec in rule.abilities:
+                    if spec.name != "gain_priv":
+                        new_specs.append(spec)
+                        continue
+
+                    if not reachable:
+                        kept: tuple[str, ...] = ()
+                        removed = spec.args or ("*",)
+                    elif not spec.args:
+                        new_specs.append(spec)
+                        continue
+                    else:
+                        kept = tuple(arg for arg in spec.args if arg in reachable_abilities)
+                        removed = tuple(arg for arg in spec.args if arg not in reachable_abilities)
+
+                    if removed:
+                        rule_changed = True
+                        pruned_records.append(
+                            PrunedGainPriv(
+                                subject=concrete_type,
+                                removed_args=removed,
+                                kept_args=kept,
+                                location=spec.span.format_loc(),
+                            )
                         )
-                    )
-            else:
-                new_specs.append(spec)
+                    if kept:
+                        raw_arg = ",".join(kept)
+                        new_specs.append(
+                            AbilitySpec(
+                                name=spec.name,
+                                modifiers=spec.modifiers,
+                                args=kept,
+                                raw_arg=raw_arg,
+                                span=spec.span,
+                                raw=f"{spec.name}:{raw_arg}",
+                            )
+                        )
+
+                if new_specs:
+                    rendered_rules.append(_render_ability_rule([concrete_type], new_specs))
 
         if rule_changed:
             start, end = _span_offsets(text, rule.span)
-            repl = _render_ability_rule(list(rule.sources), new_specs) if new_specs else ""
-            replacements.append((start, end, repl))
+            replacements.append((start, end, "\\n".join(rendered_rules)))
 
     if not replacements:
         return text, []
