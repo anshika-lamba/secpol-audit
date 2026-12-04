@@ -20,10 +20,12 @@ def verify_elf_architecture(path: Path, architecture: str) -> None:
     except OSError as exc:
         raise ValueError(f"{path}: cannot read file: {exc}") from exc
 
-    if len(header) < 20:
-        raise ValueError(f"{path}: truncated ELF header")
+    # Check the identifying bytes before header length so short, arbitrary files
+    # are classified as non-ELF rather than as truncated ELF headers.
     if header[:4] != b"\x7fELF":
         raise ValueError(f"{path}: missing ELF magic")
+    if len(header) < 20:
+        raise ValueError(f"{path}: truncated ELF header")
     if header[4] != 2:
         raise ValueError(f"{path}: expected ELFCLASS64, got EI_CLASS={header[4]}")
     if header[5] != 1:
