@@ -690,14 +690,14 @@ function renderPolicyReview(scenario) {
     </article>`;
   }).join('') : '<div class="empty-state">No static policy findings were returned for this scenario. This is not a runtime security certification.</div>';
   document.querySelectorAll('[data-review-action]').forEach(button => {
-    button.addEventListener('click', () => {
+    button.onclick = () => {
       if (button.dataset.reviewAction === 'blast') navigate('blast');
       else {
         navigate('overview');
         byId('overview-receipts')?.closest('.panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         byId('receipt-search')?.focus({ preventScroll: true });
       }
-    });
+    };
   });
 }
 
