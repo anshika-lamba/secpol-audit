@@ -7,6 +7,8 @@ from pathlib import Path
 
 from secpol_audit.checks import run_all_checks
 from secpol_audit.cli import main
+from secpol_audit.compile_wrap import CompileResult
+import secpol_audit.cli as cli_module
 from secpol_audit.parser_secpol import parse_secpol_text
 from secpol_audit.paths import analyze_paths
 import secpol_audit.remediate as remediate_module
@@ -361,3 +363,58 @@ allow bad_t self:ability { nonroot settypeid:sink_t };
     ]
     assert any(spec.name == "gain_priv" and "public_channel" in spec.args for spec in source_a)
     assert not any(spec.name == "gain_priv" for spec in source_b)
+
+
+def test_cli_fix_compile_skip_fails_closed_and_preserves_destination(
+    tmp_path: Path, capsys, monkeypatch
+) -> None:
+    source = REPO_ROOT / "examples/adas_12svc.secpol"
+    destination = tmp_path / "existing.secpol"
+    sentinel = "keep existing output untouched\n"
+    destination.write_text(sentinel, encoding="utf-8")
+    monkeypatch.setattr(
+        cli_module,
+        "run_secpolcompile",
+        lambda *args, **kwargs: CompileResult(
+            status="skipped", binary=None, returncode=None, stdout="", stderr="",
+            message="compiler unavailable",
+        ),
+    )
+
+    rc = main([
+        "fix", str(source), "--verify-compile", "--out", str(destination),
+        "--format", "json",
+    ])
+    captured = capsys.readouterr()
+    payload = json.loads(captured.out)
+    assert rc == 1
+    assert payload["compile_verification"]["status"] == "skipped"
+    assert payload["write_blocked"] is True
+    assert destination.read_text(encoding="utf-8") == sentinel
+    assert "No policy output was written" in captured.err
+
+
+def test_cli_fix_compile_pass_allows_verified_candidate_output(
+    tmp_path: Path, capsys, monkeypatch
+) -> None:
+    source = REPO_ROOT / "examples/adas_12svc.secpol"
+    destination = tmp_path / "compiled_candidate.secpol"
+    seen = {}
+
+    def fake_compile(candidate_path, **kwargs):
+        seen["candidate"] = Path(candidate_path).read_text(encoding="utf-8")
+        return CompileResult(
+            status="pass", binary="/fake/secpolcompile", returncode=0,
+            stdout="", stderr="", message="compiled", output_size=128,
+        )
+
+    monkeypatch.setattr(cli_module, "run_secpolcompile", fake_compile)
+    rc = main([
+        "fix", str(source), "--verify-compile", "--out", str(destination),
+        "--format", "json",
+    ])
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 0
+    assert payload["compile_verification"]["status"] == "pass"
+    assert destination.read_text(encoding="utf-8") == seen["candidate"]
+    assert "settypeid:can_hal_t" not in seen["candidate"]
