@@ -42,15 +42,30 @@ def _resolve_policy(root: Path, name: str) -> Path:
     return _confined(root, matches[0], f"policy {name!r}")
 
 
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject duplicate keys instead of silently accepting the last value."""
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
 def verify_manifest(
     root: Path, manifest_path: Path, *, require_capture_provenance: bool = False,
     expected_commit: str | None = None,
 ) -> list[str]:
     errors: list[str] = []
     try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        data = json.loads(
+            manifest_path.read_text(encoding="utf-8"),
+            object_pairs_hook=_unique_json_object,
+        )
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
         return [f"cannot read manifest: {exc}"]
+    if not isinstance(data, dict):
+        return ["manifest root must be a JSON object"]
 
     commit = data.get("source_commit")
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):
