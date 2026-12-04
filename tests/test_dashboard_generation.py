@@ -88,6 +88,12 @@ def test_dashboard_template_is_offline_first_and_has_all_product_views() -> None
     assert 'id="product-home-link"' in template
     assert "color-scheme: dark" in template
     assert "--canvas:#080b0e" in template
+    assert "Review queue · deterministic findings" in template
+    assert 'id="policy-review-context"' in template
+    assert "Scenario-level runtime counts are context" in template
+    assert "Inspect reachable paths" in template
+    assert "Compare capture receipts" in template
+    assert "data-review-action" in template
 
 
 def test_public_product_landing_is_separate_from_generated_workbench() -> None:
