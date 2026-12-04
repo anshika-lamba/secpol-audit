@@ -21,7 +21,6 @@ type cycle_b_t;
 allow sink_mem_t self:ability { nonroot mem_phys:0x1000-0x2000 };
 allow sink_io_t self:ability { nonroot io };
 allow shared_helper self:ability { nonroot settypeid:safe_worker_t };
-allow safe_worker_t self:ability { nonroot pathspace };
 allow ui_t self:ability { nonroot settypeid:bad_helper_t };
 allow bad_helper_t self:ability { nonroot settypeid:sink_mem_t,sink_io_t };
 allow ui_t sink_mem_t : channel connect;
