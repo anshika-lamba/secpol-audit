@@ -1,5 +1,5 @@
 name: Import verified QNX Run 46 evidence
-# Re-run trigger after manifest path normalization.
+# Re-run trigger after checksum newline correction.
 
 on:
   push:
