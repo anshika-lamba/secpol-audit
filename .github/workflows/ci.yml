@@ -24,7 +24,13 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install secpol-audit with dev and web dependencies
-        run: pip install -e ".[dev,web,mcp-test]"
+        run: pip install -e ".[dev,web,mcp-test,quality]"
+
+      - name: Enforce Ruff baseline on ELF architecture verifier
+        run: ruff check harness/verify_elf_arch.py
+
+      - name: Enforce strict mypy baseline on ELF architecture verifier
+        run: mypy harness/verify_elf_arch.py
 
       - name: Run full pytest suite
         run: pytest -v
