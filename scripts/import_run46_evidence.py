@@ -100,7 +100,7 @@ def main():
   digest=m.get("compiled_policies_sha256",{}).get(name,m.get("images_sha256",{}).get(name))
   lines.append(f"- {name}: SHA-256 {digest}")
  lines += ["","The schema-v2 manifest contains the complete hash inventory. This commit preserves the receipt, manifest, raw logs, and machine-readable completeness reports."]
- put(out,"BINARY_ARTIFACT_INDEX.md",("\\n".join(lines)+"\\n").encode())
+ put(out,"BINARY_ARTIFACT_INDEX.md",("\n".join(lines)+"\n").encode())
  readme=f"""# QNX 8.0 live evidence — Run 46
 
 - Workflow run: https://github.com/anshika-lamba/secpol-audit/actions/runs/{RUN_ID}
@@ -126,6 +126,6 @@ AArch64 evidence is not represented here: Run 46 live QEMU oracle is x86_64. AAr
  sums=[]
  for p in sorted(x for x in out.rglob("*") if x.is_file() and x.name!="SHA256SUMS.txt"):
   sums.append(f"{sha(p.read_bytes())}  {p.relative_to(out).as_posix()}")
- put(out,"SHA256SUMS.txt",("\\n".join(sums)+"\\n").encode())
+ put(out,"SHA256SUMS.txt",("\n".join(sums)+"\n").encode())
  print(f"Imported Run {RUN_ID}: {len(sums)} files; manifest logs, binary hashes, and source-policy hashes verified.")
 if __name__=="__main__": main()
