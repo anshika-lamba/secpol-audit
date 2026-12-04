@@ -345,17 +345,27 @@ html,body,.main{background:var(--canvas);color:var(--ink)}.sidebar{background:#0
 
 .policy-review-panel{margin:0 0 20px;padding:20px 22px;border:1px solid var(--line-soft);border-radius:13px;background:linear-gradient(145deg,rgba(22,33,40,.92),rgba(13,20,25,.96))}
 .policy-review-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:13px}
-.policy-review-head h2{margin:6px 0;font-size:18px;letter-spacing:-.03em}
-.policy-review-head p{max-width:720px;margin:0;color:var(--muted);font-size:11px;line-height:1.65}
+.policy-review-head h2{max-width:720px;margin:6px 0;font-size:20px;letter-spacing:-.035em;line-height:1.25}
+.policy-review-head p{max-width:760px;margin:0;color:var(--muted);font-size:11px;line-height:1.65}
+.policy-review-context{display:flex;align-items:stretch;gap:1px;margin:15px 0 12px;border:1px solid var(--line-soft);border-radius:9px;overflow:hidden;background:var(--line-soft)}
+.policy-review-context-cell{display:grid;flex:1;gap:3px;min-width:0;padding:10px 13px;background:#10181d}
+.policy-review-context-cell span{color:var(--muted);font-size:9px;text-transform:uppercase;letter-spacing:.08em}
+.policy-review-context-cell strong{font:700 20px var(--mono);color:var(--ink)}
+.policy-review-context-cell small{color:var(--dim);font-size:9px}
+.policy-review-context-alert{display:flex;align-items:center;padding:8px 12px;background:rgba(255,129,121,.08);color:#ffaaa3;font-size:10px}
 .policy-review-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.policy-review-item{min-width:0;padding:13px;border:1px solid var(--line-soft);border-radius:9px;background:rgba(255,255,255,.018)}
+.policy-review-item{min-width:0;padding:14px;border:1px solid var(--line-soft);border-radius:9px;background:rgba(255,255,255,.018)}
 .policy-review-item-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.policy-review-index{color:var(--dim);font:10px var(--mono)}
 .policy-review-item-top code{color:var(--blue);font-size:10px}
 .policy-review-location{margin-left:auto;color:var(--dim);font:9px var(--mono)}
 .policy-review-item>strong{display:block;font-size:12px;line-height:1.55}
 .policy-review-item p{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.6}
-.policy-review-foot{margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft);color:var(--dim);font-size:10px}
-@media(max-width:760px){.policy-review-items{grid-template-columns:1fr}.policy-review-head{display:block}.policy-review-head>.status-tag{display:inline-flex;margin-top:10px}}
+.policy-review-item-actions,.policy-review-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.policy-review-actions{margin-top:0}
+.policy-review-item-actions .btn,.policy-review-actions .btn{padding:6px 9px;font-size:9px}
+.policy-review-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line-soft);color:var(--dim);font-size:10px;line-height:1.6}
+@media(max-width:760px){.policy-review-items{grid-template-columns:1fr}.policy-review-head{display:block}.policy-review-head>.status-tag{display:inline-flex;margin-top:10px}.policy-review-context{flex-wrap:wrap}.policy-review-context-cell{flex:1 1 30%;padding:9px}.policy-review-foot{display:block}.policy-review-actions{margin-top:9px}}
 
 </style>
 </head>
@@ -419,14 +429,15 @@ html,body,.main{background:var(--canvas);color:var(--ink)}.sidebar{background:#0
         <section class="policy-review-panel" aria-labelledby="policy-review-title">
           <div class="policy-review-head">
             <div>
-              <div class="panel-kicker">Deterministic policy review</div>
-              <h2 id="policy-review-title">What should an engineer review first?</h2>
-              <p>Findings come from the policy analyzer. The review assistant explains the recorded rule and suggested action; it does not invent findings or edit the policy.</p>
+              <div class="panel-kicker">Review queue · deterministic findings</div>
+              <h2 id="policy-review-title">Start with the policy findings. Follow the evidence separately.</h2>
+              <p>Each item below is emitted by the static policy analyzer. Use the actions to inspect the reachable-path model or the selected capture receipts; scenario-level runtime counts are context, not proof that a particular finding executed.</p>
             </div>
-            <span class="status-tag info">FACT-GROUNDED</span>
+            <span class="status-tag info">STATIC ANALYSIS</span>
           </div>
+          <div id="policy-review-context" class="policy-review-context" aria-live="polite"></div>
           <div id="policy-review-items" class="policy-review-items" aria-live="polite"></div>
-          <div class="policy-review-foot">For longer explanations, run <code>secpol-audit explain POLICY --ifs IMAGE</code>. Optional model output is validated against analyzer facts and falls back to deterministic explanations.</div>
+          <div class="policy-review-foot"><span>Read the source location and suggested action first. Then compare the policy model with syscall and kernel receipts—these are distinct evidence layers.</span><span class="policy-review-actions"><button class="btn btn-quiet" type="button" data-review-action="blast">Inspect path model</button><button class="btn btn-quiet" type="button" data-review-action="receipts">Inspect capture receipts</button></span></div>
         </section>
         <div class="run-strip">
           <div class="run-leading"><span class="status-dot"></span><div><strong>Evidence bundle indexed</strong><span id="capture-date">Capture timestamp unavailable</span></div></div>
@@ -652,17 +663,42 @@ function renderEvidenceLayers(scenario, originDetails) {
 
 function renderPolicyReview(scenario) {
   const findings = (scenario.policy_analysis || {}).findings || [];
+  const originName = scenario.selected_origin || 'ivi_ui_t';
+  const origin = (scenario.origins || {})[originName] || Object.values(scenario.origins || {})[0] || {};
+  const receipts = origin.receipts || [];
+  const correlated = receipts.filter(r => r.evidence_state === 'OBSERVED_AND_CORRELATED').length;
+  const staticOnly = receipts.filter(r => r.evidence_state === 'STATIC_ONLY').length;
+  const mismatches = receipts.filter(r => !!r.mismatch).length;
+  const context = [
+    ['Static findings', findings.length, 'from this policy snapshot'],
+    ['Correlated receipts', correlated, 'in the selected capture'],
+    ['Static-only receipts', staticOnly, 'not runtime-confirmed']
+  ];
+  byId('policy-review-context').innerHTML = context.map(([label,value,note]) =>
+    `<div class="policy-review-context-cell"><span>${esc(label)}</span><strong>${esc(value)}</strong><small>${esc(note)}</small></div>`
+  ).join('') + (mismatches ? `<div class="policy-review-context-alert">${esc(mismatches)} probe / kernel mismatch(es) in this scenario</div>` : '');
   const items = findings.slice(0, 5);
-  byId('policy-review-items').innerHTML = items.length ? items.map(finding => {
+  byId('policy-review-items').innerHTML = items.length ? items.map((finding, index) => {
     const severity = String(finding.severity || 'review').toUpperCase();
     const kind = severity === 'CRITICAL' || severity === 'ERROR' ? 'danger' : 'warn';
     const location = finding.location ? `${finding.location.file || 'policy'}:${finding.location.line ?? '—'}` : 'Location unavailable';
     return `<article class="policy-review-item">
-      <div class="policy-review-item-top"><span class="status-tag ${kind}">${esc(severity)}</span><code>${esc(finding.rule_id || 'POLICY_FINDING')}</code><span class="policy-review-location">${esc(location)}</span></div>
+      <div class="policy-review-item-top"><span class="policy-review-index">0${index + 1}</span><span class="status-tag ${kind}">${esc(severity)}</span><code>${esc(finding.rule_id || 'POLICY_FINDING')}</code><span class="policy-review-location">${esc(location)}</span></div>
       <strong>${esc(finding.message || 'No diagnostic message returned.')}</strong>
       <p>${esc(finding.remediation || 'Inspect the source declaration and its effect on the reachable privilege graph.')}</p>
+      <div class="policy-review-item-actions"><button class="btn btn-quiet" type="button" data-review-action="blast">Inspect reachable paths</button><button class="btn btn-quiet" type="button" data-review-action="receipts">Compare capture receipts</button></div>
     </article>`;
   }).join('') : '<div class="empty-state">No static policy findings were returned for this scenario. This is not a runtime security certification.</div>';
+  document.querySelectorAll('[data-review-action]').forEach(button => {
+    button.onclick = () => {
+      if (button.dataset.reviewAction === 'blast') navigate('blast');
+      else {
+        navigate('overview');
+        byId('overview-receipts')?.closest('.panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        byId('receipt-search')?.focus({ preventScroll: true });
+      }
+    };
+  });
 }
 
 function renderMetrics(scenario) {
