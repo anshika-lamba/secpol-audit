@@ -29,8 +29,9 @@ def read(root, artifact, rel):
 def put(out, rel, data):
  p=out/rel; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(data)
 def find_member(root, basename):
+ leaf=Path(basename).name
  hits=[]
- for artifact in ARTIFACTS.values(): hits.extend((root/artifact).rglob(basename))
+ for artifact in ARTIFACTS.values(): hits.extend((root/artifact).rglob(leaf))
  if not hits: raise SystemExit(f"missing artifact member {basename}")
  payloads=[p.read_bytes() for p in hits]
  digests={sha(data) for data in payloads}
