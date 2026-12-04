@@ -127,37 +127,49 @@ Explore the [Policy Assurance Workbench](../docs/workbench.html) and the [standa
 
 ---
 
-## Step 6 — Remediate (checked-in fixture path; not automated min-cut output)
+## Step 6 — Generate, Compile, Boot & Verify the Engine's Exact Output
 
-This existing path compiles the hand-authored `codelab/starter/fixed.secpol` fixture. It is useful for learning the intended hardened state, but it does **not** demonstrate the output of `secpol-audit fix`. The repository's automated weighted minimum-cut remediation is host-tested separately; CI exercises it with `secpol-audit fix ... --out ...`. To inspect that functionality on the vulnerable starter policy, run:
+The focused runtime target uses `qnx_demo/mutants/M3_2hop_escalate.secpol` as its source. This is intentional: it is the same policy used by the `M3_engine_fixed` boot recipe and verifier. Do not generate a policy from `codelab/starter/vulnerable.secpol` and then claim the unrelated QEMU image tested it.
 
-```bash
-secpol-audit fix codelab/starter/vulnerable.secpol \
-  --out /tmp/vulnerable.fixed.generated.secpol --patch
-secpol-audit check /tmp/vulnerable.fixed.generated.secpol
-```
-
-Review the generated diff and static result. Do not claim this generated policy has been compiled or booted until you perform the QNX build and QEMU validation yourself. The checked-in fixture path below remains a separate historical demonstration. The starter fixed policy intentionally includes support types and permissions for the existing blast IFS while omitting the unsafe `ivi_ui_t -> diag_helper_t` transition.
-
-From the repository root, after sourcing QNX SDP 8.0:
+### Host-only generation and static check
 
 ```bash
-make -C qnx_demo blast-binaries
-cd qnx_demo
-secpolcompile -o build/codelab_fixed.secpol.bin ../codelab/starter/fixed.secpol
-sed -e 's|@SECPOL_BIN@|build/codelab_fixed.secpol.bin|g' -e 's|@MUTANT_NAME@|codelab_fixed|g' build_blast.ifs.in > build/codelab_fixed.build
-mkifs build/codelab_fixed.build build/codelab_fixed.ifs
-cd ..
-bash harness/run_qemu.sh qnx_demo/build/codelab_fixed.ifs qnx_demo/build/codelab_fixed.log 60
-secpol-audit blast codelab/starter/fixed.secpol \
-  --ifs qnx_demo/build/codelab_fixed.build \
-  --log qnx_demo/build/codelab_fixed.log \
-  --expected-probes-file qnx_demo/blast_expected_probes.json
+secpol-audit fix qnx_demo/mutants/M3_2hop_escalate.secpol \
+  --out /tmp/M3_engine_fixed.preview.secpol --patch
+secpol-audit check /tmp/M3_engine_fixed.preview.secpol
 ```
 
-The audit command should report no M3-style escalation. `COMPLETE` requires the active nonzero `SECPOLEV_POLICY_ID`, the final post-marker stats record, PID-correlated witnesses for every scheduled probe, and exact equality between the parsed IFS schedule and the expected-probes manifest. A capture missing any of those remains `PARTIAL` by design.
+This produces a preview and checks the static graph. It is not target evidence.
 
----
+### Live QNX 8.0 QEMU x86_64 TCG validation
+
+With QNX SDP 8.0 and QEMU configured:
+
+```bash
+source ~/qnx800/qnxsdp-env.sh
+make qemu-m3-engine-fixed
+```
+
+The target in `qnx_demo/Makefile` performs the complete chain:
+
+1. Runs `secpol-audit fix` against `M3_2hop_escalate.secpol` to create `build/M3_engine_fixed.secpol`.
+2. Compiles that exact generated file with `secpolcompile`.
+3. Builds an IFS that embeds the resulting compiled policy.
+4. Boots the image under QEMU x86_64 TCG.
+5. Runs `harness/verify_engine_fix.py` against the generated policy and fresh serial log.
+
+The verifier fails closed unless the booted policy is byte-identical to a fresh remediation-engine output, has zero static escalation paths, and the live log shows direct access denied, hop 1 permitted, hop 2 denied with `EPERM`, and the hop-2 attempt tied to the hop-1 child PID.
+
+Inspect the resulting artifacts and hashes:
+
+```bash
+sha256sum qnx_demo/build/M3_engine_fixed.secpol \
+  qnx_demo/build/M3_engine_fixed.secpol.bin \
+  qnx_demo/build/M3_engine_fixed.ifs \
+  evidence/qemu_logs/M3_engine_fixed.log
+```
+
+The generated-policy QEMU capture is separate from the historical `M0`/ADAS fixture replay. Do not substitute `codelab/starter/fixed.secpol` or `qnx_demo/mutants/M3_fixed.secpol`: those are hand-authored policies, not the remediation engine output. The QNX workflow also creates a signed build-provenance attestation for the generated policy, compiled binary, IFS and log. See [Remediation-engine QNX evidence](../docs/ENGINE_FIX_EVIDENCE.md).
 
 ## Step 7 — Verify & Hands-On Challenge (committed historical evidence)
 
