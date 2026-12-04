@@ -260,12 +260,12 @@ class PolicyIR:
                 elif src in self.attributes:
                     active.update(self.types_for_attribute(src))
 
-        for rule in self.ability_rules:
-            add_sources(rule.sources)
-        for rule in self.connect_rules:
-            add_sources(rule.sources)
-        for rule in self.class_rules:
-            add_sources(rule.sources)
+        for ability_rule in self.ability_rules:
+            add_sources(ability_rule.sources)
+        for connect_rule in self.connect_rules:
+            add_sources(connect_rule.sources)
+        for class_rule in self.class_rules:
+            add_sources(class_rule.sources)
         return active
 
     def expand_subject(self, name: str, *, allow_default_rules: bool = True) -> list[tuple[str, str | None]]:
