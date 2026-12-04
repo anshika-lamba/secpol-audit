@@ -315,7 +315,7 @@ def render_blast_html(
     color: #F8FAFC;
   }}
 
-  /* Concentric SVG Radar */
+  /* Hop-by-hop attack-path map */
   .radar-wrap {{
     position: relative;
     padding: 12px;
@@ -323,15 +323,26 @@ def render_blast_html(
     align-items: center;
     justify-content: center;
     min-height: 520px;
-    background: radial-gradient(circle at center, #0D1526 0%, #090D16 74%);
+    overflow-x: auto;
+    background: linear-gradient(180deg, #0D1526 0%, #090D16 100%);
   }}
   #blast-svg {{
     width: 100%;
-    max-width: 720px;
+    min-width: 760px;
+    max-width: 1100px;
     height: auto;
     display: block;
     user-select: none;
   }}
+  .hop-lane {{
+    fill: rgba(148,163,184,.025);
+    stroke: rgba(148,163,184,.10);
+    stroke-width: 1;
+  }}
+  .hop-lane-0 {{ fill: rgba(245,158,11,.055); stroke: rgba(245,158,11,.20); }}
+  .hop-lane-3 {{ fill: rgba(244,63,94,.035); stroke: rgba(244,63,94,.16); stroke-dasharray: 5 5; }}
+  .hop-heading {{ fill: #CBD5E1; font: 700 10px var(--mono); letter-spacing: .08em; }}
+  .hop-count {{ fill: #64748B; font: 9px var(--mono); }}
   .radar-ring {{
     fill: none;
     stroke: var(--grid);
@@ -708,7 +719,7 @@ def render_blast_html(
         </div>
       </div>
       <div class="radar-wrap">
-        <svg id="blast-svg" viewBox="0 0 720 560" role="img" aria-label="Concentric Blast Radius Diagram"></svg>
+        <svg id="blast-svg" viewBox="0 0 1100 620" role="img" aria-label="Hop-by-hop blast radius diagram"></svg>
       </div>
       <div class="legend-bar">
         <span class="legend-item"><span class="swatch-line" style="background:#F43F5E;"></span>Escalation (settypeid / derive_type)</span>
@@ -909,38 +920,31 @@ function renderRadar() {{
     return;
   }}
 
-  const cx = 360, cy = 285;
-  const radii = {{ 0: 0, 1: 105, 2: 185, 3: 255 }};
-  const captions = [
-    [1, "RING 1 \u00b7 DIRECT IPC / PATHS"],
-    [2, "RING 2 \u00b7 HOP-1 SETTYPEID"],
-    [3, "RING 3 \u00b7 HOP-2+ PRIVILEGED SINKS"],
-  ];
-
-  // Position nodes deterministically on their assigned ring
-  const byRing = {{ 0: [], 1: [], 2: [], 3: [] }};
-  for (const n of view.nodes) {{
-    (byRing[n.ring] || byRing[3]).push(n);
-  }}
+  // A left-to-right hop layout makes the attack path readable as a sequence.
+  // The graph remains a view of the captured policy/evidence model, not a live kernel graph.
+  const width = 1100, height = 620;
+  const laneX = [125, 405, 685, 965];
+  const top = 112, bottom = 540;
+  const byHop = {{ 0: [], 1: [], 2: [], 3: [] }};
+  const hopOf = (node) => Math.max(0, Math.min(3, Number(node.hop ?? node.ring ?? 0) || 0));
+  for (const node of view.nodes) byHop[hopOf(node)].push(node);
 
   const pos = {{}};
-  pos[view.origin] = {{ x: cx, y: cy }};
-  for (const r of [1, 2, 3]) {{
-    const list = byRing[r];
-    const rad = radii[r];
-    const count = list.length;
-    list.forEach((n, idx) => {{
-      const baseAngle = r === 1 ? -Math.PI * 0.78 : (r === 2 ? -Math.PI * 0.15 : Math.PI * 0.12);
-      const step = count > 0 ? (2 * Math.PI) / count : 0;
-      const angle = baseAngle + idx * step;
-      pos[n.name] = {{
-        x: Math.round(cx + rad * Math.cos(angle)),
-        y: Math.round(cy + rad * Math.sin(angle)),
-      }};
+  const originName = view.origin;
+  pos[originName] = {{ x: laneX[0], y: 320 }};
+  for (const hop of [1, 2, 3]) {{
+    const nodes = byHop[hop];
+    nodes.forEach((node, index) => {{
+      const y = nodes.length === 1
+        ? (top + bottom) / 2
+        : top + index * ((bottom - top) / (nodes.length - 1));
+      pos[node.name] = {{ x: laneX[hop], y: Math.round(y) }};
     }});
   }}
 
-  let htmlParts = [];
+  const selected = view.receipts.find((rec) => rec.receipt_id === selectedReceiptId);
+  const selectedTarget = selected ? (selected.resolved_target_type || selected.target) : null;
+  const htmlParts = [];
   htmlParts.push(`
     <defs>
       <marker id="arrow-esc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -952,59 +956,60 @@ function renderRadar() {{
     </defs>
   `);
 
-  // Subtle crosshairs + concentric rings
-  htmlParts.push(`<line x1="${{cx}}" y1="20" x2="${{cx}}" y2="550" stroke="#131C2E" stroke-width="1" />`);
-  htmlParts.push(`<line x1="60" y1="${{cy}}" x2="660" y2="${{cy}}" stroke="#131C2E" stroke-width="1" />`);
-
-  for (const [r, label] of captions) {{
-    const rad = radii[r];
-    const cls = r === 3 ? "radar-ring radar-ring-sink" : "radar-ring";
-    htmlParts.push(`<circle cx="${{cx}}" cy="${{cy}}" r="${{rad}}" class="${{cls}}" />`);
-    htmlParts.push(`<text x="${{cx}}" y="${{cy - rad - 6}}" text-anchor="middle" class="ring-caption">${{label}}</text>`);
+  const laneNames = ["COMPROMISED ORIGIN", "1 HOP AWAY", "2 HOPS AWAY", "3+ HOPS / SINKS"];
+  for (let hop = 0; hop < 4; hop++) {{
+    htmlParts.push(`<rect x="${{laneX[hop] - 112}}" y="54" width="224" height="520" rx="12" class="hop-lane hop-lane-${{hop}}" />`);
+    htmlParts.push(`<text x="${{laneX[hop]}}" y="32" text-anchor="middle" class="hop-heading">${{laneNames[hop]}}</text>`);
+    htmlParts.push(`<text x="${{laneX[hop]}}" y="47" text-anchor="middle" class="hop-count">${{byHop[hop].length}} type${{byHop[hop].length === 1 ? "" : "s"}}</text>`);
   }}
 
-  // Draw edges between positioned nodes
+  // Draw policy relationships first so the type nodes remain legible.
   for (const rec of view.receipts) {{
-    const srcPt = pos[rec.origin];
-    const dstName = rec.resolved_target_type || rec.target;
-    const dstPt = pos[dstName];
-    if (!srcPt || !dstPt || rec.origin === dstName) continue;
-    const isEsc = rec.edge_kind === "ESCALATION";
-    const dx = dstPt.x - srcPt.x;
-    const dy = dstPt.y - srcPt.y;
+    const source = pos[rec.origin];
+    const targetName = rec.resolved_target_type || rec.target;
+    const target = pos[targetName];
+    if (!source || !target || rec.origin === targetName) continue;
+    const escalation = rec.edge_kind === "ESCALATION";
+    const dx = target.x - source.x;
+    const dy = target.y - source.y;
     const dist = Math.hypot(dx, dy) || 1;
     const ux = dx / dist, uy = dy / dist;
-    const sx = srcPt.x + ux * 28, sy = srcPt.y + uy * 18;
-    const ex = dstPt.x - ux * 42, ey = dstPt.y - uy * 20;
-    const mx = (sx + ex) / 2 - uy * (isEsc ? 16 : -22);
-    const my = (sy + ey) / 2 + ux * (isEsc ? 16 : -22);
-    const sel = rec.receipt_id === selectedReceiptId ? " selected" : "";
-    const cls = (isEsc ? "edge-path edge-escalation" : "edge-path edge-review") + sel;
-    const marker = isEsc ? "url(#arrow-esc)" : "url(#arrow-rev)";
+    const sx = source.x + ux * 76, sy = source.y + uy * 20;
+    const ex = target.x - ux * 82, ey = target.y - uy * 20;
+    const bend = Math.max(26, Math.abs(dy) * 0.22) * (dy < 0 ? -1 : 1);
+    const mx = (sx + ex) / 2;
+    const my = (sy + ey) / 2 - bend;
+    const isSelected = rec.receipt_id === selectedReceiptId;
+    const cls = (escalation ? "edge-path edge-escalation" : "edge-path edge-review") + (isSelected ? " selected" : "");
+    const marker = escalation ? "url(#arrow-esc)" : "url(#arrow-rev)";
     htmlParts.push(
       `<path d="M ${{sx.toFixed(1)}} ${{sy.toFixed(1)}} Q ${{mx.toFixed(1)}} ${{my.toFixed(1)}} ${{ex.toFixed(1)}} ${{ey.toFixed(1)}}" ` +
-      `class="${{cls}}" marker-end="${{marker}}" data-receipt="${{escapeHtml(rec.receipt_id)}}" role="button" tabindex="0" aria-label="Inspect ${{escapeHtml(rec.edge_kind)}} edge ${{escapeHtml(rec.origin)}} to ${{escapeHtml(dstName)}}" />`
+      `class="${{cls}}" marker-end="${{marker}}" data-receipt="${{escapeHtml(rec.receipt_id)}}" role="button" tabindex="0" aria-label="Inspect ${{escapeHtml(rec.edge_kind)}} edge ${{escapeHtml(rec.origin)}} to ${{escapeHtml(targetName)}}" />`
     );
   }}
 
-  // Draw node pills
-  for (const n of view.nodes) {{
-    const pt = pos[n.name];
-    if (!pt) continue;
-    const w = Math.max(108, n.name.length * 7.4 + 26);
-    const h = 34;
-    const rx = pt.x - w / 2;
-    const ry = pt.y - h / 2;
-    const sub = n.ring === 0 ? "RING 0 \u00b7 ORIGIN" : (n.is_sink ? `RING ${{n.ring}} \u00b7 SINK` : `RING ${{n.ring}} \u00b7 ${{n.reach_mechanism}}`);
+  for (const node of view.nodes) {{
+    const point = pos[node.name];
+    if (!point) continue;
+    const w = Math.min(205, Math.max(142, node.name.length * 7.3 + 30));
+    const h = 48;
+    const x = point.x - w / 2;
+    const y = point.y - h / 2;
+    const selectedNode = node.name === originName || node.name === selectedTarget || (selected && node.name === selected.origin);
+    const sub = node.ring === 0 ? "COMPROMISED ORIGIN" : (node.is_sink ? "PRIVILEGED SINK" : (node.reach_mechanism || `RING ${{node.ring}}`));
+    const cls = `node-group node-ring-${{node.ring}}` + (selectedNode ? " selected" : "");
     htmlParts.push(
-      `<g class="node-group node-ring-${{n.ring}}" data-node="${{escapeHtml(n.name)}}" role="button" tabindex="0" aria-label="Inspect type ${{escapeHtml(n.name)}}, ring ${{n.ring}}">` +
-      `<rect x="${{rx.toFixed(1)}}" y="${{ry.toFixed(1)}}" width="${{w.toFixed(1)}}" height="${{h}}" rx="7" class="node-pill" />` +
-      `<text x="${{pt.x}}" y="${{pt.y - 2}}" text-anchor="middle" class="node-label">${{escapeHtml(n.name)}}</text>` +
-      `<text x="${{pt.x}}" y="${{pt.y + 11}}" text-anchor="middle" class="node-sub">${{escapeHtml(sub)}}</text>` +
+      `<g class="${{cls}}" data-node="${{escapeHtml(node.name)}}" role="button" tabindex="0" aria-label="Inspect type ${{escapeHtml(node.name)}}, hop ${{node.hop}}" >` +
+      `<title>${{escapeHtml(node.name)}} · ${{escapeHtml(sub)}}</title>` +
+      `<rect x="${{x.toFixed(1)}}" y="${{y.toFixed(1)}}" width="${{w.toFixed(1)}}" height="${{h}}" rx="9" class="node-pill" />` +
+      `<text x="${{point.x}}" y="${{point.y - 4}}" text-anchor="middle" class="node-label">${{escapeHtml(node.name)}}</text>` +
+      `<text x="${{point.x}}" y="${{point.y + 14}}" text-anchor="middle" class="node-sub">${{escapeHtml(sub)}}</text>` +
       `</g>`
     );
   }}
 
+  svg.setAttribute("viewBox", `0 0 ${{width}} ${{height}}`);
+  svg.setAttribute("aria-label", `Hop-by-hop blast radius for compromised process type ${{originName}}`);
   svg.innerHTML = htmlParts.join("");
 
   svg.addEventListener("keydown", (event) => {{
@@ -1014,30 +1019,30 @@ function renderRadar() {{
     }}
   }});
 
-  svg.querySelectorAll(".edge-path").forEach((el) => {{
-    el.addEventListener("click", () => {{
-      const rid = el.getAttribute("data-receipt");
-      const rec = view.receipts.find((r) => r.receipt_id === rid);
-      if (rec) {{
-        selectedReceiptId = rec.receipt_id;
-        showReceipt(rec);
+  svg.querySelectorAll(".edge-path").forEach((element) => {{
+    element.addEventListener("click", () => {{
+      const receiptId = element.getAttribute("data-receipt");
+      const receipt = view.receipts.find((item) => item.receipt_id === receiptId);
+      if (receipt) {{
+        selectedReceiptId = receipt.receipt_id;
+        showReceipt(receipt);
         renderRadar();
       }}
     }});
   }});
 
-  svg.querySelectorAll(".node-group").forEach((el) => {{
-    el.addEventListener("click", () => {{
-      const name = el.getAttribute("data-node");
-      const match = view.receipts.find((r) => (r.resolved_target_type || r.target) === name) ||
-                    view.receipts.find((r) => r.origin === name);
+  svg.querySelectorAll(".node-group").forEach((element) => {{
+    element.addEventListener("click", () => {{
+      const name = element.getAttribute("data-node");
+      const match = view.receipts.find((receipt) => (receipt.resolved_target_type || receipt.target) === name) ||
+                    view.receipts.find((receipt) => receipt.origin === name);
       if (match) {{
         selectedReceiptId = match.receipt_id;
         showReceipt(match);
         renderRadar();
       }} else {{
-        const nodeObj = view.nodes.find((n) => n.name === name);
-        if (nodeObj) showNodeSummary(nodeObj);
+        const node = view.nodes.find((item) => item.name === name);
+        if (node) showNodeSummary(node);
       }}
     }});
   }});
