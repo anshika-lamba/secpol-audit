@@ -250,14 +250,22 @@ class PolicyIR:
     def types_with_allow_rules(self) -> set[str]:
         """Types that have at least one explicit `allow` rule (directly or via attribute)."""
         active: set[str] = set()
-        for rule in (*self.ability_rules, *self.connect_rules, *self.class_rules):
-            for src in rule.sources:
+
+        def add_sources(sources: tuple[str, ...]) -> None:
+            for src in sources:
                 if src == "default_rules":
                     continue
                 if src in self.types:
                     active.add(src)
                 elif src in self.attributes:
                     active.update(self.types_for_attribute(src))
+
+        for rule in self.ability_rules:
+            add_sources(rule.sources)
+        for rule in self.connect_rules:
+            add_sources(rule.sources)
+        for rule in self.class_rules:
+            add_sources(rule.sources)
         return active
 
     def expand_subject(self, name: str, *, allow_default_rules: bool = True) -> list[tuple[str, str | None]]:
