@@ -18,8 +18,14 @@ ARTIFACTS = {
 def sha(data): return hashlib.sha256(data).hexdigest()
 def read(root, artifact, rel):
  p=root/artifact/rel
- if not p.is_file(): raise SystemExit(f"missing artifact member: {artifact}/{rel}")
- return p.read_bytes()
+ if p.is_file(): return p.read_bytes()
+ # download-artifact may flatten a single-file artifact; recover by exact basename.
+ hits=list(root.rglob(Path(rel).name))
+ if len(hits)==1: return hits[0].read_bytes()
+ if hits:
+  payloads=[x.read_bytes() for x in hits]
+  if len({sha(x) for x in payloads})==1: return payloads[0]
+ raise SystemExit(f"missing or ambiguous artifact member: {artifact}/{rel}; candidates={hits}")
 def put(out, rel, data):
  p=out/rel; p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(data)
 def find_member(root, basename):
