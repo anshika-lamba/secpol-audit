@@ -5,15 +5,15 @@ MKIFS         ?= mkifs
 BUILD_DIR     := build
 
 .PHONY: all clean resmgr-demo-image
-all: minimal_resmgr vulnerable.secpol.bin fixed.secpol.bin
+all: $(BUILD_DIR)/minimal_resmgr vulnerable.secpol.bin fixed.secpol.bin
 
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-minimal_resmgr: minimal_resmgr.c
+$(BUILD_DIR)/minimal_resmgr: minimal_resmgr.c | $(BUILD_DIR)
 	$(CC) $(FLAGS) -o $@ $< -lsecpol
 
-resmgr_client: resmgr_client.c
+$(BUILD_DIR)/resmgr_client: resmgr_client.c | $(BUILD_DIR)
 	$(CC) $(FLAGS) -o $@ $<
 
 vulnerable.secpol.bin: vulnerable.secpol
@@ -25,7 +25,7 @@ fixed.secpol.bin: fixed.secpol
 $(BUILD_DIR)/resmgr_demo.secpol.bin: resmgr_demo.secpol | $(BUILD_DIR)
 	$(SECPOLCOMPILE) -o $@ $<
 
-$(BUILD_DIR)/resmgr_demo.ifs: resmgr_demo.ifs.in $(BUILD_DIR)/resmgr_demo.secpol.bin minimal_resmgr resmgr_client
+$(BUILD_DIR)/resmgr_demo.ifs: resmgr_demo.ifs.in $(BUILD_DIR)/resmgr_demo.secpol.bin $(BUILD_DIR)/minimal_resmgr $(BUILD_DIR)/resmgr_client
 	$(MKIFS) $< $@
 
 resmgr-demo-image: $(BUILD_DIR)/resmgr_demo.ifs
