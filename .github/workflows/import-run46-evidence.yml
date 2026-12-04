@@ -1,4 +1,5 @@
 name: Import verified QNX Run 46 evidence
+# Re-run trigger after importer accepted byte-identical duplicate artifacts.
 
 on:
   push:
