@@ -126,7 +126,7 @@ const STEPS = [
     what: "Build and boot a dedicated IFS that launches minimal_resmgr as a persistent QNX service. A separate codelab_probe_t process opens its allowed pathname; a second resource-manager type attempts a distinct pathname without allow_attach.",
     why: "This closes the gap between compiling a sample and exercising secpol_resmgr_attach() under a pushed QNX security policy. The later kprobe harness remains a separate experiment.",
     cmd: "source ~/qnx800/qnxsdp-env.sh\nmake qemu-codelab-resmgr\n# Host-only stub check (not target evidence):\ngcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/minimal_resmgr && /tmp/minimal_resmgr",
-    expected: "ATTACH=ALLOW path=/dev/codelab_allow ...\nCLIENT_OPEN=ALLOW path=/dev/codelab_allow ...\nATTACH=DENIED path=/dev/codelab_deny ... errno=13 (EACCES)\nCODELAB_RESMGR: PASS",
+    expected: "ATTACH=ALLOW path=/dev/codelab_allow ...\nCLIENT_OPEN=ALLOW path=/dev/codelab_allow ...\nATTACH=DENIED path=/dev/codelab_deny ... errno=13 (...)\nCODELAB_RESMGR: PASS",
     proves: "The verifier requires an actual allowed attachment, a successful open by a separate process, and a denied attachment with EACCES. The QNX workflow executes this same live QEMU target. Host stub output is not target evidence.",
     quiz: {
       q: "Which QNX 8.0 API enforces allow_attach when registering a device path?",
