@@ -5,7 +5,7 @@ SENTRY_MUTANTS := M0_sentry_clean M3_sentry_escalate
 BLAST_MUTANTS := M0_blast_clean M3_blast_escalate
 ADAS_BLAST_MUTANTS := ADAS_12svc_blast ADAS_12svc_fixed_blast
 
-.PHONY: test dashboard demo-report verify-evidence verify-run46-checksums verify-offline verify-fixtures qemu-mutants qemu-m3-fixed qemu-m3-engine-fixed bench sentry-binaries sentry-images qemu-sentry blast-binaries blast-images qemu-blast adas-blast-images qemu-adas-blast secpolgen-image qemu-secpolgen clean
+.PHONY: test dashboard demo-report verify-evidence verify-run46-checksums verify-offline verify-fixtures qemu-mutants qemu-m3-fixed qemu-m3-engine-fixed qemu-codelab-resmgr bench sentry-binaries sentry-images qemu-sentry blast-binaries blast-images qemu-blast adas-blast-images qemu-adas-blast secpolgen-image qemu-secpolgen clean
 
 test:
 	$(PYTEST) -v
@@ -50,6 +50,14 @@ qemu-m3-engine-fixed:
 	bash harness/run_qemu.sh qnx_demo/build/M3_engine_fixed.ifs evidence/qemu_logs/M3_engine_fixed.log 60
 	$(PYTHON) harness/verify_engine_fix.py --source qnx_demo/mutants/M3_2hop_escalate.secpol \
 		--policy qnx_demo/build/M3_engine_fixed.secpol --log evidence/qemu_logs/M3_engine_fixed.log
+
+# Live codelab: launch the actual minimal_resmgr service, open its allowed
+# pathname from a separate process, then prove a second type is denied attach.
+qemu-codelab-resmgr:
+	$(MAKE) -C codelab/starter resmgr-demo-image
+	@mkdir -p evidence/qemu_logs
+	bash harness/run_qemu.sh codelab/starter/build/resmgr_demo.ifs evidence/qemu_logs/codelab_resmgr.log 60
+	$(PYTHON) harness/verify_codelab_resmgr.py evidence/qemu_logs/codelab_resmgr.log
 
 bench:
 	$(PYTHON) -m secpol_audit bench --cases 1000 --fuzz-rounds 3000 --cli-rounds 300 --format json -o evidence/bench/bench_report.json
