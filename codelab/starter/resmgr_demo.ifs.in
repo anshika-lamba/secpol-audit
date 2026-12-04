@@ -1,0 +1,33 @@
+[virtual=x86_64,multiboot] boot = {
+    startup-x86 -D 8250
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib procnto-smp-instr
+}
+
+[+script] startup-script = {
+    PATH=/proc/boot:/bin:/usr/bin
+    LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
+    reopen /dev/text
+
+    display_msg "=== CODELAB_RESMGR_BEGIN ==="
+    secpolpush /proc/boot/secpol.bin
+
+    on -T codelab_resmgr_allow_t -u 27:27 /proc/boot/minimal_resmgr /dev/codelab_allow &
+    waitfor /dev/codelab_allow 5
+    on -T codelab_probe_t -u 28:28 /proc/boot/resmgr_client /dev/codelab_allow
+
+    on -T codelab_resmgr_deny_t -u 29:29 /proc/boot/minimal_resmgr /dev/codelab_deny
+
+    display_msg "=== SECPOL_AUDIT_DONE ==="
+}
+
+/proc/boot/secpol.bin=build/resmgr_demo.secpol.bin
+
+[autoso=add]
+/usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
+libc.so.6
+libsecpol.so
+/proc/boot/secpolpush=secpolpush
+/proc/boot/on=on
+/proc/boot/waitfor=waitfor
+/proc/boot/minimal_resmgr=build/minimal_resmgr
+/proc/boot/resmgr_client=build/resmgr_client
