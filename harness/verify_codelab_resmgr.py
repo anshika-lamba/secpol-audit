@@ -35,10 +35,12 @@ def verify(text: str) -> list[str]:
         else:
             matches.append((label, found[0].start()))
 
+    start = text.find("=== CODELAB_RESMGR_BEGIN ===")
+    done = text.find("=== SECPOL_AUDIT_DONE ===")
     if len(matches) == 3 and not (
-        matches[0][1] < matches[1][1] < matches[2][1]
+        start < matches[0][1] < matches[1][1] < matches[2][1] < done
     ):
-        failures.append("expected allowed attach, successful client open, then denied attach")
+        failures.append("expected start, allowed attach, successful client open, denied attach, then completion")
 
     if "ATTACH=ALLOW path=/dev/codelab_deny" in text:
         failures.append("denied pathname was unexpectedly attached")
