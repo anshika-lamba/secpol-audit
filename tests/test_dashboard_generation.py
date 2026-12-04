@@ -90,7 +90,7 @@ def test_dashboard_template_is_offline_first_and_has_all_product_views() -> None
     assert "--canvas:#080b0e" in template
     assert "Review queue · deterministic findings" in template
     assert 'id="policy-review-context"' in template
-    assert "Scenario-level runtime counts are context" in template
+    assert "scenario-level runtime counts are context" in template
     assert "Inspect reachable paths" in template
     assert "Compare capture receipts" in template
     assert "data-review-action" in template
