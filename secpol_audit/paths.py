@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import fnmatch
 from typing import Any
 
@@ -131,18 +131,18 @@ def _attach_matches_link(attach_path: str, link_path: str) -> bool:
     """Check if an `allow_link` path targets a namespace attached by `allow_attach`."""
     # Strip optional ftype prefix like `mount+:`
     a = attach_path.split(":", 1)[1] if ":" in attach_path else attach_path
-    l = link_path.split(":", 1)[1] if ":" in link_path else link_path
-    if a == l:
+    normalized_link_path = link_path.split(":", 1)[1] if ":" in link_path else link_path
+    if a == normalized_link_path:
         return True
     if a.endswith("..."):
         prefix = a[:-3].rstrip("/")
-        if l == prefix or l.startswith(prefix + "/"):
+        if normalized_link_path == prefix or normalized_link_path.startswith(prefix + "/"):
             return True
-    if l.endswith("..."):
-        prefix = l[:-3].rstrip("/")
+    if normalized_link_path.endswith("..."):
+        prefix = normalized_link_path[:-3].rstrip("/")
         if a == prefix or a.startswith(prefix + "/"):
             return True
-    return fnmatch.fnmatch(l, a) or fnmatch.fnmatch(a, l)
+    return fnmatch.fnmatch(normalized_link_path, a) or fnmatch.fnmatch(a, normalized_link_path)
 
 
 def collect_type_abilities(policy: PolicyIR) -> dict[str, list[tuple[AbilitySpec, str | None]]]:
