@@ -1,9 +1,12 @@
 /*
  * minimal_resmgr.c — Minimal QNX Neutrino 8.0 Resource Manager for Codelab
  *
- * Demonstrates policy-aware attachment via `secpol_resmgr_attach()`.
  * Build (QNX SDP 8.0):
  *   qcc -Vgcc_ntox86_64 -Wall -Wextra -Werror -O2 -o minimal_resmgr minimal_resmgr.c -lsecpol
+ *
+ * The live codelab image keeps the allowed instance running so a separate
+ * codelab_probe_t process can open its pathname. The denied instance exits
+ * immediately after secpol_resmgr_attach() returns EACCES.
  */
 
 #include <errno.h>
@@ -19,7 +22,7 @@
 #endif
 
 int main(int argc, char *argv[]) {
-    const char *dev_path = (argc > 1) ? argv[1] : "/dev/codelab_resmgr";
+    const char *dev_path = (argc > 1) ? argv[1] : "/dev/codelab_allow";
 
 #ifdef __QNXNTO__
     dispatch_t *dpp = dispatch_create();
@@ -49,14 +52,49 @@ int main(int argc, char *argv[]) {
         int err = errno;
         printf("ATTACH=DENIED path=%s pid=%d errno=%d (%s)\n",
                dev_path, (int)getpid(), err, strerror(err));
+        fflush(stdout);
         dispatch_destroy(dpp);
         return EXIT_FAILURE;
     }
 
     printf("ATTACH=ALLOW path=%s pid=%d id=%d\n", dev_path, (int)getpid(), id);
+    fflush(stdout);
+
+    dispatch_context_t *ctp = dispatch_context_alloc(dpp);
+    if (ctp == NULL) {
+        fprintf(stderr, "dispatch_context_alloc failed: errno=%d (%s)\n",
+                errno, strerror(errno));
+        resmgr_detach(dpp, id, 0);
+        dispatch_destroy(dpp);
+        return EXIT_FAILURE;
+    }
+
+    for (;;) {
+        ctp = dispatch_block(ctp);
+        if (ctp == NULL) {
+            if (errno == EINTR) {
+                ctp = dispatch_context_alloc(dpp);
+                if (ctp != NULL) {
+                    continue;
+                }
+            }
+            fprintf(stderr, "dispatch_block failed: errno=%d (%s)\n",
+                    errno, strerror(errno));
+            break;
+        }
+        if (dispatch_handler(ctp) == -1) {
+            fprintf(stderr, "dispatch_handler failed: errno=%d (%s)\n",
+                    errno, strerror(errno));
+            break;
+        }
+    }
+
+    if (ctp != NULL) {
+        dispatch_context_free(ctp);
+    }
     resmgr_detach(dpp, id, 0);
     dispatch_destroy(dpp);
-    return EXIT_SUCCESS;
+    return EXIT_FAILURE;
 #else
     printf("Host syntax-check build only (path=%s, pid=%d)\n", dev_path, (int)getpid());
     return EXIT_SUCCESS;

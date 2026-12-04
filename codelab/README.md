@@ -1,7 +1,7 @@
 # From QNX Security Policy to Runtime Proof: Locking Down and Auditing a Resource Manager
 
-**Estimated time:** 30–45 minutes  
-**Learning outcome:** Inspect and host-compile a minimal resource-manager example; use the separate QNX `kprobe`/`secpol_sentry` harness and its committed QNX 8.0 captures to study attachment decisions and PID-correlated telemetry; audit a two-hop escalation chain; and compare vulnerable and hardened policy evidence. **Important scope boundary:** this current codelab does not yet package and launch `minimal_resmgr` as a service in its QEMU image, and its fixed-policy boot uses the checked-in `fixed.secpol` fixture rather than the output of automated min-cut remediation. Those are tracked implementation gaps, not demonstrated outcomes. See [the source/evidence audit](AUDIT_BASELINE.md).
+**Estimated time:** 35–50 minutes  
+**Learning outcome:** Build and launch a real `minimal_resmgr` service in a dedicated QNX 8.0 QEMU image; prove an allowed attachment, a successful open from a separate client, and a policy-denied attachment; use the separate QNX `kprobe`/`secpol_sentry` harness and its committed captures to study PID-correlated telemetry; audit a two-hop escalation chain; and boot the remediation engine's exact generated output. **Scope boundary:** the generated-policy runtime target uses the separate `M3_2hop_escalate.secpol` fixture, not the independent `codelab/starter/vulnerable.secpol` challenge. The challenge grader is a focused static exercise rubric, not a QNX compile/runtime proof or global policy-equivalence check. See [the source/evidence audit](AUDIT_BASELINE.md).
 
 ---
 
@@ -24,15 +24,25 @@ python3 harness/verify_offline.py
 
 ---
 
-## Step 1 — Build (compile exercise; not a booted service)
+## Step 1 — Build and Launch the Actual Resource Manager (live QNX 8.0 QEMU)
 
-On a machine with QNX SDP 8.0 configured, compile `codelab/starter/minimal_resmgr.c` with `qcc`:
+This target is separate from the later `kprobe` harness. It packages and launches `minimal_resmgr` as a long-running service in its own QNX 8.0 x86_64 IFS image:
 
 ```bash
-make -C codelab/starter minimal_resmgr
+# Requires QNX SDP 8.0 and qemu-system-x86_64.
+source ~/qnx800/qnxsdp-env.sh
+make qemu-codelab-resmgr
 ```
 
-On a host without QNX SDP 8.0, you can only compile and run the non-QNX stub. This does not test `secpol_resmgr_attach()` or QNX policy enforcement:
+The image pushes `codelab/starter/resmgr_demo.secpol`, then performs three distinct checks:
+
+1. `codelab_resmgr_allow_t` starts `minimal_resmgr` and attaches `/dev/codelab_allow`.
+2. A separate `codelab_probe_t` process opens that pathname successfully, proving the resource manager remained alive and reachable over IPC.
+3. `codelab_resmgr_deny_t` has `pathspace` but no `allow_attach`; its attempt to attach `/dev/codelab_deny` must fail with `EACCES` (errno 13).
+
+The run is accepted only when `harness/verify_codelab_resmgr.py` sees the exact allow → client-open → deny sequence. The QNX workflow runs the same target and verifier. Inspect `evidence/qemu_logs/codelab_resmgr.log`, the compiled policy, and the IFS hashes after a local run.
+
+For a host without QNX SDP, this command only compiles and runs the non-QNX stub; it is not a substitute for the live target exercise:
 
 ```bash
 gcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/minimal_resmgr && /tmp/minimal_resmgr
