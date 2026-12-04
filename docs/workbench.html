@@ -321,6 +321,18 @@ html,body,.main{background:var(--canvas);color:var(--ink)}.sidebar{background:#0
 
 
 
+
+.quickstart-panel{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,1fr) auto;align-items:center;gap:22px;margin:0 0 20px;padding:22px 24px;border:1px solid rgba(199,238,120,.28);border-radius:14px;background:linear-gradient(115deg,rgba(199,238,120,.075),rgba(17,26,32,.96) 48%);box-shadow:0 14px 40px rgba(0,0,0,.14)}
+.quickstart-copy h2{margin:7px 0 6px;font-size:19px;letter-spacing:-.035em}
+.quickstart-copy p{max-width:620px;margin:0;color:var(--ink-2);font-size:12px;line-height:1.7}
+.quickstart-steps{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.quickstart-steps li{display:grid;grid-template-columns:75px 1fr;gap:9px;font-size:11px}
+.quickstart-steps strong{color:var(--acid);font-weight:700}
+.quickstart-steps span{color:var(--muted)}
+.quickstart-cta{white-space:nowrap}
+@media(max-width:1100px){.quickstart-panel{grid-template-columns:1fr 1fr}.quickstart-cta{grid-column:1/-1;justify-self:start}}
+@media(max-width:680px){.quickstart-panel{grid-template-columns:1fr;padding:17px}.quickstart-steps li{grid-template-columns:70px 1fr}.quickstart-cta{white-space:normal}}
+
 </style>
 </head>
 <body>
@@ -359,14 +371,27 @@ html,body,.main{background:var(--canvas);color:var(--ink)}.sidebar{background:#0
         <div class="hero-row">
           <div>
             <div class="eyebrow">QNX security engineering / 01</div>
-            <h1 id="overview-title">Trace the path. Correlate the evidence.<br>Verify the block.</h1>
-            <p class="lede">secpol-audit connects static privilege-path analysis to independent syscall probes and PID-correlated QNX kernel events. It helps an engineer move from a suspicious rule chain to an evidence-backed before/after result—without collapsing prediction, observation, and inference into one status.</p>
+            <h1 id="overview-title">What can a compromised process reach?</h1>
+            <p class="lede">Choose a QNX process type. Follow the privilege paths its policy permits. Then inspect what the running QNX target actually allowed—and whether a matching kernel event was recorded.</p>
           </div>
           <div class="hero-actions">
             <a class="btn btn-primary" href="./technical-brief.html">Submission brief <span aria-hidden="true">↗</span></a>
             <a class="btn btn-quiet" href="./codelab/">Open codelab <span aria-hidden="true">↗</span></a>
           </div>
         </div>
+        <section class="quickstart-panel" aria-labelledby="quickstart-title">
+          <div class="quickstart-copy">
+            <div class="panel-kicker">Start with one concrete example</div>
+            <h2 id="quickstart-title">Follow the two-hop path</h2>
+            <p>A compromised <code>ivi_ui_t</code> process may transition through <code>diag_helper_t</code> into <code>can_hal_t</code>. The exercise lets you inspect the policy path, the independent syscall probes, and the matching QNX event records.</p>
+          </div>
+          <ol class="quickstart-steps">
+            <li><strong>Explore</strong><span>Select M3 · Vulnerable and follow the two edges.</span></li>
+            <li><strong>Inspect</strong><span>Open a receipt to compare policy, syscall and kernel evidence.</span></li>
+            <li><strong>Compare</strong><span>Switch to M0 · Remediated and see what changed.</span></li>
+          </ol>
+          <a class="btn btn-primary quickstart-cta" href="./blast-explorer.html">Open the blast-radius explorer <span aria-hidden="true">↗</span></a>
+        </section>
         <div class="run-strip">
           <div class="run-leading"><span class="status-dot"></span><div><strong>Evidence bundle indexed</strong><span id="capture-date">Capture timestamp unavailable</span></div></div>
           <div class="run-meta"><span>Source commit<b id="source-commit">—</b></span><span>Runtime<b>QNX Neutrino 8.0</b></span><span>Execution<b>QEMU x86_64 TCG</b></span></div>
