@@ -635,16 +635,16 @@ def render_blast_html(
   }}
 
 
-  .explainer{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.9fr);gap:14px 28px;align-items:center;padding:24px 26px;margin-bottom:4px;border:1px solid rgba(148,163,184,.22);border-radius:14px;background:linear-gradient(120deg,#15243a,#0f1623 62%)}
-  .explainer .eyebrow{color:#a3e6bd;font-size:10px;letter-spacing:.12em;text-transform:uppercase}
-  .explainer h1{margin:8px 0 9px;color:#f8fafc;font-size:clamp(25px,3vw,36px);line-height:1.08;letter-spacing:-.045em}
-  .explainer-copy p{max-width:760px;margin:0;color:#cbd5e1;font-size:13px;line-height:1.7}
-  .explainer-steps{display:grid;gap:9px;margin:0;padding:0;list-style:none}
-  .explainer-steps li{display:grid;grid-template-columns:30px 1fr;gap:9px;align-items:start;color:#cbd5e1;font-size:12px}
-  .explainer-steps b{color:#a3e6bd;font:700 11px var(--mono)}
-  .explainer-note{grid-column:1/-1;margin:0;padding-top:12px;border-top:1px solid rgba(203,213,225,.14);color:#aab8c8;font-size:11px;line-height:1.6}
-  .explainer-note strong{color:#f8fafc}
-  @media(max-width:760px){.explainer{grid-template-columns:1fr;padding:19px}.explainer-note{grid-column:auto}}
+  .explainer{{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.9fr);gap:14px 28px;align-items:center;padding:24px 26px;margin-bottom:4px;border:1px solid rgba(148,163,184,.22);border-radius:14px;background:linear-gradient(120deg,#15243a,#0f1623 62%)}}
+  .explainer .eyebrow{{color:#a3e6bd;font-size:10px;letter-spacing:.12em;text-transform:uppercase}}
+  .explainer h1{{margin:8px 0 9px;color:#f8fafc;font-size:clamp(25px,3vw,36px);line-height:1.08;letter-spacing:-.045em}}
+  .explainer-copy p{{max-width:760px;margin:0;color:#cbd5e1;font-size:13px;line-height:1.7}}
+  .explainer-steps{{display:grid;gap:9px;margin:0;padding:0;list-style:none}}
+  .explainer-steps li{{display:grid;grid-template-columns:30px 1fr;gap:9px;align-items:start;color:#cbd5e1;font-size:12px}}
+  .explainer-steps b{{color:#a3e6bd;font:700 11px var(--mono)}}
+  .explainer-note{{grid-column:1/-1;margin:0;padding-top:12px;border-top:1px solid rgba(203,213,225,.14);color:#aab8c8;font-size:11px;line-height:1.6}}
+  .explainer-note strong{{color:#f8fafc}}
+  @media(max-width:760px){{.explainer{{grid-template-columns:1fr;padding:19px}}.explainer-note{{grid-column:auto}}}}
 
 </style>
 </head>
