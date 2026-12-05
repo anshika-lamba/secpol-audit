@@ -233,7 +233,7 @@ def test_tui_renders_consistent_snapshot() -> None:
     """Part M: verify TUI renders cleanly in non-interactive mode from shared service."""
     out = render_tui_snapshot(REPO_ROOT)
     assert "secpol-audit QNX 8.0 Platform TUI" in out
-    assert "a6b4f653b769" in out
+    assert "6f0d98274ae1" in out
     assert "detected=True" in out
 
 
