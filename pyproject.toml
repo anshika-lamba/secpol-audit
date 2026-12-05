@@ -1,26 +1,44 @@
 [build-system]
-requires = ["setuptools>=61.0"]
+requires = ["setuptools>=77.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "secpol-audit"
 version = "1.0.0"
-description = "Deterministic, fail-closed static & runtime security-policy auditor and privilege-escalation graph analyzer for QNX Neutrino 8.0"
-readme = "README.md"
+description = "Deterministic, fail-closed static and runtime security-policy auditor for QNX Neutrino 8.0"
+readme = "README_PYPI.md"
 license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Anshika Lamba" }]
 requires-python = ">=3.10"
 dependencies = []
-keywords = ["qnx", "secpol", "security", "audit", "static-analysis", "sarif"]
+keywords = [
+    "qnx",
+    "qnx-neutrino",
+    "secpol",
+    "security-policy",
+    "privilege-escalation",
+    "static-analysis",
+    "runtime-verification",
+    "sarif",
+]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
     "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
     "Topic :: Security",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
 ]
+
+[project.urls]
+Homepage = "https://anshika-lamba.github.io/secpol-audit/"
+Documentation = "https://anshika-lamba.github.io/secpol-audit/codelab/"
+Repository = "https://github.com/anshika-lamba/secpol-audit"
+Issues = "https://github.com/anshika-lamba/secpol-audit/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
@@ -44,15 +62,3 @@ addopts = "-ra"
 
 [tool.setuptools.package-data]
 secpol_audit = ["assets/*.html"]
-
-[tool.ruff]
-target-version = "py310"
-line-length = 100
-
-[tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
-
-[tool.mypy]
-python_version = "3.10"
-strict = true
-show_error_codes = true
