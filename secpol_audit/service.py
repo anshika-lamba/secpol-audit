@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -215,6 +216,38 @@ class SecpolPlatformService:
         mp = self.resolve_safe_path("evidence/MANIFEST.json")
         return json.loads(mp.read_text(encoding="utf-8"))
 
+    def inspect_canonical_evidence_index(self) -> dict[str, Any]:
+        """Resolve and integrity-check the canonical evidence index behind the root pointer."""
+        root_manifest = self.inspect_evidence_manifest()
+        if root_manifest.get("schema_version") != 3:
+            return root_manifest
+
+        canonical = root_manifest.get("canonical_capture")
+        if not isinstance(canonical, dict):
+            raise ValueError("Canonical evidence pointer is missing canonical_capture")
+        relative_index = canonical.get("index_path")
+        expected_sha = canonical.get("index_sha256")
+        if not isinstance(relative_index, str) or not relative_index:
+            raise ValueError("Canonical evidence pointer has no index_path")
+        if not isinstance(expected_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+            raise ValueError("Canonical evidence pointer has an invalid index SHA-256")
+
+        index_path = self.resolve_safe_path(Path("evidence") / relative_index)
+        index_bytes = index_path.read_bytes()
+        actual_sha = hashlib.sha256(index_bytes).hexdigest()
+        if actual_sha != expected_sha:
+            raise ValueError(
+                f"Canonical evidence index SHA-256 mismatch: expected {expected_sha}, got {actual_sha}"
+            )
+        index = json.loads(index_bytes.decode("utf-8"))
+        if not isinstance(index, dict):
+            raise ValueError("Canonical evidence index root must be a JSON object")
+        if index.get("source_commit") != canonical.get("source_commit"):
+            raise ValueError("Canonical evidence index source_commit does not match root pointer")
+        if index.get("capture_date") != canonical.get("capture_date"):
+            raise ValueError("Canonical evidence index capture_date does not match root pointer")
+        return index
+
     def inspect_target(self, profile_name: str = "qemu-m3-capture") -> dict[str, Any]:
         capture_map = {
             "qemu-m3-capture": "evidence/blast/M3_blast_escalate.log",
@@ -290,21 +323,71 @@ class SecpolPlatformService:
         return chain.to_dict()
 
     def build_witness_from_manifest(self) -> dict[str, Any]:
-        mp = self.resolve_safe_path("evidence/MANIFEST.json")
-        data = json.loads(mp.read_text(encoding="utf-8"))
-        chain = BuildWitnessChain(chain_id=f"secpol-audit-{str(data.get('source_commit', 'unknown'))[:8]}")
+        root_manifest = self.inspect_evidence_manifest()
+        data = self.inspect_canonical_evidence_index()
+        source_commit = str(data.get("source_commit", "unknown"))
+        chain = BuildWitnessChain(chain_id=f"secpol-audit-{source_commit[:8]}")
         chain.append(
             "MANIFEST_LOADED",
             {
-                "source_commit": data.get("source_commit"),
+                "source_commit": source_commit,
                 "capture_date": data.get("capture_date"),
                 "qnx_sdp_version": data.get("qnx_sdp_version"),
+                "canonical_capture": root_manifest.get("canonical_capture"),
             },
         )
-        for rel in sorted(data.get("evidence_logs_sha256", {}).keys()):
-            p = self.resolve_safe_path(Path("evidence") / rel)
-            chain.record_artifact(f"evidence/{rel}", p)
+
+        if root_manifest.get("schema_version") == 3:
+            canonical = root_manifest["canonical_capture"]
+            index_rel = Path("evidence") / str(canonical["index_path"])
+            index_path = self.resolve_safe_path(index_rel)
+            chain.record_artifact(index_rel.as_posix(), index_path)
+
+            historical = root_manifest.get("historical_archive")
+            if isinstance(historical, dict) and isinstance(historical.get("path"), str):
+                archive_rel = Path("evidence") / historical["path"]
+                archive_path = self.resolve_safe_path(archive_rel)
+                chain.record_artifact(archive_rel.as_posix(), archive_path)
+
+            for name in sorted(data.get("policies_sha256", {})):
+                matches = [
+                    Path(rel) for rel in self.list_policies()
+                    if Path(rel).name == name
+                ]
+                if len(matches) == 1:
+                    policy_rel = matches[0]
+                    policy_path = self.resolve_safe_path(policy_rel)
+                    chain.record_artifact(policy_rel.as_posix(), policy_path)
+
+            # These files live in temporary Actions artifact bundles, not in the
+            # repository checkout. Record their declared identity as a separate
+            # hash-chained metadata event instead of pretending to hash local files.
+            for artifact in sorted(data.get("artifacts", []), key=lambda item: item.get("id", 0)):
+                if not isinstance(artifact, dict):
+                    continue
+                chain.append(
+                    "EXTERNAL_ACTIONS_ARTIFACT_INDEXED",
+                    {
+                        "artifact_id": artifact.get("id"),
+                        "name": artifact.get("name"),
+                        "archive_sha256": artifact.get("archive_sha256"),
+                        "size_bytes": artifact.get("size_bytes"),
+                        "expires_at": artifact.get("expires_at"),
+                    },
+                )
+            chain.append(
+                "ATTESTED_SUBJECTS_INDEXED",
+                {
+                    "provenance_manifest_sha256": root_manifest.get("provenance_manifest_sha256"),
+                    "oracle_receipt_sha256": root_manifest.get("oracle_receipt_sha256"),
+                },
+            )
+        else:
+            for rel in sorted(data.get("evidence_logs_sha256", {}).keys()):
+                p = self.resolve_safe_path(Path("evidence") / rel)
+                chain.record_artifact(f"evidence/{rel}", p)
         return chain.to_dict()
+
 
 
 __all__ = ["SecpolPlatformService", "WorkspaceSecurityError", "redact_secrets"]
