@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -119,6 +120,42 @@ def test_run48_rejects_non_object_manifest(tmp_path: Path) -> None:
     (root / "evidence/MANIFEST.json").write_text("[]", encoding="utf-8")
     with pytest.raises(ValueError, match="must be a JSON object"):
         verify_run48_evidence(root)
+
+
+def test_run48_verifies_compressed_archival_log_using_original_digest(tmp_path: Path) -> None:
+    raw = b"original QNX secpolgenerate capture\\r\\n"
+    root = _fixture(tmp_path, {})
+    evidence = root / "evidence"
+    compressed = evidence / "secpolgen/secpolgen_capture.log.gz"
+    compressed.parent.mkdir(parents=True)
+    compressed.write_bytes(gzip.compress(raw, mtime=0))
+    index_path = evidence / "run_48/ARTIFACT_INDEX.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["evidence_logs_sha256"] = {"secpolgen/secpolgen_capture.log": _sha(raw)}
+    _rewrite_index(root, index)
+
+    total, bad = verify_run48_evidence(root)
+
+    assert total == 1
+    assert bad == []
+
+
+def test_run48_rejects_corrupt_compressed_archival_log(tmp_path: Path) -> None:
+    raw = b"original QNX secpolgenerate capture\\r\\n"
+    root = _fixture(tmp_path, {})
+    evidence = root / "evidence"
+    compressed = evidence / "secpolgen/secpolgen_capture.log.gz"
+    compressed.parent.mkdir(parents=True)
+    compressed.write_bytes(b"not a gzip stream")
+    index_path = evidence / "run_48/ARTIFACT_INDEX.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["evidence_logs_sha256"] = {"secpolgen/secpolgen_capture.log": _sha(raw)}
+    _rewrite_index(root, index)
+
+    total, bad = verify_run48_evidence(root)
+
+    assert total == 1
+    assert bad == ["secpolgen/secpolgen_capture.log"]
 
 
 def test_run48_verifies_top_level_and_nested_log_paths(tmp_path: Path) -> None:
