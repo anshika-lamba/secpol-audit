@@ -127,3 +127,24 @@ def test_replay_rejects_duplicate_completion_marker(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     assert run_verification(logs) == 1
+
+
+
+def test_replay_rejects_unexpected_hop1_setup_error_even_with_spawn_record(
+    tmp_path: Path,
+) -> None:
+    logs = _copy_fixtures(tmp_path)
+    path = logs / "M3_2hop_escalate.log"
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write("HOP1_SETUP_ERROR=ERROR errno=12 source=posix_spawnattr_init\\n")
+    assert run_verification(logs) == 1
+
+
+def test_replay_rejects_unexpected_hop2_setup_error_even_with_spawn_record(
+    tmp_path: Path,
+) -> None:
+    logs = _copy_fixtures(tmp_path)
+    path = logs / "M3_2hop_escalate.log"
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write("HOP2_SETUP_ERROR=ERROR errno=11 source=posix_spawn\\n")
+    assert run_verification(logs) == 1
