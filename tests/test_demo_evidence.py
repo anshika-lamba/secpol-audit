@@ -41,6 +41,86 @@ def _fixture(tmp_path: Path, logs: dict[str, bytes]) -> Path:
     return tmp_path
 
 
+def _rewrite_index(root: Path, index: dict) -> None:
+    evidence = root / "evidence"
+    index_path = evidence / "run_48/ARTIFACT_INDEX.json"
+    index_bytes = json.dumps(index, sort_keys=True).encode()
+    index_path.write_bytes(index_bytes)
+    manifest_path = evidence / "MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["canonical_capture"]["index_sha256"] = _sha(index_bytes)
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+
+def test_run48_rejects_index_path_traversal(tmp_path: Path) -> None:
+    root = _fixture(tmp_path, {"M3_engine_fixed.log": b"qemu serial"})
+    manifest_path = root / "evidence/MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["canonical_capture"]["index_path"] = "../outside.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="unsafe evidence path"):
+        verify_run48_evidence(root)
+
+
+def test_run48_rejects_windows_drive_index_path(tmp_path: Path) -> None:
+    root = _fixture(tmp_path, {"M3_engine_fixed.log": b"qemu serial"})
+    manifest_path = root / "evidence/MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["canonical_capture"]["index_path"] = "C:/outside.json"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="unsafe evidence path"):
+        verify_run48_evidence(root)
+
+
+def test_run48_rejects_windows_backslash_log_path(tmp_path: Path) -> None:
+    root = _fixture(tmp_path, {"M3_engine_fixed.log": b"qemu serial"})
+    index_path = root / "evidence/run_48/ARTIFACT_INDEX.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["evidence_logs_sha256"] = {r"..\\outside.log": "0" * 64}
+    _rewrite_index(root, index)
+    total, bad = verify_run48_evidence(root)
+    assert total == 1
+    assert bad == [r"..\\outside.log"]
+
+
+def test_run48_rejects_symlinked_log_outside_evidence(tmp_path: Path) -> None:
+    root = _fixture(tmp_path, {"M3_engine_fixed.log": b"qemu serial"})
+    evidence = root / "evidence"
+    log = evidence / "qemu_logs/M3_engine_fixed.log"
+    outside = root / "outside.log"
+    outside.write_bytes(b"qemu serial")
+    log.unlink()
+    try:
+        log.symlink_to(outside)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is unavailable on this runner")
+    index_path = evidence / "run_48/ARTIFACT_INDEX.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["evidence_logs_sha256"]["M3_engine_fixed.log"] = _sha(b"qemu serial")
+    _rewrite_index(root, index)
+    total, bad = verify_run48_evidence(root)
+    assert total == 1
+    assert bad == ["M3_engine_fixed.log"]
+
+
+def test_run48_rejects_duplicate_json_keys(tmp_path: Path) -> None:
+    root = _fixture(tmp_path, {"M3_engine_fixed.log": b"qemu serial"})
+    manifest_path = root / "evidence/MANIFEST.json"
+    manifest_path.write_text(
+        '{"schema_version":3,"schema_version":3,"canonical_capture":{}}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        verify_run48_evidence(root)
+
+
+def test_run48_rejects_non_object_manifest(tmp_path: Path) -> None:
+    root = _fixture(tmp_path, {"M3_engine_fixed.log": b"qemu serial"})
+    (root / "evidence/MANIFEST.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(ValueError, match="must be a JSON object"):
+        verify_run48_evidence(root)
+
+
 def test_run48_verifies_top_level_and_nested_log_paths(tmp_path: Path) -> None:
     root = _fixture(tmp_path, {
         "M3_engine_fixed.log": b"qemu serial",
