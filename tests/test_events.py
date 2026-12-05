@@ -22,6 +22,39 @@ M3_SENTRY_POLICY = REPO_ROOT / "qnx_demo/mutants/M3_sentry_escalate.secpol"
 SENTRY_IFS = REPO_ROOT / "qnx_demo/build_sentry.ifs.in"
 
 
+def _assert_real_sentry_read_authorization_events(parsed) -> None:
+    """Assert principal and object identity for real Resource Manager authorization events."""
+    sentry_reads = [
+        event
+        for event in parsed.events
+        if event.kind == "custom"
+        and (
+            event.class_name == "sentry"
+            or event.perm == "read_events"
+            or event.obj_type == "secpol_sentry_t"
+        )
+    ]
+
+    grants = [event for event in sentry_reads if event.verdict == "OK"]
+    denials = [event for event in sentry_reads if event.verdict == "DENIED"]
+
+    assert len(sentry_reads) == 7
+    assert len(grants) == 6
+    assert len(denials) == 1
+
+    for event in grants:
+        assert event.type == "audit_reader_t"
+        assert event.class_name == "sentry"
+        assert event.perm == "read_events"
+        assert event.obj_type == "secpol_sentry_t"
+
+    for event in denials:
+        assert event.type == "ivi_ui_t"
+        assert event.class_name == "sentry"
+        assert event.perm == "read_events"
+        assert event.obj_type == "secpol_sentry_t"
+
+
 def test_sentry_policies_parse_and_check_cleanly() -> None:
     rc_m0 = main(["check", str(M0_SENTRY_POLICY), "--ifs", str(SENTRY_IFS), "--no-secpolcompile"])
     assert rc_m0 == 0
@@ -209,6 +242,7 @@ def test_real_qnx8_m0_sentry_clean_log_passes_with_zero_findings(capsys) -> None
     pol = parse_secpol_file(M0_SENTRY_POLICY)
     ifs = parse_ifs_file(SENTRY_IFS)
     parsed = parse_events_file(real_m0_log)
+    _assert_real_sentry_read_authorization_events(parsed)
     res = correlate_events(parsed, pol, ifs=ifs)
 
     assert len(parsed.events) == 281
@@ -245,6 +279,7 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
     pol = parse_secpol_file(M3_SENTRY_POLICY)
     ifs = parse_ifs_file(SENTRY_IFS)
     parsed = parse_events_file(real_m3_log)
+    _assert_real_sentry_read_authorization_events(parsed)
     res = correlate_events(parsed, pol, ifs=ifs)
 
     assert len(parsed.events) == 329
