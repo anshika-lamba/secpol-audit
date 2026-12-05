@@ -125,8 +125,11 @@ def format_review(report: dict[str, Any]) -> str:
         "",
     ]
     for finding, explanation in zip(report["findings"], report["explanations"]):
+        location = finding.get("location")
+        if isinstance(location, dict):
+            location = f"{location.get('file', '?')}:{location.get('line', '?')}:{location.get('col', '?')}"
         lines.extend([
-            f"{finding['id']} [{finding['severity']}] {finding['rule_id']} at {finding.get('location', '-')}",
+            f"{finding['id']} [{finding['severity']}] {finding['rule_id']} at {location or '-'}",
             f"  Finding: {finding['message']}",
             f"  Why: {explanation['why_it_matters']}",
             f"  Suggested action: {explanation['suggested_action']}",
