@@ -15,7 +15,11 @@ def render_tui_snapshot(workspace_root: str | Path, policy_rel: str = "qnx_demo/
     tc = svc.check_toolchain()
     target = svc.inspect_target("local-mock")
     ipc = svc.analyze_ipc_scenario("circular_msgsend_deadlock")
-    manifest = svc.inspect_evidence_manifest()
+    manifest = svc.inspect_canonical_evidence_index()
+    log_count = len(manifest.get("evidence_logs_sha256", {}))
+    for artifact in manifest.get("artifacts", []):
+        if isinstance(artifact, dict):
+            log_count += len(artifact.get("files", {}))
     pol_summary = svc.analyze_policy(policy_rel) if (Path(workspace_root) / policy_rel).is_file() else None
 
     lines = [
@@ -23,7 +27,7 @@ def render_tui_snapshot(workspace_root: str | Path, policy_rel: str = "qnx_demo/
         f"Workspace     : {svc.workspace_root}",
         f"Target Profile: {target['target_name']} ({target['evidence_level']}, {target['process_count']} processes)",
         f"QNX SDP / QEMU: qnx_sdp={tc['qnx_sdp_available']} | qemu={tc['qemu_available']}",
-        f"Evidence SHA  : {str(manifest.get('source_commit', 'unknown'))[:12]} ({len(manifest.get('evidence_logs_sha256', {}))} logs)",
+        f"Evidence SHA  : {str(manifest.get('source_commit', 'unknown'))[:12]} ({log_count} logs)",
         f"IPC Deadlock  : detected={ipc['deadlock_detected']} ({len(ipc['deadlock_candidates'])} SCC candidate)",
     ]
     if pol_summary:
