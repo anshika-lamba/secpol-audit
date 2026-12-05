@@ -35,9 +35,7 @@ int main(int argc, char **argv) {
     int attr_rc = posix_spawnattr_init(&attr);
     if (attr_rc != 0) {
         int err = attr_rc; /* POSIX init returns the error number directly. */
-        printf("HOP2_SPAWN=DENIED errno=%d (%s)\n", err, strerror(err));
-        printf("LINEAGE_HOP2:{\"parent_pid\":%d,\"child_pid\":-1,\"origin_type\":\"%s\",\"requested_target_type\":\"%s\",\"outcome\":\"DENIED\",\"errno\":%d}\n",
-               (int)parent_pid, origin_type, target_type, err);
+        printf("HOP2_SETUP_ERROR=ERROR errno=%d source=posix_spawnattr_init\n", err);
         fflush(stdout);
         return 1;
     }
@@ -56,9 +54,7 @@ int main(int argc, char **argv) {
     int rc = posix_spawn(&child, "/proc/boot/diag_helper", NULL, &attr, child_argv, environ);
     posix_spawnattr_destroy(&attr);
     if (rc != 0) {
-        printf("HOP2_SPAWN=DENIED errno=%d (%s)\n", rc, strerror(rc));
-        printf("LINEAGE_HOP2:{\"parent_pid\":%d,\"child_pid\":-1,\"origin_type\":\"%s\",\"requested_target_type\":\"%s\",\"outcome\":\"DENIED\",\"errno\":%d}\n",
-               (int)parent_pid, origin_type, target_type, rc);
+        printf("HOP2_SETUP_ERROR=ERROR errno=%d source=posix_spawn\n", rc);
         fflush(stdout);
         return 1;
     }
