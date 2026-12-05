@@ -1,5 +1,7 @@
 # QNX 8.0 live evidence — Run 46
 
+> **Historical archive:** Run 46 has been superseded by the canonical Run 48 evidence. See [Run 48](../run_48/README.md) for the current evidence record.
+
 - Workflow run: https://github.com/anshika-lamba/secpol-audit/actions/runs/47253832034
 - Captured source commit: 1a6c97f274dcd000d3c98d574e697d732c2228db
 - Capture: QNX SDP 8.0 baseline, x86_64, QEMU TCG
