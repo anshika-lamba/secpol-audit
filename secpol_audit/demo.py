@@ -393,7 +393,7 @@ def format_demo(steps: list[Step]) -> str:
 
 
 def register(sub: Any) -> None:
-    p = sub.add_parser("demo", help="One-command tour on shipped files: findings, chain, remediation, oracle check, evidence replay")
+    p = sub.add_parser("demo", help="One-command tour from a source checkout (or --root PATH): findings, chain, remediation, oracle check, and Run 48 evidence replay")
     p.add_argument("--root", help="Repository root (default: auto-detect)")
     p.add_argument("--quick", action="store_true", help="Skip the oracle benchmark step")
     p.add_argument("--format", choices=("text", "json"), default="text")

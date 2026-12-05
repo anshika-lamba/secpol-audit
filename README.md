@@ -87,34 +87,36 @@ Known limits:
 - The ADAS fixture is a 12-type policy model, not twelve independent production services.
 - The browser graph visualizes analysis/evidence data; it is not a live kernel graph.
 
-## Run the host-side demo
+## Install and run
 
-Requirements: Python 3.10+ and Git. Live QNX exercises additionally require QNX SDP 8.0 and the configured QEMU toolchain.
+Requirements: Python 3.10+.
+
+### Standalone CLI (PyPI)
+
+Install the package for policy analysis without cloning the repository:
+
+```bash
+python -m pip install secpol-audit
+secpol-audit --help
+secpol-audit analyze path/to/policy.secpol
+```
+
+`analyze`, `blast`, `fix`, and `equiv` work on any local `.secpol` file. The standalone package does not include the repository's committed evidence archive.
+
+### Full demo & Run 48 evidence replay (requires source checkout)
+
+`secpol-audit demo` verifies the committed Run 48 QNX 8.0 evidence archive. It fails closed when the required `evidence/` directory and repository files are absent, so run it from a source clone:
 
 ```bash
 git clone https://github.com/anshika-lamba/secpol-audit.git
 cd secpol-audit
-python -m venv .venv
-```
-
-Activate the environment:
-
-```bash
-# Windows Command Prompt
-.venv\Scripts\activate.bat
-
-# macOS / Linux
-source .venv/bin/activate
-```
-
-Install from PyPI (no repository clone required):
-
-```bash
-python -m pip install secpol-audit
+pip install .
 secpol-audit demo --quick
 ```
 
-For contributor development from a source checkout, install the development extras and run the test suite:
+Alternatively, pass `--root PATH` to point the demo at an existing source checkout.
+
+For contributor development, install the development extras and run the test suite:
 
 ```bash
 python -m pip install -e ".[dev]"

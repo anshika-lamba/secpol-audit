@@ -16,7 +16,10 @@ secpol-audit --version
 secpol-audit --help
 ```
 
-## First static check
+## Quick Start
+
+The `analyze`, `blast`, `fix`, and `equiv` commands work standalone on local `.secpol` files; `secpol-audit demo` verifies the committed Run 48 QNX 8.0 evidence archive and requires a repository checkout (or `--root PATH`).
+
 
 Point the CLI at a QNX `.secpol` file that you already have:
 
