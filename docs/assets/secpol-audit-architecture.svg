@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc">
+<title id="title">secpol-audit system architecture</title>
+<desc id="desc">Host-side policy analysis and QNX runtime evidence collection converge through PID-based evidence correlation into an evidence-aware report consumed by the Blast-Radius Explorer and Policy Assurance Workbench.</desc>
+<defs>
+  <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12 Z" fill="#94a3b8"/></marker>
+  <marker id="arrowBlue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12 Z" fill="#60a5fa"/></marker>
+  <style>
+    .bg{fill:#0b1220}.panel{fill:#111c2e;stroke:#334155;stroke-width:2}.host{stroke:#3b82f6}.target{stroke:#10b981}.verify{stroke:#a78bfa}.out{stroke:#f59e0b}
+    .h{font:700 27px Arial,sans-serif;fill:#e2e8f0}.sub{font:400 18px Arial,sans-serif;fill:#94a3b8}
+    .node{fill:#17263b;stroke:#52708f;stroke-width:2;rx:14}.nblue{stroke:#60a5fa}.ngreen{stroke:#34d399}.npurple{stroke:#c4b5fd}.norange{stroke:#fbbf24}
+    .t{font:700 20px Arial,sans-serif;fill:#f8fafc;text-anchor:middle}.small{font:400 16px Arial,sans-serif;fill:#cbd5e1;text-anchor:middle}
+    .arrow{fill:none;stroke:#94a3b8;stroke-width:3;marker-end:url(#arrow)}.dashed{stroke-dasharray:9 8}
+    .tag{font:700 15px Arial,sans-serif;fill:#93c5fd;letter-spacing:1.2px}
+  </style>
+</defs>
+<rect class="bg" width="1600" height="1120"/>
+<text x="70" y="72" class="h" style="font-size:36px">secpol-audit · system architecture</text>
+<text x="70" y="108" class="sub">Two evidence-producing sides converge into one evidence-aware review surface</text>
+
+<rect x="55" y="145" width="710" height="585" rx="24" class="panel host"/>
+<text x="90" y="195" class="tag">01 · HOST-SIDE ANALYSIS</text>
+<text x="90" y="230" class="h">Policy model &amp; path analysis</text>
+
+<rect x="105" y="275" width="260" height="92" class="node nblue"/>
+<text x="235" y="312" class="t">Policy/build inputs</text><text x="235" y="341" class="small">.secpol · .ifs</text>
+<rect x="455" y="275" width="260" height="92" class="node nblue"/>
+<text x="585" y="312" class="t">Parser + IR</text><text x="585" y="341" class="small">secpol_audit/</text>
+<path d="M365 321 H445" class="arrow"/>
+<rect x="455" y="435" width="260" height="105" class="node nblue"/>
+<text x="585" y="474" class="t">Reachability engine</text><text x="585" y="504" class="small">multi-hop blast-radius paths</text>
+<path d="M585 367 V425" class="arrow"/>
+<rect x="105" y="590" width="260" height="92" class="node nblue"/>
+<text x="235" y="626" class="t">Expected probe plan</text><text x="235" y="655" class="small">selected operations</text>
+<rect x="455" y="590" width="260" height="92" class="node nblue"/>
+<text x="585" y="626" class="t">Remediation preview</text><text x="585" y="655" class="small">candidate policy diff</text>
+<path d="M510 540 V565 H235 V580" class="arrow"/>
+<path d="M585 540 V580" class="arrow"/>
+
+<rect x="835" y="145" width="710" height="585" rx="24" class="panel target"/>
+<text x="870" y="195" class="tag" style="fill:#6ee7b7">02 · QNX TARGET-SIDE EVIDENCE</text>
+<text x="870" y="230" class="h">QNX Neutrino 8.0 · QEMU x86_64 TCG</text>
+<rect x="885" y="285" width="270" height="105" class="node ngreen"/>
+<text x="1020" y="324" class="t">QNX C probes</text><text x="1020" y="354" class="small">kprobe.c · syscall result + errno</text>
+<rect x="1220" y="285" width="270" height="105" class="node ngreen"/>
+<text x="1355" y="324" class="t">Security-event sentry</text><text x="1355" y="354" class="small">secpol_sentry · libsecpolev</text>
+<rect x="885" y="485" width="270" height="95" class="node ngreen"/>
+<text x="1020" y="523" class="t">Probe records</text><text x="1020" y="552" class="small">PID · operation · outcome</text>
+<rect x="1220" y="485" width="270" height="95" class="node ngreen"/>
+<text x="1355" y="523" class="t">Kernel event records</text><text x="1355" y="552" class="small">PID-attributed security events</text>
+<path d="M1020 390 V475" class="arrow"/>
+<path d="M1355 390 V475" class="arrow"/>
+<text x="1190" y="650" class="sub" text-anchor="middle">Target captures are separate from host-side predictions</text>
+
+<path d="M235 682 V775 H610 V825" class="arrow dashed"/>
+<path d="M1020 580 V775 H990 V825" class="arrow dashed"/>
+<path d="M1355 580 V775 H990 V825" class="arrow dashed"/>
+<rect x="455" y="825" width="690" height="125" rx="20" class="node npurple"/>
+<text x="800" y="870" class="t">Evidence verifier + PID correlation</text>
+<text x="800" y="904" class="small">matches probe outcomes to kernel-event witnesses · enforces completeness rules</text>
+
+<path d="M800 950 V990" class="arrow"/>
+<rect x="180" y="990" width="1240" height="95" rx="20" class="node norange"/>
+<text x="800" y="1028" class="t">Evidence-aware report</text>
+<text x="800" y="1057" class="small">Blast-Radius Explorer · Policy Assurance Workbench · raw evidence links · remediation review</text>
+</svg>

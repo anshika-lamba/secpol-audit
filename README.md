@@ -15,18 +15,22 @@ You do not need to understand the parser to understand the product. Start with t
 
 ---
 
-## The problem, in one picture
+## Architecture at a glance
 
-A process may not be allowed to reach a protected service directly. But if it can transition into an intermediate security type, and that type can transition again, the composed path may reach somewhere the original process could not.
+This is the actual system data flow—not just the three-node attack scenario. The host-side policy model and QNX-side runtime capture remain separate until evidence verification correlates probe results with kernel security events.
 
-```mermaid
-flowchart TD
-    A["ivi_ui_t<br/>starting process"] -->|"settypeid"| B["diag_helper_t<br/>intermediate type"]
-    B -->|"settypeid"| C["can_hal_t<br/>protected demo endpoint"]
-    C --> D["Selected operation"]
-    style A fill:#7f1d1d,color:#fff
-    style B fill:#854d0e,color:#fff
-    style C fill:#7f1d1d,color:#fff
+![secpol-audit architecture: host-side policy analysis and QNX runtime evidence converge through PID-based correlation into the Explorer and Workbench](docs/assets/secpol-audit-architecture.svg)
+
+[Open the full architecture and code map](docs/ARCHITECTURE.md).
+
+## The demonstrated path
+
+A process may be denied a direct connection while its allowed type transitions compose into an indirect path:
+
+```text
+ivi_ui_t
+  └─ settypeid → diag_helper_t
+       └─ settypeid → can_hal_t
 ```
 
 The demonstrated vulnerable QNX 8.0 QEMU scenario records a two-hop process lineage:

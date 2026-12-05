@@ -1,5 +1,10 @@
 # Architecture and code map
 
+![secpol-audit system architecture: host-side policy analysis and QNX runtime evidence collection converge through PID-based correlation into an evidence-aware report](assets/secpol-audit-architecture.svg)
+
+The rendered diagram above is the quick visual overview. The Mermaid source below remains available for readers who want to inspect or adapt the flow.
+
+
 ## Follow one finding through the repository
 
 The tool has two evidence-producing sides: a host-side policy model and a QNX-side runtime harness. They meet in the evidence-aware report.
