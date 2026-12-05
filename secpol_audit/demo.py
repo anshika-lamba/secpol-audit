@@ -7,6 +7,7 @@ committed QNX 8.0 QEMU capture set, verified against ``evidence/MANIFEST.json``.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import re
@@ -198,6 +199,22 @@ def _run48_log_path(evidence: Path, rel: str) -> Path:
     return _safe_evidence_file(evidence, rel)
 
 
+def _read_indexed_log(evidence: Path, rel: str) -> bytes:
+    """Read a committed log or decompress its exact-byte archival representation."""
+    path = _run48_log_path(evidence, rel)
+    if path.is_file():
+        return path.read_bytes()
+    compressed = Path(f"{path}.gz")
+    if compressed.is_symlink():
+        raise ValueError(f"symlinked compressed evidence path is not allowed: {rel}")
+    if not compressed.is_file():
+        raise FileNotFoundError(path)
+    try:
+        return gzip.decompress(compressed.read_bytes())
+    except (OSError, EOFError) as exc:
+        raise ValueError(f"compressed evidence log is invalid: {rel}") from exc
+
+
 def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
     """Verify the schema-v3 pointer, canonical Run 48 index, and every indexed log."""
     evidence = root / "evidence"
@@ -235,11 +252,11 @@ def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
             bad.append(str(rel))
             continue
         try:
-            path = _run48_log_path(evidence, rel)
-        except ValueError:
+            raw_log = _read_indexed_log(evidence, rel)
+        except (OSError, ValueError):
             bad.append(rel)
             continue
-        if not path.is_file() or _sha256(path) != digest:
+        if hashlib.sha256(raw_log).hexdigest() != digest:
             bad.append(rel)
     return len(logs), bad
 
