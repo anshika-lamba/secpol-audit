@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "capture_id": "run_48",
+  "repository": "anshika-lamba/secpol-audit",
+  "source_commit": "6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+  "source_commit_url": "https://github.com/anshika-lamba/secpol-audit/commit/6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+  "capture_date": "2026-12-04T09:49:56Z",
+  "workflow": {
+    "name": "QNX 8.0 Live QEMU Sentry",
+    "run_id": "47307920248",
+    "run_attempt": "1",
+    "event": "workflow_dispatch",
+    "ref": "refs/heads/main",
+    "url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/47307920248",
+    "job": "qemu-sentry",
+    "job_status": "success"
+  },
+  "environment": {
+    "qnx_sdp_baseline": "com.qnx.qnx800",
+    "qnx_sdp_version": "QNX SDP 8.0 baseline; patch level not independently reported",
+    "qcc_version": "Toolchain: gcc Version: 12.2.0",
+    "qemu_version": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+    "runner": "Linux X64",
+    "target": "QNX Neutrino 8.0 under QEMU x86_64 TCG"
+  },
+  "provenance_manifest": {
+    "artifact_name": "qnx8-images-and-provenance-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+    "artifact_id": 15828761135,
+    "artifact_sha256": "e24f9ff371e449a95c243203d52120b7c2e23fb7578c457c2fdad5d674bd6242",
+    "path_inside_artifact": "PROVENANCE_MANIFEST.json",
+    "subject_sha256": "c8d6abf032ebe7ff1928b32ee06ed0179f9fefad18994098df8a9dc6c76e7e9d",
+    "attestation_id": "76295843",
+    "attestation_url": "https://github.com/anshika-lamba/secpol-audit/attestations/76295843",
+    "attestation_verification": "workflow gh attestation verify succeeded"
+  },
+  "oracle_receipt": {
+    "artifact_name": "qnx8-live-oracle-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+    "artifact_id": 15826449528,
+    "artifact_sha256": "67bb61bf3425372b75d698e9274baa67d6d60e520729e5d5a41d2b25d1d67488",
+    "path_inside_artifact": "qnx8_oracle_receipt.json",
+    "subject_sha256": "df432999685934a97804c78d6afbfe2986bb42d3a7ab710905f5f7fd218c44b3",
+    "attestation_id": "76291765",
+    "attestation_url": "https://github.com/anshika-lamba/secpol-audit/attestations/76291765",
+    "attestation_verification": "workflow attestation created and uploaded; run job completed successfully",
+    "result": "PASS",
+    "classification": "QNX_8_0_LIVE_ORACLE",
+    "summary": {
+      "secpolcompile_cases": 10,
+      "mkifs_cases": 49,
+      "conservative_rejections": 14,
+      "silent_disagreements": 0,
+      "parser_crashes": 0,
+      "mkifs_execution_errors": 0
+    }
+  },
+  "artifact_retention": {
+    "expires_at": "2027-03-04T09:35:19Z",
+    "note": "GitHub Actions artifact bundles are temporary. Re-run the QNX workflow to regenerate them after expiry; do not treat artifact URLs as permanent archival storage."
+  },
+  "artifacts": [
+    {
+      "name": "qnx8-images-and-provenance-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+      "id": 15828761135,
+      "size_bytes": 11302732,
+      "archive_sha256": "e24f9ff371e449a95c243203d52120b7c2e23fb7578c457c2fdad5d674bd6242",
+      "created_at": "2026-12-04T09:50:13Z",
+      "expires_at": "2027-03-04T09:35:19Z",
+      "contains": ["10 QNX IFS images", "9 compiled security policies", "PROVENANCE_MANIFEST.json", "generated M3 policy and remediation diff"]
+    },
+    {
+      "name": "qnx8-sentry-qemu-logs-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+      "id": 15828746262,
+      "size_bytes": 7967,
+      "archive_sha256": "2a9b45144addfd3bc1e7ad35cfa4be686ac1ff3faa4dd655b17e4bfde7fc13c6",
+      "created_at": "2026-12-04T09:50:16Z",
+      "expires_at": "2027-03-04T09:35:19Z",
+      "contains": ["M0_sentry_clean.log", "M3_sentry_escalate.log"],
+      "files": {
+        "M0_sentry_clean.log": "357aacf312468ab92412efa8b81104d7e4ebb3caf93cca18d69ac53ee224cef3",
+        "M3_sentry_escalate.log": "30772d43a89afe64b9fd6e65e0dca4ffe0d1426fdbdce658c2d7006183a16179"
+      }
+    },
+    {
+      "name": "qnx8-secpolgen-capture-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+      "id": 15828646354,
+      "size_bytes": 2694,
+      "archive_sha256": "0211e338f80559eea93ce0218336f59e7a06c5568ebcb227ebc2c08fd0051316",
+      "created_at": "2026-12-04T09:50:17Z",
+      "expires_at": "2027-03-04T09:35:19Z",
+      "contains": ["secpolgen_capture.log", "qnx8_generated.secpol", "qnx8_unused.txt", "qnx8_errors.txt"]
+    },
+    {
+      "name": "qnx8-adas-blast-qemu-logs-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+      "id": 15828523289,
+      "size_bytes": 36550,
+      "archive_sha256": "4ea62929d703e674f1b2161580cbaf1109aeeb5b306bec0ec14741ff066e1e79",
+      "created_at": "2026-12-04T09:50:20Z",
+      "expires_at": "2027-03-04T09:35:19Z",
+      "contains": ["ADAS vulnerable and fixed logs", "16-probe completeness reports", "generated Blast Explorer HTML reports"]
+    },
+    {
+      "name": "qnx8-m3-fixed-qemu-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+      "id": 15827884325,
+      "size_bytes": 3269743,
+      "archive_sha256": "deb8f3de0f8e9670bb99bf817a93540cd13bd4415f9af7b2c8e09525386345bd",
+      "created_at": "2026-12-04T09:50:15Z",
+      "expires_at": "2027-03-04T09:35:19Z",
+      "contains": ["M3_fixed.log", "M3_engine_fixed.log", "M3_engine_fixed.secpol", "codelab_resmgr.log", "compiled policies and IFS images"]
+    },
+    {
+      "name": "qnx8-blast-qemu-logs-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+      "id": 15827799635,
+      "size_bytes": 33768,
+      "archive_sha256": "baea3aa433725ee9a1216523301c54c57f598737b3681804849662db47d7c428",
+      "created_at": "2026-12-04T09:50:19Z",
+      "expires_at": "2027-03-04T09:35:19Z",
+      "contains": ["M0 and M3 blast logs", "12-probe completeness reports", "generated Blast Explorer HTML reports"]
+    },
+    {
+      "name": "qnx8-live-oracle-6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
+      "id": 15826449528,
+      "size_bytes": 5393,
+      "archive_sha256": "67bb61bf3425372b75d698e9274baa67d6d60e520729e5d5a41d2b25d1d67488",
+      "created_at": "2026-12-04T09:39:45Z",
+      "expires_at": "2027-03-04T09:35:19Z",
+      "contains": ["qnx8_oracle_receipt.json"]
+    }
+  ],
+  "evidence_scope": {
+    "runtime_target": "QNX Neutrino 8.0 on QEMU x86_64 TCG",
+    "aarch64": "cross-compile smoke test only; not an AArch64 QEMU boot",
+    "physical_hardware": "not tested by this run",
+    "adas_fixture": "12-type policy model, not twelve independent production services",
+    "capture_completeness": "COMPLETE applies to declared probe schedules; it does not mean the vulnerable policy is secure",
+    "attestation": "GitHub build-provenance attestations bind the receipt files to workflow/source context; they do not prove QEMU or QNX kernel correctness"
+  }
+}
