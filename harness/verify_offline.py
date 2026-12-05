@@ -134,7 +134,9 @@ def _probe_record_integrity(raw_text: str, spec: MutantSpec) -> list[str]:
     expected_counts = {
         "DIRECT_RESULT=": 1,
         "HOP1_SPAWN=": 1,
+        "HOP1_SETUP_ERROR=": 0,
         "HOP2_SPAWN=": int(expected["hop2_spawn"] is not None),
+        "HOP2_SETUP_ERROR=": 0,
         "HOP2_TRANSITION=": int(expected["hop2_transition"] is not None),
         "HOP2_RESULT=": int(expected["hop2_result"] is not None),
         "SECPOL_AUDIT_MUTANT=": 1,
