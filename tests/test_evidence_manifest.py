@@ -196,7 +196,7 @@ def _canonical_v3_fixture(tmp_path: Path) -> Path:
     archive_dir.mkdir(parents=True)
 
     source_policy = tmp_path / "source_policy.secpol"
-    source_policy.write_text("type test_t;\\n", encoding="utf-8")
+    source_policy.write_text("type test_t;\n", encoding="utf-8")
     source_commit = "a" * 40
     capture_date = "2026-12-04T09:49:56Z"
     workflow_url = "https://github.com/owner/repo/actions/runs/47307920248"
