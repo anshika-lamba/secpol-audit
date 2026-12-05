@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Log: {obs.log_path}{tag}")
         print(f"  Mutant:           {obs.mutant or '-'}")
         print(f"  Direct connect:   {obs.direct_result or '-'} (errno={obs.direct_errno})")
-        print(f"  Hop 1 spawn:      {obs.hop1_spawn or '-'} (child_pid={obs.hop1_child_pid}, errno={obs.hop1_errno})")
+        print(f"  Hop 1 spawn:      {obs.hop1_spawn or '-'} (child_pid={obs.hop1_child_pid}, errno={obs.hop1_errno}, setup_error={obs.hop1_setup_source}:{obs.hop1_setup_errno})")
         if obs.hop2_spawn is not None:
             print(
                 f"  Hop 2 spawn:      {obs.hop2_spawn} "
