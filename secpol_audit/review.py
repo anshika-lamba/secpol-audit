@@ -106,7 +106,7 @@ def build_review(
             "This report is based on static analysis; it does not establish what a running QNX kernel allowed.",
             "No QNX target, QEMU instance, syscall probe, or libsecpolev event stream was executed or supplied by this command.",
             "Remediation is a proposed in-memory rewrite and is not applied to the source policy.",
-            "PASS means no findings were emitted by the enabled checks for these inputs; it is not a security certification.",
+            "PASS means no findings were emitted by the enabled checks for these inputs; it is not a proof of security or a security certification.",
             "Model-assisted explanations are advisory, citation-validated, and cannot change findings, severities, or the decision.",
         ],
     }
