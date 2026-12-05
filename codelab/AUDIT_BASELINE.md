@@ -69,3 +69,19 @@ The resource-manager gap identified above now has an implementation proposal on 
 - `make qemu-codelab-resmgr` builds, boots, and verifies the sequence. The QNX workflow also runs it and adds its log, IFS, and compiled policy to the signed-run provenance inventory.
 
 **Validation status at branch creation:** host verifier tests are included in the normal pytest suite; the QNX compiler, mkifs build, and live QEMU run remain pending the workflow execution. Do not describe the resource-manager runtime gap as closed until that live QNX job passes and the resulting log shows the required three-record sequence.
+
+
+## Post-baseline disposition — Run 48 (2026-12-04)
+
+The findings table above is a **frozen 2026-12-01 source-inspection snapshot**. It is not a description of the current implementation. The following later work supersedes several of its pending actions:
+
+| Baseline area | Current disposition | Evidence boundary |
+|---|---|---|
+| Clean-machine route | A host/offline route and a separate QNX SDP 8.0 preflight are now documented in `codelab/README.md` and the HTML codelab. | Host replay does not boot QNX. |
+| Persistent resource manager | A dedicated IFS target now launches `minimal_resmgr`; the verifier requires allowed attach, a separate client open, then denied attach with `EACCES`. Run 48's QNX workflow artifact bundle contains `codelab_resmgr.log`. | The raw Run 48 resource-manager log is retained in the workflow artifact, not duplicated at `evidence/qemu_logs/codelab_resmgr.log` in the repository. Retrieve it from [Run 48](https://github.com/anshika-lamba/secpol-audit/actions/runs/47307920248) and use the artifact index to identify the bundle. |
+| Exact generated remediation | The remediation engine's own M3 output was compiled and booted; the Run 48 verifier checks byte identity, zero residual paths, direct denial, first-hop success, second-hop `EPERM`, and PID lineage. | QNX Neutrino 8.0 under QEMU x86_64 TCG; not physical hardware. See [the generated-policy evidence contract](../docs/ENGINE_FIX_EVIDENCE.md). |
+| Independent challenge | A focused semantic grader now checks zero residual escalation and required challenge invariants, including preserved UI-to-helper channel connectivity. | It is an exercise grader, not general policy equivalence or live QNX proof. |
+| Incomplete evidence | CI exercises an alert-only sentry fixture and requires it to remain incomplete rather than upgrading it to a correlated escalation observation. | This is automated fixture coverage, not an independent learner's live dropped-event experiment. |
+| Independent learner usability | **NOT YET RUN.** The separate protocol remains the required record for an uncoached non-author test. | Do not claim independent human validation from author rehearsal or CI. |
+
+The WS8.4 section below records what was proposed at branch creation. Its pending-at-creation wording is historical; the successful Run 48 artifact is the later target-side evidence. This update does not convert a workflow artifact into a committed local log, nor does it claim an independent learner test.
