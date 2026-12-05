@@ -59,6 +59,12 @@ jobs:
           print("Wheel contains packaged fallback dashboard")
           PY
 
+      - name: Build and validate PyPI source and wheel distributions
+        run: |
+          python -m pip install -q build twine
+          python -m build --sdist --wheel --outdir /tmp/secpol-pypi-dist
+          python -m twine check /tmp/secpol-pypi-dist/*
+
       - name: Syntax-check landing page JavaScript
         run: |
           python - <<'PY'
