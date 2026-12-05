@@ -12,6 +12,7 @@ import hashlib
 import json
 import re
 import sys
+import zlib
 from collections import Counter
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
@@ -211,7 +212,7 @@ def _read_indexed_log(evidence: Path, rel: str) -> bytes:
         raise FileNotFoundError(path)
     try:
         return gzip.decompress(compressed.read_bytes())
-    except (OSError, EOFError) as exc:
+    except (OSError, EOFError, zlib.error) as exc:
         raise ValueError(f"compressed evidence log is invalid: {rel}") from exc
 
 
