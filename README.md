@@ -2,7 +2,11 @@
 
 [![CI](https://github.com/anshika-lamba/secpol-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/anshika-lamba/secpol-audit/actions/workflows/ci.yml)
 
-**Map a compromised QNX process's reachable privilege paths. Probe selected operations on QNX 8.0. Correlate the result with kernel security events. Then test whether a proposed policy change blocks the path.**
+**Your car's infotainment process cannot directly reach a protected service. Could it reach that service through another security type?**
+
+In the QNX 8.0 demonstration, a process starting as `ivi_ui_t` can follow a two-hop type-transition path through `diag_helper_t` to `can_hal_t`. The project analyzes that transitive path, observes a real QEMU process lineage, and tests a policy change that blocks the second transition.
+
+`can_hal_t` is a protected demonstration service endpoint—not physical CAN hardware. This is a connected-vehicle security scenario, not a claim of a real vehicle or CAN-bus compromise.
 
 secpol-audit is a QNX Neutrino 8.0 security-policy analysis and runtime-evidence toolkit. It combines a deterministic host-side Python analyzer with QNX-native probes, a libsecpolev event observer, evidence verifiers, remediation analysis and reviewer-facing interfaces.
 
