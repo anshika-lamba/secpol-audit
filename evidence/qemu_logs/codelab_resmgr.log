@@ -1,0 +1,17 @@
+c[?7l[2J[0mSeaBIOS (version 1.17.0-debian-1.17.0-1ubuntu1)
+
+
+iPXE (https://ipxe.org) 00:03.0 CA00 PCI2.10 PnP PMM+1EFC8CA0+1EF08CA0 CA00
+Press Ctrl-B to configure iPXE (PCI 00:03.0)...                                                                               
+
+
+Booting from ROM..
+non UEFI or UEFI+CSM boot
+ACPI table not found (0x4746434d)
+System behaves poorly without PCID support.
+overriding mask for controller 2, vector_base 0
+=== CODELAB_RESMGR_BEGIN ===
+ATTACH=ALLOW path=/dev/codelab_allow pid=4098 id=0
+CLIENT_OPEN=ALLOW path=/dev/codelab_allow pid=8195
+ATTACH=DENIED path=/dev/codelab_deny pid=16387 errno=13 (Permission denied)
+=== SECPOL_AUDIT_DONE ===

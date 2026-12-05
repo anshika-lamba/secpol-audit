@@ -1,0 +1,71 @@
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+
+from harness import verify_engine_fix
+from secpol_audit.demo import step_boundary
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+MUTANTS = REPO_ROOT / "qnx_demo" / "mutants"
+
+
+def _boundary_root(tmp_path: Path, *, include_log: bool = True) -> Path:
+    source_dir = tmp_path / "qnx_demo" / "mutants"
+    source_dir.mkdir(parents=True)
+    shutil.copyfile(MUTANTS / "M3_2hop_escalate.secpol", source_dir / "M3_2hop_escalate.secpol")
+    shutil.copyfile(MUTANTS / "M3_fixed.secpol", source_dir / "M3_fixed.secpol")
+    build_dir = tmp_path / "qnx_demo" / "build"
+    build_dir.mkdir(parents=True)
+    (build_dir / "M3_engine_fixed.secpol").write_text("booted policy bytes", encoding="utf-8")
+    if include_log:
+        log = tmp_path / "evidence" / "qemu_logs" / "M3_engine_fixed.log"
+        log.parent.mkdir(parents=True)
+        log.write_text("committed QEMU serial log", encoding="utf-8")
+    return tmp_path
+
+
+def test_boundary_fails_when_engine_verifier_reports_failure(tmp_path: Path, monkeypatch) -> None:
+    root = _boundary_root(tmp_path)
+    monkeypatch.setattr(
+        verify_engine_fix,
+        "validate_engine_fix",
+        lambda *_args, **_kwargs: ["booted policy digest mismatch"],
+    )
+
+    step = step_boundary(root)
+
+    assert not step.ok
+    assert step.data["engine_fix_status"].startswith("FAIL:")
+    assert any("booted policy digest mismatch" in line for line in step.lines)
+
+
+def test_boundary_fails_when_engine_qemu_log_is_missing(tmp_path: Path) -> None:
+    step = step_boundary(_boundary_root(tmp_path, include_log=False))
+
+    assert not step.ok
+    assert step.data["engine_fix_status"] == "NOT YET BOOTED"
+    assert any("close the gap" in line for line in step.lines)
+
+
+def test_boundary_fails_closed_if_engine_verifier_raises(tmp_path: Path, monkeypatch) -> None:
+    root = _boundary_root(tmp_path)
+
+    def explode(*_args, **_kwargs):
+        raise RuntimeError("simulated verifier crash")
+
+    monkeypatch.setattr(verify_engine_fix, "validate_engine_fix", explode)
+    step = step_boundary(root)
+
+    assert not step.ok
+    assert "RuntimeError: simulated verifier crash" in " ".join(step.lines)
+
+
+def test_boundary_passes_only_when_engine_verifier_passes(tmp_path: Path, monkeypatch) -> None:
+    root = _boundary_root(tmp_path)
+    monkeypatch.setattr(verify_engine_fix, "validate_engine_fix", lambda *_args, **_kwargs: [])
+
+    step = step_boundary(root)
+
+    assert step.ok
+    assert step.data["engine_fix_status"] == "PASS"
