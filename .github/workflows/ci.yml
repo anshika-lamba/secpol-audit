@@ -98,8 +98,13 @@ jobs:
 
       - name: Smoke-test one-command demo and canonical Run 48 evidence replay
         run: |
-          output="$(secpol-audit demo --quick)"
+          set +e
+          output="$(secpol-audit demo --quick 2>&1)"
+          demo_rc=$?
+          set -e
           echo "$output"
+          echo "secpol-audit demo --quick exit code: $demo_rc"
+          test "$demo_rc" -eq 0
           echo "$output" | grep -F "DEMO: COMPLETE"
           echo "$output" | grep -E "Run 48 manifest: [0-9]+/[0-9]+ indexed log hashes match"
 
