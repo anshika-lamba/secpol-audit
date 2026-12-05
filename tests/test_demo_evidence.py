@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
+import tarfile
 from pathlib import Path
 
 import pytest
 
-from secpol_audit.demo import verify_run48_evidence
+from secpol_audit.demo import _read_indexed_log, verify_run48_evidence
 
 
 def _sha(data: bytes) -> str:
@@ -156,6 +158,31 @@ def test_run48_rejects_corrupt_compressed_archival_log(tmp_path: Path) -> None:
 
     assert total == 1
     assert bad == ["secpolgen/secpolgen_capture.log"]
+
+
+def test_run48_prefers_archive_when_repository_copy_is_stale(tmp_path: Path) -> None:
+    canonical = b"exact original Run 48 capture bytes\\r\\n"
+    root = _fixture(tmp_path, {"M3_fixed.log": b"stale historical copy"})
+    evidence = root / "evidence"
+    index_path = evidence / "run_48/ARTIFACT_INDEX.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index["evidence_logs_sha256"] = {"M3_fixed.log": _sha(canonical)}
+    _rewrite_index(root, index)
+
+    archive_bytes = io.BytesIO()
+    with tarfile.open(fileobj=archive_bytes, mode="w:xz") as archive:
+        info = tarfile.TarInfo("M3_fixed.log")
+        info.size = len(canonical)
+        info.mtime = 0
+        archive.addfile(info, io.BytesIO(canonical))
+    (evidence / "run_48/indexed-logs.tar.xz").write_bytes(archive_bytes.getvalue())
+
+    total, bad = verify_run48_evidence(root)
+    recovered = _read_indexed_log(evidence, "M3_fixed.log", _sha(canonical))
+
+    assert total == 1
+    assert bad == []
+    assert recovered == canonical
 
 
 def test_run48_verifies_top_level_and_nested_log_paths(tmp_path: Path) -> None:
