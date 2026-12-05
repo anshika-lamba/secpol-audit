@@ -186,3 +186,121 @@ def test_non_object_manifest_root_fails_closed(tmp_path: Path) -> None:
     manifest.parent.mkdir(parents=True)
     manifest.write_text('["not", "an", "object"]', encoding="utf-8")
     assert verify_manifest(tmp_path, manifest) == ["manifest root must be a JSON object"]
+
+
+def _canonical_v3_fixture(tmp_path: Path) -> Path:
+    evidence = tmp_path / "evidence"
+    run_dir = evidence / "run_48"
+    archive_dir = evidence / "archive"
+    run_dir.mkdir(parents=True)
+    archive_dir.mkdir(parents=True)
+
+    source_commit = "a" * 40
+    capture_date = "2026-12-04T09:49:56Z"
+    workflow_url = "https://github.com/owner/repo/actions/runs/47307920248"
+    artifacts = []
+    for artifact_id in range(1, 8):
+        artifacts.append({
+            "id": artifact_id,
+            "name": f"artifact-{artifact_id}",
+            "size_bytes": 1000 + artifact_id,
+            "archive_sha256": f"{artifact_id:064x}",
+            "created_at": "2026-12-04T09:50:00Z",
+            "expires_at": "2027-03-04T09:35:19Z",
+            "contains": ["fixture"],
+        })
+
+    index = {
+        "schema_version": 1,
+        "capture_id": "run_48",
+        "source_commit": source_commit,
+        "capture_date": capture_date,
+        "workflow": {
+            "run_id": "47307920248",
+            "url": workflow_url,
+            "job_status": "success",
+        },
+        "provenance_manifest": {
+            "artifact_id": 1,
+            "artifact_sha256": artifacts[0]["archive_sha256"],
+            "subject_sha256": "c" * 64,
+            "attestation_verification": "verified",
+        },
+        "oracle_receipt": {
+            "artifact_id": 2,
+            "artifact_sha256": artifacts[1]["archive_sha256"],
+            "subject_sha256": "d" * 64,
+            "attestation_verification": "verified",
+        },
+        "artifacts": artifacts,
+    }
+    index_path = run_dir / "ARTIFACT_INDEX.json"
+    index_path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+
+    old = {
+        "source_commit": "b" * 40,
+        "capture_date": "2026-11-29T02:34:00Z",
+        "images_sha256": {},
+        "retained_logs_not_recaptured": {"logs": ["old.log"], "note": "historical"},
+    }
+    archive_path = archive_dir / "MANIFEST_2026-11-29.json"
+    archive_path.write_text(json.dumps(old, indent=2) + "\n", encoding="utf-8")
+
+    pointer = {
+        "schema_version": 3,
+        "canonical_capture": {
+            "capture_id": "run_48",
+            "index_path": "run_48/ARTIFACT_INDEX.json",
+            "index_sha256": _digest(index_path),
+            "source_commit": source_commit,
+            "capture_date": capture_date,
+            "workflow_run_id": "47307920248",
+            "workflow_run_url": workflow_url,
+        },
+        "provenance_manifest_sha256": "c" * 64,
+        "oracle_receipt_sha256": "d" * 64,
+        "historical_archive": {
+            "path": "archive/MANIFEST_2026-11-29.json",
+            "source_commit": old["source_commit"],
+            "capture_date": old["capture_date"],
+        },
+    }
+    manifest = evidence / "MANIFEST.json"
+    manifest.write_text(json.dumps(pointer, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
+def test_canonical_run48_pointer_passes_and_preserves_legacy_archive(tmp_path: Path) -> None:
+    manifest = _canonical_v3_fixture(tmp_path)
+    assert verify_manifest(tmp_path, manifest) == []
+
+
+def test_canonical_run48_pointer_detects_index_hash_drift(tmp_path: Path) -> None:
+    manifest = _canonical_v3_fixture(tmp_path)
+    index = tmp_path / "evidence" / "run_48" / "ARTIFACT_INDEX.json"
+    index.write_text(index.read_text(encoding="utf-8") + "tampered", encoding="utf-8")
+    assert any("canonical index SHA-256 mismatch" in item for item in verify_manifest(tmp_path, manifest))
+
+
+def test_canonical_run48_pointer_rejects_missing_historical_archive(tmp_path: Path) -> None:
+    manifest = _canonical_v3_fixture(tmp_path)
+    (tmp_path / "evidence" / "archive" / "MANIFEST_2026-11-29.json").unlink()
+    assert any("historical manifest archive" in item and "missing" in item for item in verify_manifest(tmp_path, manifest))
+
+
+def test_canonical_run48_pointer_rejects_artifact_receipt_digest_mismatch(tmp_path: Path) -> None:
+    manifest = _canonical_v3_fixture(tmp_path)
+    index_path = tmp_path / "evidence" / "run_48" / "ARTIFACT_INDEX.json"
+    data = json.loads(index_path.read_text(encoding="utf-8"))
+    data["provenance_manifest"]["artifact_sha256"] = "f" * 64
+    index_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    pointer = json.loads(manifest.read_text(encoding="utf-8"))
+    pointer["canonical_capture"]["index_sha256"] = _digest(index_path)
+    manifest.write_text(json.dumps(pointer, indent=2) + "\n", encoding="utf-8")
+    assert any("archive digest does not match artifact inventory" in item for item in verify_manifest(tmp_path, manifest))
+
+
+def test_canonical_run48_pointer_checks_expected_commit(tmp_path: Path) -> None:
+    manifest = _canonical_v3_fixture(tmp_path)
+    errors = verify_manifest(tmp_path, manifest, expected_commit="e" * 40)
+    assert any("source_commit mismatch" in item for item in errors)
