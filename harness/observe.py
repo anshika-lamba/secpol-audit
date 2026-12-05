@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Parse QNX 8.0 QEMU serial logs (`pidin -f a_n`, `errno`, `DIRECT_RESULT`, `HOP1_SPAWN`, `HOP2_SPAWN`, `HOP2_RESULT`)."""
+"""Parse QNX 8.0 QEMU serial logs (`pidin -f a_n`, `errno`, `DIRECT_RESULT`, `HOP1_SPAWN`, `HOP2_SPAWN`, `HOP1_SETUP_ERROR`, `HOP2_SETUP_ERROR`, `HOP2_RESULT`)."""
 
 from __future__ import annotations
 
@@ -171,9 +171,11 @@ def main(argv: list[str] | None = None) -> int:
                 f"(child_pid={obs.hop2_child_pid}, errno={obs.hop2_spawn_errno})"
             )
         if obs.hop1_setup_error_source is not None:
-            print(f"  Hop 1 setup error: ERROR (source={obs.hop1_setup_error_source}, errno={obs.hop1_setup_error_errno})")
+            print(\n                f"  Hop 1 setup error: ERROR (source={obs.hop1_setup_error_source}, "
+                f"errno={obs.hop1_setup_error_errno})"\n            )
         if obs.hop2_setup_error_source is not None:
-            print(f"  Hop 2 setup error: ERROR (source={obs.hop2_setup_error_source}, errno={obs.hop2_setup_error_errno})")
+            print(\n                f"  Hop 2 setup error: ERROR (source={obs.hop2_setup_error_source}, "
+                f"errno={obs.hop2_setup_error_errno})"\n            )
         if obs.hop2_probe_pid is not None:
             print(f"  Hop 2 probe pid:  {obs.hop2_probe_pid}")
         if obs.hop2_transition is not None:
