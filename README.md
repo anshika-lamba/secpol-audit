@@ -107,11 +107,17 @@ Activate the environment:
 source .venv/bin/activate
 ```
 
-Install and run:
+Install from PyPI (no repository clone required):
+
+```bash
+python -m pip install secpol-audit
+secpol-audit demo --quick
+```
+
+For contributor development from a source checkout, install the development extras and run the test suite:
 
 ```bash
 python -m pip install -e ".[dev]"
-secpol-audit demo --quick
 pytest -q
 ```
 
