@@ -195,6 +195,8 @@ def _canonical_v3_fixture(tmp_path: Path) -> Path:
     run_dir.mkdir(parents=True)
     archive_dir.mkdir(parents=True)
 
+    source_policy = tmp_path / "source_policy.secpol"
+    source_policy.write_text("type test_t;\\n", encoding="utf-8")
     source_commit = "a" * 40
     capture_date = "2026-12-04T09:49:56Z"
     workflow_url = "https://github.com/owner/repo/actions/runs/47307920248"
@@ -220,6 +222,11 @@ def _canonical_v3_fixture(tmp_path: Path) -> Path:
             "url": workflow_url,
             "job_status": "success",
         },
+        "policies_sha256": {"source_policy.secpol": _digest(source_policy)},
+        "generated_policies_sha256": {"generated.secpol": "1" * 64},
+        "compiled_policies_sha256": {"compiled.secpol.bin": "2" * 64},
+        "images_sha256": {"system.ifs": "3" * 64},
+        "evidence_logs_sha256": {"run.log": "4" * 64},
         "provenance_manifest": {
             "artifact_id": 1,
             "artifact_sha256": artifacts[0]["archive_sha256"],
