@@ -157,6 +157,52 @@ def _verify_canonical_index(
         if workflow.get("job_status") != "success":
             errors.append("canonical index workflow job_status must be success")
 
+        # Source policies are committed with the repository and can be checked
+        # locally. Generated binaries and QEMU images remain in the attested
+        # Actions artifact bundle and are validated by their recorded digests.
+        policies = index.get("policies_sha256")
+        if not isinstance(policies, dict) or not policies:
+            errors.append("canonical index policies_sha256 must be a non-empty object")
+        else:
+            for name, expected in sorted(policies.items()):
+                if (
+                    not isinstance(name, str)
+                    or not isinstance(expected, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", expected)
+                ):
+                    errors.append(f"canonical index policies_sha256.{name}: invalid SHA-256 digest")
+                    continue
+                try:
+                    policy_path = _resolve_policy(root, name)
+                except (ValueError, OSError) as exc:
+                    errors.append(f"canonical index policies_sha256.{name}: {exc}")
+                    continue
+                actual = _sha256(policy_path)
+                if actual != expected:
+                    errors.append(
+                        f"canonical index policies_sha256.{name}: SHA-256 mismatch "
+                        f"(expected {expected}, got {actual})"
+                    )
+
+        for section in (
+            "generated_policies_sha256",
+            "compiled_policies_sha256",
+            "images_sha256",
+            "evidence_logs_sha256",
+        ):
+            entries = index.get(section)
+            if not isinstance(entries, dict) or not entries:
+                errors.append(f"canonical index {section} must be a non-empty object")
+                continue
+            for name, digest in entries.items():
+                if (
+                    not isinstance(name, str)
+                    or not name
+                    or not isinstance(digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                ):
+                    errors.append(f"canonical index {section}.{name}: invalid SHA-256 entry")
+
         artifacts = index.get("artifacts")
         by_id: dict[int, dict[str, object]] = {}
         if not isinstance(artifacts, list) or not artifacts:
