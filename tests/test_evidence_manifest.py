@@ -311,3 +311,12 @@ def test_canonical_run48_pointer_checks_expected_commit(tmp_path: Path) -> None:
     manifest = _canonical_v3_fixture(tmp_path)
     errors = verify_manifest(tmp_path, manifest, expected_commit="e" * 40)
     assert any("source_commit mismatch" in item for item in errors)
+
+
+def test_canonical_run48_pointer_detects_source_policy_hash_drift(tmp_path: Path) -> None:
+    manifest = _canonical_v3_fixture(tmp_path)
+    (tmp_path / "source_policy.secpol").write_text("tampered policy", encoding="utf-8")
+    assert any(
+        "canonical index policies_sha256.source_policy.secpol: SHA-256 mismatch" in item
+        for item in verify_manifest(tmp_path, manifest)
+    )
