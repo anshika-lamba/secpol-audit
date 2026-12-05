@@ -1,11 +1,11 @@
-"""Registry for the verification, demo, explanation and trace subcommands."""
+"""Registry for verification, demo, explanation, review and trace subcommands."""
 
 from __future__ import annotations
 
 import argparse
 from importlib import import_module
 
-_MODULES = ("bench", "equiv", "demo", "explain", "trace", "mkifs_conformance")
+_MODULES = ("bench", "equiv", "demo", "explain", "review", "trace", "mkifs_conformance")
 
 
 def register(sub: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
