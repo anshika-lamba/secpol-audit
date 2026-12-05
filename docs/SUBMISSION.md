@@ -6,6 +6,21 @@ A deterministic QNX Neutrino 8.0 security-policy auditor that traces transitive 
 
 **The demonstrated result:** the separate M3 sentry lineage capture ([`M3_sentry_escalate.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M3_sentry_escalate.log)) records a successful process chain `16388 → 20485 → 20486` across two `settypeid` transitions, followed by `HOP2_RESULT=GRANTED`. The separate M0 sentry capture ([`M0_sentry_clean.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M0_sentry_clean.log)) records the first transition denied with `EPERM` and no child process. The 12-probe completeness results below belong to the separate M3/M0 Blast capture set; they are not counts for the sentry lineage logs. All target captures are QNX Neutrino 8.0 QEMU x86_64 TCG results, not physical-hardware measurements.
 
+## Latest canonical QNX evidence: Run 48
+
+The latest canonical target capture currently indexed by the repository is [Run 48](https://github.com/anshika-lamba/secpol-audit/actions/runs/47307920248), captured on December 4, 2026 at 09:49:56 UTC from source commit [6f0d982](https://github.com/anshika-lamba/secpol-audit/commit/6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2). The root [evidence manifest](../evidence/MANIFEST.json) now points to the [canonical artifact index](../evidence/run_48/ARTIFACT_INDEX.json); the older November 29 manifest is preserved in the archive and is no longer the current receipt.
+
+Run 48 completed the QNX-enabled workflow successfully. Its checks included:
+
+- A live QNX 8.0 oracle comparison covering 10 secpolcompile cases and 49 mkifs cases, with 14 conservative rejections and zero silent disagreements, parser crashes or mkifs execution errors.
+- The remediation engine's own generated M3 policy compiled and booted; its verifier checked byte-identical policy content, zero residual static escalation paths, and denial of the second hop with EPERM from the first-hop child.
+- A persistent resource-manager exercise covering allowed attachment, a separate client open, and policy-denied attachment.
+- Independent M0/M3 blast-probe schedules, vulnerable/fixed ADAS 12-type policy-model probes, sentry lineage logs, and a stock QNX secpolgenerate capture.
+
+The workflow created GitHub build-provenance attestations for the schema-v2 provenance manifest and oracle receipt, and successfully ran attestation verification. Their subject hashes, attestation links, seven artifact IDs, and archive SHA-256 digests are recorded in [the Run 48 artifact index](../evidence/run_48/ARTIFACT_INDEX.json). The original schema-v2 manifest and generated images remain in the corresponding GitHub Actions artifacts; they were not rewritten to manufacture a new attestation.
+
+**Scope remains narrow:** Run 48 is QNX Neutrino 8.0 under QEMU x86_64 TCG, not a physical-hardware run. AArch64 was cross-compiled only, not booted. The ADAS fixture is a 12-type policy model, not twelve independent production services. GitHub Actions artifacts expire on March 4, 2027; [the evidence README](../evidence/run_48/README.md) documents retrieval and verification.
+
 ## The problem
 
 QNX security policy is distributed across security types, abilities, type-transition rules, boot-image configuration, and resource-manager attachment permissions. Reviewing one declaration at a time can miss the effect of composing those declarations across multiple processes. A UI-facing domain may be allowed to spawn an intermediate helper, which can then transition into a type with hardware-facing abilities or a privileged resource-manager path.

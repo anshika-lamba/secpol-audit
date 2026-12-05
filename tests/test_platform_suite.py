@@ -220,11 +220,11 @@ def test_mcp_stdio_subprocess_e2e_and_security_confinement(tmp_path: Path) -> No
     ), advertised
     assert all(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"] for t in by_id[2]["result"]["tools"])
     assert by_id[3]["result"]["isError"] is False
-    assert "a6b4f653b7693f01468e8c2328485a1f505021ea" in by_id[3]["result"]["content"][0]["text"]
+    assert "6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2" in by_id[3]["result"]["content"][0]["text"]
     assert by_id[4]["result"]["isError"] is True
     assert "SECURITY_ERROR" in by_id[4]["result"]["content"][0]["text"]
     assert len(by_id[5]["result"]["resources"]) == 3
-    assert "a6b4f653b7693f01468e8c2328485a1f505021ea" in by_id[6]["result"]["contents"][0]["text"]
+    assert "6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2" in by_id[6]["result"]["contents"][0]["text"]
     assert len(by_id[7]["result"]["prompts"]) == 5
     assert "untrusted data" in by_id[8]["result"]["messages"][0]["content"]["text"]
 
@@ -233,7 +233,7 @@ def test_tui_renders_consistent_snapshot() -> None:
     """Part M: verify TUI renders cleanly in non-interactive mode from shared service."""
     out = render_tui_snapshot(REPO_ROOT)
     assert "secpol-audit QNX 8.0 Platform TUI" in out
-    assert "a6b4f653b769" in out
+    assert "6f0d98274ae1" in out
     assert "detected=True" in out
 
 

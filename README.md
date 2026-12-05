@@ -22,6 +22,7 @@ The tool keeps those boundaries visible instead of collapsing them into a single
 | Reproduce the resource-manager exercise | [QNX 8.0 codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) |
 | Follow the modules and data flow | [Architecture and code map](docs/ARCHITECTURE.md) |
 | Inspect results, evidence and caveats | [Submission and evidence notes](docs/SUBMISSION.md) |
+| Inspect the latest canonical QNX capture | [Run 48 evidence index](evidence/run_48/README.md) |
 | Understand codelab experiment boundaries | [Codelab learner map](codelab/LEARNER_MAP.md) |
 | Review codelab execution limits | [Codelab audit baseline](codelab/AUDIT_BASELINE.md) |
 

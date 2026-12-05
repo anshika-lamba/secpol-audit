@@ -52,6 +52,220 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def _verify_canonical_index(
+    root: Path, manifest_path: Path, data: dict[str, object],
+    *, expected_commit: str | None = None,
+) -> list[str]:
+    """Verify the v3 root pointer, canonical Run 48 index, and archived legacy receipt."""
+    errors: list[str] = []
+    canonical = data.get("canonical_capture")
+    if not isinstance(canonical, dict):
+        return ["canonical_capture must be an object"]
+
+    source_commit = canonical.get("source_commit")
+    capture_date = canonical.get("capture_date")
+    if not isinstance(source_commit, str) or not re.fullmatch(r"[0-9a-f]{40}", source_commit):
+        errors.append("canonical_capture.source_commit must be a full Git SHA")
+    if expected_commit is not None and source_commit != expected_commit:
+        errors.append(
+            f"source_commit mismatch: expected {expected_commit}, got {source_commit}"
+        )
+    if not isinstance(capture_date, str):
+        errors.append("canonical_capture.capture_date must be an ISO-8601 string")
+    else:
+        try:
+            datetime.fromisoformat(capture_date.replace("Z", "+00:00"))
+        except ValueError:
+            errors.append("canonical_capture.capture_date is not valid ISO-8601")
+
+    index_rel = canonical.get("index_path")
+    index_digest = canonical.get("index_sha256")
+    if not isinstance(index_rel, str) or not index_rel:
+        errors.append("canonical_capture.index_path must be a repository-relative path")
+        index_path = None
+    else:
+        try:
+            index_path = _confined(
+                root, manifest_path.parent / index_rel, "canonical Run 48 index"
+            )
+        except (ValueError, OSError) as exc:
+            errors.append(str(exc))
+            index_path = None
+    if not isinstance(index_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", index_digest):
+        errors.append("canonical_capture.index_sha256 must be a lowercase SHA-256 digest")
+    elif index_path is not None:
+        actual = _sha256(index_path)
+        if actual != index_digest:
+            errors.append(
+                f"canonical index SHA-256 mismatch (expected {index_digest}, got {actual})"
+            )
+
+    historical = data.get("historical_archive")
+    if not isinstance(historical, dict):
+        errors.append("historical_archive must be an object")
+    else:
+        old_path_value = historical.get("path")
+        if not isinstance(old_path_value, str) or not old_path_value:
+            errors.append("historical_archive.path must be a repository-relative path")
+        else:
+            try:
+                old_path = _confined(
+                    root, manifest_path.parent / old_path_value, "historical manifest archive"
+                )
+                old_data = json.loads(
+                    old_path.read_text(encoding="utf-8"),
+                    object_pairs_hook=_unique_json_object,
+                )
+                if not isinstance(old_data, dict):
+                    errors.append("historical manifest archive must contain a JSON object")
+                else:
+                    if old_data.get("source_commit") != historical.get("source_commit"):
+                        errors.append("historical archive source_commit does not match root index")
+                    if old_data.get("capture_date") != historical.get("capture_date"):
+                        errors.append("historical archive capture_date does not match root index")
+            except (ValueError, OSError, json.JSONDecodeError) as exc:
+                errors.append(f"historical archive: {exc}")
+
+    index: dict[str, object] | None = None
+    if index_path is not None:
+        try:
+            parsed = json.loads(
+                index_path.read_text(encoding="utf-8"),
+                object_pairs_hook=_unique_json_object,
+            )
+            if not isinstance(parsed, dict):
+                errors.append("canonical Run 48 index root must be a JSON object")
+            else:
+                index = parsed
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            errors.append(f"cannot read canonical Run 48 index: {exc}")
+
+    if index is not None:
+        if index.get("schema_version") != 1 or index.get("capture_id") != "run_48":
+            errors.append("canonical index must be schema_version 1 and capture_id run_48")
+        for key in ("source_commit", "capture_date"):
+            if index.get(key) != canonical.get(key):
+                errors.append(f"canonical index {key} does not match root pointer")
+        workflow = index.get("workflow")
+        if not isinstance(workflow, dict):
+            errors.append("canonical index workflow must be an object")
+            workflow = {}
+        if workflow.get("run_id") != canonical.get("workflow_run_id"):
+            errors.append("canonical index workflow.run_id does not match root pointer")
+        if workflow.get("url") != canonical.get("workflow_run_url"):
+            errors.append("canonical index workflow.url does not match root pointer")
+        if workflow.get("job_status") != "success":
+            errors.append("canonical index workflow job_status must be success")
+
+        # Source policies are committed with the repository and can be checked
+        # locally. Generated binaries and QEMU images remain in the attested
+        # Actions artifact bundle and are validated by their recorded digests.
+        policies = index.get("policies_sha256")
+        if not isinstance(policies, dict) or not policies:
+            errors.append("canonical index policies_sha256 must be a non-empty object")
+        else:
+            for name, expected in sorted(policies.items()):
+                if (
+                    not isinstance(name, str)
+                    or not isinstance(expected, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", expected)
+                ):
+                    errors.append(f"canonical index policies_sha256.{name}: invalid SHA-256 digest")
+                    continue
+                try:
+                    policy_path = _resolve_policy(root, name)
+                except (ValueError, OSError) as exc:
+                    errors.append(f"canonical index policies_sha256.{name}: {exc}")
+                    continue
+                actual = _sha256(policy_path)
+                if actual != expected:
+                    errors.append(
+                        f"canonical index policies_sha256.{name}: SHA-256 mismatch "
+                        f"(expected {expected}, got {actual})"
+                    )
+
+        for section in (
+            "generated_policies_sha256",
+            "compiled_policies_sha256",
+            "images_sha256",
+            "evidence_logs_sha256",
+        ):
+            entries = index.get(section)
+            if not isinstance(entries, dict) or not entries:
+                errors.append(f"canonical index {section} must be a non-empty object")
+                continue
+            for name, digest in entries.items():
+                if (
+                    not isinstance(name, str)
+                    or not name
+                    or not isinstance(digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                ):
+                    errors.append(f"canonical index {section}.{name}: invalid SHA-256 entry")
+
+        artifacts = index.get("artifacts")
+        by_id: dict[int, dict[str, object]] = {}
+        if not isinstance(artifacts, list) or not artifacts:
+            errors.append("canonical index artifacts must be a non-empty list")
+            artifacts = []
+        for item in artifacts:
+            if not isinstance(item, dict):
+                errors.append("canonical index artifact entries must be objects")
+                continue
+            artifact_id = item.get("id")
+            name = item.get("name")
+            digest = item.get("archive_sha256")
+            if not isinstance(artifact_id, int) or artifact_id <= 0:
+                errors.append("canonical index artifact id must be a positive integer")
+                continue
+            if artifact_id in by_id:
+                errors.append(f"duplicate canonical artifact id: {artifact_id}")
+            by_id[artifact_id] = item
+            if not isinstance(name, str) or not name.strip():
+                errors.append(f"artifact {artifact_id} name must be non-empty")
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                errors.append(f"artifact {artifact_id} archive_sha256 must be a lowercase SHA-256 digest")
+            if not isinstance(item.get("size_bytes"), int) or item.get("size_bytes", 0) <= 0:
+                errors.append(f"artifact {artifact_id} size_bytes must be positive")
+            for time_key in ("created_at", "expires_at"):
+                time_value = item.get(time_key)
+                if not isinstance(time_value, str):
+                    errors.append(f"artifact {artifact_id} {time_key} must be ISO-8601")
+                else:
+                    try:
+                        datetime.fromisoformat(time_value.replace("Z", "+00:00"))
+                    except ValueError:
+                        errors.append(f"artifact {artifact_id} {time_key} is not valid ISO-8601")
+
+        for receipt_key, expected_id_key, expected_sha_key in (
+            ("provenance_manifest", "provenance_manifest_artifact_id", "provenance_manifest_sha256"),
+            ("oracle_receipt", "oracle_receipt_artifact_id", "oracle_receipt_sha256"),
+        ):
+            receipt = index.get(receipt_key)
+            if not isinstance(receipt, dict):
+                errors.append(f"canonical index {receipt_key} must be an object")
+                continue
+            artifact_id = receipt.get("artifact_id")
+            artifact = by_id.get(artifact_id) if isinstance(artifact_id, int) else None
+            if artifact is None:
+                errors.append(f"canonical index {receipt_key} references an unknown artifact id")
+            elif artifact.get("archive_sha256") != receipt.get("artifact_sha256"):
+                errors.append(f"canonical index {receipt_key} archive digest does not match artifact inventory")
+            subject_sha = receipt.get("subject_sha256")
+            if not isinstance(subject_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", subject_sha):
+                errors.append(f"canonical index {receipt_key}.subject_sha256 is invalid")
+            if receipt.get("attestation_verification") is None:
+                errors.append(f"canonical index {receipt_key} lacks attestation verification status")
+            root_value = data.get(expected_sha_key)
+            if root_value != subject_sha:
+                errors.append(f"root {expected_sha_key} does not match canonical index {receipt_key}")
+
+        if len(by_id) < 7:
+            errors.append("canonical index must enumerate all seven Run 48 Actions artifacts")
+
+    return errors
+
+
 def verify_manifest(
     root: Path, manifest_path: Path, *, require_capture_provenance: bool = False,
     expected_commit: str | None = None,
@@ -66,6 +280,11 @@ def verify_manifest(
         return [f"cannot read manifest: {exc}"]
     if not isinstance(data, dict):
         return ["manifest root must be a JSON object"]
+
+    if data.get("schema_version") == 3:
+        return _verify_canonical_index(
+            root, manifest_path, data, expected_commit=expected_commit
+        )
 
     commit = data.get("source_commit")
     if not isinstance(commit, str) or not re.fullmatch(r"[0-9a-f]{40}", commit):

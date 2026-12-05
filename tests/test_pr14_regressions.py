@@ -213,10 +213,21 @@ def test_docs_index_html_offline_and_evidence_manifest_integrity() -> None:
     manifest_path = REPO_ROOT / "evidence" / "MANIFEST.json"
     assert manifest_path.is_file(), "evidence/MANIFEST.json must exist"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    logs = manifest["evidence_logs_sha256"]
-    assert len(logs) > 0
-    for rel, expected_sha in logs.items():
-        p = REPO_ROOT / "evidence" / rel
-        assert p.is_file(), f"Missing evidence log: {p}"
-        actual_sha = hashlib.sha256(p.read_bytes()).hexdigest()
-        assert actual_sha == expected_sha, f"SHA-256 mismatch for {rel}"
+    assert manifest["schema_version"] == 3
+    canonical = manifest["canonical_capture"]
+    index_path = REPO_ROOT / "evidence" / canonical["index_path"]
+    assert index_path.is_file(), f"Missing canonical evidence index: {index_path}"
+    actual_index_sha = hashlib.sha256(index_path.read_bytes()).hexdigest()
+    assert actual_index_sha == canonical["index_sha256"]
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    assert index["capture_id"] == "run_48"
+    assert index["source_commit"] == canonical["source_commit"]
+    assert index["workflow"]["run_id"] == canonical["workflow_run_id"]
+    assert len(index["evidence_logs_sha256"]) > 0
+    assert len(index["artifacts"]) == 7
+
+    archive_path = REPO_ROOT / "evidence" / manifest["historical_archive"]["path"]
+    assert archive_path.is_file(), f"Missing historical manifest archive: {archive_path}"
+    archived = json.loads(archive_path.read_text(encoding="utf-8"))
+    assert archived["source_commit"] == manifest["historical_archive"]["source_commit"]
+    assert archived["capture_date"] == manifest["historical_archive"]["capture_date"]
