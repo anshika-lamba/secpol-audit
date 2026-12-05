@@ -62,3 +62,15 @@ addopts = "-ra"
 
 [tool.setuptools.package-data]
 secpol_audit = ["assets/*.html"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+show_error_codes = true
