@@ -102,6 +102,8 @@ def _log(tmp_path: Path, transform) -> Path:
     [
         (lambda t: t.replace("HOP2_SPAWN=DENIED errno=1", "HOP2_SPAWN=OK child_pid=4107"), "hop 2 must be DENIED"),
         (lambda t: t.replace("HOP1_SPAWN=OK child_pid=4106", "HOP1_SPAWN=DENIED errno=1"), "hop 1 must still be permitted"),
+        (lambda t: t + "HOP1_SETUP_ERROR=ERROR errno=22 source=posix_spawn\\n", "probe record 'HOP1_SETUP_ERROR='"),
+        (lambda t: t + "HOP2_SETUP_ERROR=ERROR errno=22 source=posix_spawn\\n", "probe record 'HOP2_SETUP_ERROR='"),
         (lambda t: t.replace("DIRECT_RESULT=DENIED errno=1", "DIRECT_RESULT=GRANTED coid=1"), "direct connection must be DENIED"),
         (lambda t: t.replace("DIAG_HELPER_START pid=4106", "DIAG_HELPER_START pid=9999"), "lineage mismatch"),
         (lambda t: t.replace("DIAG_HELPER_START pid=4106\n", ""), "DIAG_HELPER_START marker missing"),
