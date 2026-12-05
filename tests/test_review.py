@@ -25,7 +25,7 @@ def test_review_marks_static_findings_for_review_and_never_claims_runtime() -> N
 
 def test_clean_policy_pass_is_narrow_and_not_a_security_claim(tmp_path: Path) -> None:
     policy = tmp_path / "clean.secpol"
-    policy.write_text("type clean_t;\\n", encoding="utf-8")
+    policy.write_text("type clean_t;\n", encoding="utf-8")
     report = build_review(policy)
     assert report["decision"] == "PASS"
     assert report["summary"]["findings"] == 0
