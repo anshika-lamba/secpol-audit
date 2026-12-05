@@ -17,7 +17,7 @@ from secpol_audit.runtime import parse_pidin_text
 MUTANT_RE = re.compile(r"SECPOL_AUDIT_MUTANT=([A-Za-z0-9_.-]+)")
 DIRECT_RE = re.compile(r"DIRECT_RESULT=(GRANTED|DENIED)(?:\s+errno=(\d+))?")
 HOP1_RE = re.compile(r"HOP1_SPAWN=(OK|DENIED)(?:\s+(?:child_pid=(\d+)|errno=(\d+)))?")
-HOP1_SETUP_ERROR_RE = re.compile(r"HOP1_SETUP_ERROR=ERROR\s+errno=(\d+)\s+source=([A-Za-z0-9_]+)")
+HOP1_SETUP_ERROR_RE = re.compile(r"HOP1_SETUP_ERROR=ERROR\s+errno=(\d+)\s+source=([A-Za-z0-9_.-]+)")
 HOP2_SPAWN_RE = re.compile(r"HOP2_SPAWN=(OK|DENIED)(?:\s+(?:child_pid=(\d+)|errno=(\d+)))?")
 HOP2_SETUP_ERROR_RE = re.compile(r"HOP2_SETUP_ERROR=ERROR\s+errno=(\d+)\s+source=([A-Za-z0-9_]+)")
 HOP2_PROBE_RE = re.compile(r"HOP2_PROBE_START\s+pid=(\d+)")
@@ -171,11 +171,15 @@ def main(argv: list[str] | None = None) -> int:
                 f"(child_pid={obs.hop2_child_pid}, errno={obs.hop2_spawn_errno})"
             )
         if obs.hop1_setup_error_source is not None:
-            print(\n                f"  Hop 1 setup error: ERROR (source={obs.hop1_setup_error_source}, "
-                f"errno={obs.hop1_setup_error_errno})"\n            )
+            print(
+                f"  Hop 1 setup error: ERROR (source={obs.hop1_setup_error_source}, "
+                f"errno={obs.hop1_setup_error_errno})"
+            )
         if obs.hop2_setup_error_source is not None:
-            print(\n                f"  Hop 2 setup error: ERROR (source={obs.hop2_setup_error_source}, "
-                f"errno={obs.hop2_setup_error_errno})"\n            )
+            print(
+                f"  Hop 2 setup error: ERROR (source={obs.hop2_setup_error_source}, "
+                f"errno={obs.hop2_setup_error_errno})"
+            )
         if obs.hop2_probe_pid is not None:
             print(f"  Hop 2 probe pid:  {obs.hop2_probe_pid}")
         if obs.hop2_transition is not None:
