@@ -9,7 +9,10 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
+import tarfile
 import json
+import lzma
 import re
 import sys
 import zlib
@@ -200,20 +203,49 @@ def _run48_log_path(evidence: Path, rel: str) -> Path:
     return _safe_evidence_file(evidence, rel)
 
 
-def _read_indexed_log(evidence: Path, rel: str) -> bytes:
-    """Read a committed log or decompress its exact-byte archival representation."""
+def _read_indexed_log(evidence: Path, rel: str, expected_sha256: str) -> bytes:
+    """Return the exact indexed log bytes from a raw, gzip, or Run 48 archive copy."""
     path = _run48_log_path(evidence, rel)
+
     if path.is_file():
-        return path.read_bytes()
+        raw = path.read_bytes()
+        if hashlib.sha256(raw).hexdigest() == expected_sha256:
+            return raw
+
     compressed = Path(f"{path}.gz")
     if compressed.is_symlink():
         raise ValueError(f"symlinked compressed evidence path is not allowed: {rel}")
-    if not compressed.is_file():
-        raise FileNotFoundError(path)
+    if compressed.is_file():
+        try:
+            raw = gzip.decompress(compressed.read_bytes())
+        except (OSError, EOFError, zlib.error) as exc:
+            raise ValueError(f"compressed evidence log is invalid: {rel}") from exc
+        if hashlib.sha256(raw).hexdigest() == expected_sha256:
+            return raw
+
+    archive_path = _safe_evidence_file(evidence, "run_48/indexed-logs.tar.xz")
+    if archive_path.is_symlink() or not archive_path.is_file():
+        raise ValueError(f"no canonical archived representation found for {rel}")
+    archive_size = archive_path.stat().st_size
+    if archive_size > 2 * 1024 * 1024:
+        raise ValueError("Run 48 indexed-log archive exceeds the 2 MiB safety limit")
     try:
-        return gzip.decompress(compressed.read_bytes())
-    except (OSError, EOFError, zlib.error) as exc:
-        raise ValueError(f"compressed evidence log is invalid: {rel}") from exc
+        with tarfile.open(fileobj=io.BytesIO(archive_path.read_bytes()), mode="r:xz") as archive:
+            matches = [member for member in archive.getmembers() if member.name == rel]
+            if len(matches) != 1 or not matches[0].isreg():
+                raise ValueError(f"Run 48 archive does not contain exactly one regular file for {rel}")
+            member = matches[0]
+            if member.size < 0 or member.size > 16 * 1024 * 1024:
+                raise ValueError(f"archived evidence member has an invalid size: {rel}")
+            stream = archive.extractfile(member)
+            if stream is None:
+                raise ValueError(f"could not read archived evidence member: {rel}")
+            raw = stream.read(16 * 1024 * 1024 + 1)
+    except (OSError, EOFError, lzma.LZMAError, tarfile.TarError) as exc:
+        raise ValueError(f"Run 48 indexed-log archive is invalid: {exc}") from exc
+    if len(raw) != member.size or hashlib.sha256(raw).hexdigest() != expected_sha256:
+        raise ValueError(f"Run 48 archived evidence digest mismatch: {rel}")
+    return raw
 
 
 def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
@@ -253,7 +285,7 @@ def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
             bad.append(str(rel))
             continue
         try:
-            raw_log = _read_indexed_log(evidence, rel)
+            raw_log = _read_indexed_log(evidence, rel, digest)
         except (OSError, ValueError):
             bad.append(rel)
             continue
@@ -272,9 +304,13 @@ def step_evidence(root: Path) -> Step:
     s.add(f"Run 48 manifest: {total - len(bad)}/{total} indexed log hashes match (SHA-256)")
     if bad:
         s.fail("hash mismatch or missing: " + ", ".join(bad))
+    evidence = root / "evidence"
+    index_path = _safe_evidence_file(evidence, "run_48/ARTIFACT_INDEX.json")
+    index = _load_json_object(index_path, "canonical Run 48 artifact index")
+    indexed_hashes = index.get("evidence_logs_sha256", {})
     cases = (
-        ("M3 vulnerable (independent edge probes)", "M3_blast_escalate", "evidence/blast/M3_blast_escalate.log"),
-        ("M0 clean (independent edge probes)", "M0_blast_clean", "evidence/blast/M0_blast_clean.log"),
+        ("M3 vulnerable (independent edge probes)", "M3_blast_escalate", "blast/M3_blast_escalate.log"),
+        ("M0 clean (independent edge probes)", "M0_blast_clean", "blast/M0_blast_clean.log"),
     )
     manifest = root / "qnx_demo/blast_expected_probes.json"
     for label, name, rel in cases:
@@ -282,9 +318,18 @@ def step_evidence(root: Path) -> Step:
         pol = parse_secpol_file(pol_path)
         ifs = parse_ifs_file(root / "qnx_demo/build_blast.ifs.in")
         specs = load_expected_probes_manifest(manifest, policy=pol, ifs=ifs)
+        digest = indexed_hashes.get(rel) if isinstance(indexed_hashes, dict) else None
+        if not isinstance(digest, str):
+            s.fail(f"{rel} is not listed in the canonical Run 48 evidence index")
+            continue
+        try:
+            raw_log = _read_indexed_log(evidence, rel, digest)
+        except (OSError, ValueError) as exc:
+            s.fail(f"could not load canonical {rel}: {exc}")
+            continue
         rep = analyze_blast(
             pol, policy_source_bytes=pol_path.read_bytes(), ifs=ifs,
-            log_text=(root / rel).read_text(encoding="utf-8", errors="replace"), log_path=rel,
+            log_text=raw_log.decode("utf-8", errors="replace"), log_path=f"evidence/{rel}",
             expected_probe_specs=specs,
         )
         c = rep.completeness
