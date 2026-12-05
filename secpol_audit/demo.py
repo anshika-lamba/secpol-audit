@@ -128,16 +128,63 @@ def step_oracle(quick: bool) -> Step:
     return s
 
 
+def _run48_log_path(evidence: Path, rel: str) -> Path:
+    # The canonical artifact index stores top-level QEMU serial logs by basename;
+    # nested fixture logs retain their evidence-relative paths.
+    candidate = Path(rel)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise ValueError(f"unsafe evidence path: {rel}")
+    if len(candidate.parts) == 1:
+        return evidence / "qemu_logs" / candidate
+    return evidence / candidate
+
+
+def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
+    """Verify the schema-v3 pointer, canonical Run 48 index, and every indexed log."""
+    evidence = root / "evidence"
+    manifest_path = evidence / "MANIFEST.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("schema_version") != 3:
+        raise ValueError("expected evidence/MANIFEST.json schema_version 3")
+    canonical = manifest.get("canonical_capture")
+    if not isinstance(canonical, dict) or canonical.get("capture_id") != "run_48":
+        raise ValueError("root manifest does not identify canonical capture run_48")
+    index_rel = canonical.get("index_path")
+    index_digest = canonical.get("index_sha256")
+    if not isinstance(index_rel, str) or not isinstance(index_digest, str):
+        raise ValueError("canonical index path or SHA-256 is missing")
+    index_path = evidence / index_rel
+    if not index_path.is_file() or _sha256(index_path) != index_digest:
+        raise ValueError("canonical Run 48 artifact index is missing or has a SHA-256 mismatch")
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    if index.get("capture_id") != "run_48":
+        raise ValueError("artifact index capture_id is not run_48")
+    logs = index.get("evidence_logs_sha256")
+    if not isinstance(logs, dict) or not logs:
+        raise ValueError("canonical artifact index has no evidence_logs_sha256 entries")
+    bad: list[str] = []
+    for rel, digest in sorted(logs.items()):
+        if not isinstance(rel, str) or not isinstance(digest, str) or len(digest) != 64:
+            bad.append(str(rel))
+            continue
+        try:
+            path = _run48_log_path(evidence, rel)
+        except ValueError:
+            bad.append(rel)
+            continue
+        if not path.is_file() or _sha256(path) != digest:
+            bad.append(rel)
+    return len(logs), bad
+
+
 def step_evidence(root: Path) -> Step:
     s = Step("5. Replay committed QNX 8.0 QEMU evidence (no SDK needed)")
-    man = json.loads((root / "evidence/MANIFEST.json").read_text(encoding="utf-8"))
-    bad: list[str] = []
-    logs = man.get("evidence_logs_sha256", {})
-    for rel, digest in sorted(logs.items()):
-        p = root / "evidence" / rel
-        if not p.is_file() or _sha256(p) != digest:
-            bad.append(rel)
-    s.add(f"manifest: {len(logs) - len(bad)}/{len(logs)} log hashes match (SHA-256)")
+    try:
+        total, bad = verify_run48_evidence(root)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        s.fail(f"canonical Run 48 manifest validation failed: {exc}")
+        return s
+    s.add(f"Run 48 manifest: {total - len(bad)}/{total} indexed log hashes match (SHA-256)")
     if bad:
         s.fail("hash mismatch or missing: " + ", ".join(bad))
     cases = (
