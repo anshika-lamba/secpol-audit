@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sys
 from collections import Counter
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from secpol_audit import bench
@@ -42,6 +43,64 @@ def _sha256(path: Path) -> str:
     h = hashlib.sha256()
     h.update(path.read_bytes())
     return h.hexdigest()
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Reject duplicate keys instead of silently accepting the last value."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _load_json_object(path: Path, label: str) -> dict[str, Any]:
+    try:
+        value = json.loads(
+            path.read_text(encoding="utf-8"),
+            object_pairs_hook=_unique_json_object,
+        )
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{label} is not valid JSON: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return value
+
+
+def _safe_evidence_file(evidence: Path, rel: str) -> Path:
+    """Resolve a canonical evidence-relative path without traversal or symlinks."""
+    if not isinstance(rel, str) or not rel or "\\\\" in rel or "\\x00" in rel:
+        raise ValueError(f"unsafe evidence path: {rel!r}")
+    parts = rel.split("/")
+    posix_path = PurePosixPath(rel)
+    windows_path = PureWindowsPath(rel)
+    if (
+        posix_path.is_absolute()
+        or windows_path.is_absolute()
+        or windows_path.drive
+        or any(part in ("", ".", "..") for part in parts)
+    ):
+        raise ValueError(f"unsafe evidence path: {rel!r}")
+    if evidence.is_symlink():
+        raise ValueError("evidence directory must not be a symlink")
+    try:
+        base = evidence.resolve(strict=True)
+    except OSError as exc:
+        raise ValueError(f"evidence directory is unavailable: {exc}") from exc
+    if not base.is_dir():
+        raise ValueError("evidence path is not a directory")
+    candidate = base
+    for part in parts:
+        candidate = candidate / part
+        if candidate.is_symlink():
+            raise ValueError(f"symlinked evidence path is not allowed: {rel}")
+    try:
+        resolved = candidate.resolve(strict=False)
+        resolved.relative_to(base)
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise ValueError(f"evidence path escapes evidence directory: {rel}") from exc
+    return candidate
 
 
 class Step:
@@ -131,19 +190,19 @@ def step_oracle(quick: bool) -> Step:
 def _run48_log_path(evidence: Path, rel: str) -> Path:
     # The canonical artifact index stores top-level QEMU serial logs by basename;
     # nested fixture logs retain their evidence-relative paths.
-    candidate = Path(rel)
-    if candidate.is_absolute() or ".." in candidate.parts:
-        raise ValueError(f"unsafe evidence path: {rel}")
-    if len(candidate.parts) == 1:
-        return evidence / "qemu_logs" / candidate
-    return evidence / candidate
+    if not isinstance(rel, str) or not rel:
+        raise ValueError(f"unsafe evidence path: {rel!r}")
+    parts = rel.split("/")
+    if len(parts) == 1:
+        rel = f"qemu_logs/{rel}"
+    return _safe_evidence_file(evidence, rel)
 
 
 def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
     """Verify the schema-v3 pointer, canonical Run 48 index, and every indexed log."""
     evidence = root / "evidence"
-    manifest_path = evidence / "MANIFEST.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_path = _safe_evidence_file(evidence, "MANIFEST.json")
+    manifest = _load_json_object(manifest_path, "evidence/MANIFEST.json")
     if manifest.get("schema_version") != 3:
         raise ValueError("expected evidence/MANIFEST.json schema_version 3")
     canonical = manifest.get("canonical_capture")
@@ -153,10 +212,14 @@ def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
     index_digest = canonical.get("index_sha256")
     if not isinstance(index_rel, str) or not isinstance(index_digest, str):
         raise ValueError("canonical index path or SHA-256 is missing")
-    index_path = evidence / index_rel
+    if re.fullmatch(r"[0-9a-fA-F]{64}", index_digest) is None:
+        raise ValueError("canonical index SHA-256 is malformed")
+    index_path = _safe_evidence_file(evidence, index_rel)
     if not index_path.is_file() or _sha256(index_path) != index_digest:
         raise ValueError("canonical Run 48 artifact index is missing or has a SHA-256 mismatch")
-    index = json.loads(index_path.read_text(encoding="utf-8"))
+    index = _load_json_object(index_path, "canonical Run 48 artifact index")
+    if index.get("schema_version") != 1:
+        raise ValueError("expected canonical Run 48 artifact index schema_version 1")
     if index.get("capture_id") != "run_48":
         raise ValueError("artifact index capture_id is not run_48")
     logs = index.get("evidence_logs_sha256")
@@ -164,7 +227,11 @@ def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
         raise ValueError("canonical artifact index has no evidence_logs_sha256 entries")
     bad: list[str] = []
     for rel, digest in sorted(logs.items()):
-        if not isinstance(rel, str) or not isinstance(digest, str) or len(digest) != 64:
+        if (
+            not isinstance(rel, str)
+            or not isinstance(digest, str)
+            or re.fullmatch(r"[0-9a-fA-F]{64}", digest) is None
+        ):
             bad.append(str(rel))
             continue
         try:
@@ -231,13 +298,18 @@ def step_boundary(root: Path) -> Step:
             from harness.verify_engine_fix import validate_engine_fix  # noqa: PLC0415
 
             built = root / "qnx_demo/build/M3_engine_fixed.secpol"
-            fails = validate_engine_fix(src, built, log) if built.is_file() else ["booted policy copy missing"]
+            try:
+                fails = validate_engine_fix(src, built, log) if built.is_file() else ["booted policy copy missing"]
+            except Exception as exc:  # noqa: BLE001 - a verifier crash is not a pass
+                fails = [f"engine-fix verifier raised {type(exc).__name__}: {exc}"]
             status = "PASS" if not fails else "FAIL: " + "; ".join(fails)
         finally:
             sys.path.pop(0)
     s.add(f"engine output booted on QNX: {status}")
     if status == "NOT YET BOOTED":
         s.add("  close the gap: `make qemu-m3-engine-fixed` (QNX SDP 8.0 + QEMU); docs/ENGINE_FIX_EVIDENCE.md")
+    if status != "PASS":
+        s.fail(f"engine-fixed QNX evidence is not valid: {status}")
     s.data = {"relation": cmp_["relation"], "engine_fix_status": status}
     return s
 
