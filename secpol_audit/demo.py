@@ -70,7 +70,7 @@ def _load_json_object(path: Path, label: str) -> dict[str, Any]:
 
 def _safe_evidence_file(evidence: Path, rel: str) -> Path:
     """Resolve a canonical evidence-relative path without traversal or symlinks."""
-    if not isinstance(rel, str) or not rel or "\\\\" in rel or "\\x00" in rel:
+    if not isinstance(rel, str) or not rel or "\\" in rel or "\x00" in rel:
         raise ValueError(f"unsafe evidence path: {rel!r}")
     parts = rel.split("/")
     posix_path = PurePosixPath(rel)
