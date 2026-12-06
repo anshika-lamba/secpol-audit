@@ -35,6 +35,12 @@ jobs:
       - name: Run full pytest suite
         run: pytest -v
 
+      - name: Run Ruff on standalone-demo verification modules
+        run: ruff check secpol_audit/demo.py secpol_audit/verify_engine_fix.py secpol_audit/observe.py harness/verify_engine_fix.py tests/test_demo.py
+
+      - name: Run mypy on standalone-demo verification modules
+        run: mypy --follow-imports=silent secpol_audit/demo.py secpol_audit/verify_engine_fix.py secpol_audit/observe.py
+
       - name: Verify committed evidence manifest hashes and provenance fields
         run: make verify-evidence
 
@@ -64,6 +70,22 @@ jobs:
           python -m pip install -q build twine
           python -m build --sdist --wheel --outdir /tmp/secpol-pypi-dist
           python -m twine check /tmp/secpol-pypi-dist/*
+
+      - name: Install wheel and run standalone demo outside the repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m build --wheel --outdir "$RUNNER_TEMP/secpol-standalone-dist"
+          wheel="$(find "$RUNNER_TEMP/secpol-standalone-dist" -maxdepth 1 -name '*.whl' -print -quit)"
+          test -n "$wheel"
+          python -m venv "$RUNNER_TEMP/secpol-standalone-venv"
+          "$RUNNER_TEMP/secpol-standalone-venv/bin/python" -m pip install --no-deps "$wheel"
+          mkdir -p "$RUNNER_TEMP/secpol-empty"
+          (
+            cd "$RUNNER_TEMP/secpol-empty"
+            "$RUNNER_TEMP/secpol-standalone-venv/bin/secpol-audit" demo --quick | tee demo-output.txt
+            grep -F "DEMO: COMPLETE" demo-output.txt
+          )
 
       - name: Syntax-check landing page JavaScript
         run: |

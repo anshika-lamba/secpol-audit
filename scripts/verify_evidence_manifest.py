@@ -36,9 +36,30 @@ def _confined(root: Path, path: Path, label: str) -> Path:
 
 
 def _resolve_policy(root: Path, name: str) -> Path:
-    matches = [p for p in root.rglob(name) if ".git" not in p.parts]
+    """Resolve a source policy while excluding bundled demo copies."""
+    if Path(name).name != name or name in (".", ".."):
+        raise ValueError(f"policy name must be a plain filename, got {name!r}")
+
+    canonical = root / "qnx_demo" / "mutants" / name
+    if canonical.is_file():
+        return _confined(root, canonical, f"canonical source policy {name!r}")
+
+    # Small verifier fixtures and downstream repositories may place the policy
+    # elsewhere. Preserve the unique-match contract, but never count the
+    # intentionally duplicated wheel demo assets as source policies.
+    bundle_root = (root / "secpol_audit" / "assets" / "demo_bundle").resolve()
+    matches = []
+    for candidate in root.rglob(name):
+        if ".git" in candidate.parts:
+            continue
+        try:
+            candidate.resolve().relative_to(bundle_root)
+        except ValueError:
+            matches.append(candidate)
     if len(matches) != 1:
-        raise ValueError(f"policy {name!r}: expected one repository file, found {len(matches)}")
+        raise ValueError(
+            f"policy {name!r}: expected one repository file, found {len(matches)}"
+        )
     return _confined(root, matches[0], f"policy {name!r}")
 
 

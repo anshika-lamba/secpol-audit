@@ -91,37 +91,27 @@ Known limits:
 
 Requirements: Python 3.10+.
 
-### Standalone CLI (PyPI)
+### Standalone CLI and six-step demo (PyPI)
 
-Install the package for policy analysis without cloning the repository:
+Install and run the six-step fail-closed demo from any empty directory, without cloning the repository:
 
 ```bash
-python -m pip install secpol-audit
-secpol-audit --help
-secpol-audit analyze path/to/policy.secpol
+python -m pip install secpol-audit && secpol-audit demo --quick
 ```
 
-`analyze`, `blast`, `fix`, and `equiv` work on any local `.secpol` file. The standalone package does not include the repository's committed evidence archive.
+The wheel bundles the minimal canonical Run 48 policy inputs, manifest, artifact index, and indexed-log archive. Missing or mismatched evidence still fails closed.
 
-### Full demo & Run 48 evidence replay (requires source checkout)
-
-`secpol-audit demo` verifies the committed Run 48 QNX 8.0 evidence archive. It fails closed when the required `evidence/` directory and repository files are absent, so run it from a source clone:
+For source-checkout development, use:
 
 ```bash
 git clone https://github.com/anshika-lamba/secpol-audit.git
 cd secpol-audit
-pip install .
+python -m pip install -e ".[dev,quality]"
 secpol-audit demo --quick
+pytest -v
 ```
 
-Alternatively, pass `--root PATH` to point the demo at an existing source checkout.
-
-For contributor development, install the development extras and run the test suite:
-
-```bash
-python -m pip install -e ".[dev]"
-pytest -q
-```
+Use `secpol-audit demo --root PATH --quick` to select another source checkout explicitly. The bundled demo replays QNX 8.0 QEMU evidence; it does not boot QNX or claim physical-hardware validation.
 
 To replay committed evidence offline (no QNX boot):
 

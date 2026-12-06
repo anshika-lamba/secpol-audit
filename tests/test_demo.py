@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import shutil
 from pathlib import Path
 
@@ -18,10 +20,15 @@ def _boundary_root(tmp_path: Path, *, include_log: bool = True) -> Path:
     build_dir = tmp_path / "qnx_demo" / "build"
     build_dir.mkdir(parents=True)
     (build_dir / "M3_engine_fixed.secpol").write_text("booted policy bytes", encoding="utf-8")
+    evidence = tmp_path / "evidence"
+    log_bytes = b"committed QEMU serial log"
     if include_log:
-        log = tmp_path / "evidence" / "qemu_logs" / "M3_engine_fixed.log"
+        log = evidence / "qemu_logs" / "M3_engine_fixed.log"
         log.parent.mkdir(parents=True)
-        log.write_text("committed QEMU serial log", encoding="utf-8")
+        log.write_bytes(log_bytes)
+    index = evidence / "run_48" / "ARTIFACT_INDEX.json"
+    index.parent.mkdir(parents=True)
+    index.write_text(json.dumps({"evidence_logs_sha256": {"M3_engine_fixed.log": hashlib.sha256(log_bytes).hexdigest()}}), encoding="utf-8")
     return tmp_path
 
 
@@ -44,8 +51,8 @@ def test_boundary_fails_when_engine_qemu_log_is_missing(tmp_path: Path) -> None:
     step = step_boundary(_boundary_root(tmp_path, include_log=False))
 
     assert not step.ok
-    assert step.data["engine_fix_status"] == "NOT YET BOOTED"
-    assert any("close the gap" in line for line in step.lines)
+    assert step.data["engine_fix_status"].startswith("FAIL:")
+    assert any("evidence unavailable or invalid" in line for line in step.lines)
 
 
 def test_boundary_fails_closed_if_engine_verifier_raises(tmp_path: Path, monkeypatch) -> None:
