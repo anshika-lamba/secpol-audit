@@ -113,26 +113,6 @@ pytest -v
 
 Use `secpol-audit demo --root PATH --quick` to select another source checkout explicitly. The bundled demo replays QNX 8.0 QEMU evidence; it does not boot QNX or claim physical-hardware validation.
 
-### Full demo & Run 48 evidence replay (requires source checkout)
-
-`secpol-audit demo` verifies the committed Run 48 QNX 8.0 evidence archive. It fails closed when the required `evidence/` directory and repository files are absent, so run it from a source clone:
-
-```bash
-git clone https://github.com/anshika-lamba/secpol-audit.git
-cd secpol-audit
-pip install .
-secpol-audit demo --quick
-```
-
-Alternatively, pass `--root PATH` to point the demo at an existing source checkout.
-
-For contributor development, install the development extras and run the test suite:
-
-```bash
-python -m pip install -e ".[dev]"
-pytest -q
-```
-
 To replay committed evidence offline (no QNX boot):
 
 ```bash
