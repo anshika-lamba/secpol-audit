@@ -6,7 +6,7 @@ from secpol_audit.ir import ParseDiagnostic
 from secpol_audit.parser_secpol import parse_secpol_file
 
 
-def test_qnx_documented_policy_example_fails_closed_on_negative_ability_token():
+def test_qnx_documented_policy_example_fails_closed_on_postfix_ability_modifiers():
     fixture = (
         Path(__file__).parent
         / "fixtures"
@@ -19,5 +19,5 @@ def test_qnx_documented_policy_example_fails_closed_on_negative_ability_token():
 
     diagnostic = exc_info.value
     assert diagnostic.code == "PARSE_ERROR"
-    assert "Invalid ability name '-mem_phys'" in diagnostic.message
-    assert diagnostic.span.line == 37
+    assert "Dangling ability modifier(s) 'unlock noinherit' without an ability" in diagnostic.message
+    assert diagnostic.span.line == 30
