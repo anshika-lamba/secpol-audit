@@ -1,0 +1,184 @@
+# QNX 8.0 policy audit: runtime-generated capture and documentation fixture
+
+**Status:** source-attributed audit of one QNX-generated runtime policy plus one official documentation syntax fixture  
+**Audit scope:** source provenance, supported-syntax review, and fail-closed parser behavior  
+**QNX compiler status:** no new compiler invocation is claimed by this PR
+
+## Executive summary
+
+This audit records two different inputs and deliberately does not conflate them:
+
+1. **A QNX-generated policy captured from the project's QNX 8.0 QEMU exercise.** The policy text, raw console capture, and generator `unused` and `errors` outputs are committed under `evidence/secpolgenerate/`. This is actual `secpolgenerate` output from the demonstrated QNX environment, not a hand-authored synthetic policy. It is not an independently obtained customer or production-system policy.
+2. **A vendor-published QNX SDP 8.0 Utilities Reference example.** This is a documentation fixture used to check grammar compatibility. It is not a deployed policy and must not be described as one.
+
+The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example exposes a separate parser limitation: the parser fails closed on the documented postfix modifier sequence `unlock noinherit` following `fork`. The example also contains `-mem_phys`, but the parser stops earlier, so that later token is not reached by the regression test.
+
+## Audit A — QNX-generated runtime policy
+
+### Provenance
+
+| Field | Value |
+|---|---|
+| Source | QNX `secpolgenerate` output captured in the project's QNX 8.0 QEMU exercise |
+| Policy file | `evidence/secpolgenerate/qnx8_generated.secpol` |
+| Raw capture | `evidence/secpolgenerate/secpolgen_capture.log` |
+| Generator error output | `evidence/secpolgenerate/qnx8_errors.txt` |
+| Generator unused output | `evidence/secpolgenerate/qnx8_unused.txt` |
+| Policy byte length | 1,649 bytes |
+| Policy SHA-256 | `f08643016f4cee1e55f794e0dd04d509ae23cd96999aa45888784070927a8769` |
+| Git blob object ID (policy) | `d4c966874283b5574f2152732d159e90a07f1488` |
+| Capture markers | `SECPOLGEN_CAPTURE_BEGIN/END`, `SECPOLGEN_POLICY_BEGIN/END`, `SECPOLGEN_UNUSED_BEGIN/END`, `SECPOLGEN_ERRORS_BEGIN/END` |
+| Deployment provenance | Project QEMU demonstration environment; not a customer or production deployment |
+| Independent collection | No; captured by this project's own QNX exercise |
+
+The raw capture includes a `pidin` snapshot showing `can_server` running as `can_hal_t`, plus the policy text emitted between the explicit `SECPOLGEN_POLICY_BEGIN` and `SECPOLGEN_POLICY_END` markers. The repository's main CI workflow runs `secpol-audit check evidence/secpolgenerate/qnx8_generated.secpol` and rejects parser exit code 2.
+
+The policy SHA-256 identifies the committed policy file bytes. The Git blob ID is Git's object identifier and is not a SHA-256 digest.
+
+### Policy relationships observed in the policy text
+
+| Source type | Authorized relationship | Target/resource | Interpretation |
+|---|---|---|---|
+| `pipe_t` | `settypeid:pipe_t__run` plus `derive_type pipe_t run pipe_t__run` | `pipe_t__run` | Explicit derived-type transition |
+| `slogger2_t` | `settypeid:slogger2_t__run` plus `derive_type slogger2_t run slogger2_t__run` | `slogger2_t__run` | Explicit derived-type transition |
+| `random_t` | `channel_connect:slogger2_t` | `slogger2_t` channel | Explicit channel-connect ability |
+| `can_hal_t` | `allow_attach` | `/dev/name/local/can_ctrl` | Resource-manager attachment path |
+
+These are policy-authorized relationships, not vulnerability findings by themselves. The presence of a `settypeid` rule does not establish that a transition is exploitable or inappropriate; that requires the surrounding process, identity, and policy context.
+
+The generator's committed `errors` and `unused` outputs contain only their explanatory comments. This describes the contents of this capture; it does not prove that every possible system operation was exercised or that the policy is complete.
+
+### Validation boundary
+
+- **Parser:** existing CI checks this exact committed file and fails if the CLI reports a parse error (exit code 2).
+- **QNX generation:** the committed raw capture contains the generated policy and surrounding QNX console evidence.
+- **QNX compilation of this exact policy:** not separately established by this audit document.
+- **Runtime exercise of every policy relationship:** not established. The capture proves generator output and a process snapshot, not that every listed permission was exercised.
+- **Independent external deployment:** not established.
+
+This is a genuine QNX-generated policy captured from the project's runtime exercise. It is stronger than a synthetic fixture, but it is not independent validation against an unrelated external product.
+
+## Audit B — official QNX documentation syntax fixture
+
+## Provenance
+
+| Field | Value |
+|---|---|
+| Publisher | QNX |
+| Product/documentation | QNX SDP 8.0 Utilities Reference |
+| Page | `secpol` |
+| Source URL | https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpol.html |
+| Source section | “Filtering examples, based on a specific policy” |
+| Retrieval date | 2026-12-06 |
+| Source classification | Vendor documentation example |
+| Deployment provenance | None stated by the source |
+| Original filename | No downloadable policy file is provided by the source page |
+| Local fixture | `tests/fixtures/external/qnx8_secpol_utility_example.secpol` |
+| Fixture construction | Text transcription of the published example; indentation normalized; statement content retained |
+| Fixture size | 842 bytes |
+| Fixture SHA-256 | `9a8f3631d85469d15e7265c811cbfaf8282fdff8fb387499cf3d8af3c9b17302` |
+| Redistribution/licensing | The QNX page does not provide a separate license for the example. The fixture is retained as a limited test excerpt with attribution; no broader redistribution permission is asserted. |
+
+The SHA-256 identifies the exact local fixture bytes in this repository. It is not a hash published by QNX and must not be described as a hash of an original vendor-delivered file.
+
+### Policy relationships visible in the published example
+
+The example declares `sshd_t`, `user_1_t`, `user_2_t`, and `iosock_t`. Its `sshd_t` ability rule includes:
+
+- `settypeid:user_1_t,user_2_t`
+- `gain_priv:channel_connect`
+
+The policy also declares:
+
+```secpol
+allow { root_t user_1_t } iosock_t:channel connect;
+```
+
+At the policy-text level, this expresses a conditional type-transition relationship from `sshd_t` to either named user type, and an explicit channel-connect permission from `user_1_t` to channels of type `iosock_t`. The QNX reference's own filter output further describes the `SETTYPEID` grant as root-only for this example. Therefore, any interpretation of this path must retain the effective-UID condition; it is not an unconditional transition for every `sshd_t` process.
+
+The example also declares `allow_attach iosock_t /dev/socket/...`, `allow_attach iosock_t /dev/crypto`, and `allow_attach qconn_t / iosock_t`. The QNX documentation explains that the latter can create a channel of type `iosock_t` through an attachment by `qconn_t`.
+
+These are policy semantics documented by QNX. This audit does not claim that the named processes or paths exist in a deployed system, or that the example is a complete or recommended production policy.
+
+### Parser compatibility result
+
+The example also contains the following later `root_t` ability block:
+
+```secpol
+allow root_t self : ability {
+      default_priv
+      -mem_phys
+};
+```
+
+The current parser treats `unlock` and `noinherit` as modifiers that must precede an ability token. In the QNX-published example they appear after `fork`, so parsing stops with `PARSE_ERROR`: `Dangling ability modifier(s) 'unlock noinherit' without an ability`. The regression test asserts this observed diagnostic at line 30.
+
+The example later contains `-mem_phys`. The parser's current ability-name identifier expression does not admit a leading minus sign, but this token is not reached in the current end-to-end parse because the earlier postfix-modifier error stops parsing first. That second incompatibility is a source-level observation, not a separately observed parser diagnostic in this test.
+
+**Finding:** the parser does not currently accept the documented postfix ability-modifier sequence used by the official QNX example.
+
+**Secondary compatibility concern:** the documented `-mem_phys` token also falls outside the current ability-name token pattern; its precise semantics and IR representation require a separate QNX compiler-backed follow-up.
+
+**Severity:** parser compatibility gap; not a vulnerability finding and not evidence of a QNX compiler disagreement.
+
+**Recommended follow-up:** verify QNX's exact modifier ordering and negative-ability semantics against the QNX 8.0 compiler before extending the parser. Until then, retain fail-closed behavior and disclose the unsupported syntax.
+
+## Validation record
+
+| Validation | Result | Evidence/boundary |
+|---|---|---|
+| QNX-generated policy provenance | RECORDED | Committed policy and raw `secpolgenerate` capture in `evidence/secpolgenerate/` |
+| QNX-generated policy hash | RECORDED | SHA-256 above over the 1,649-byte committed policy |
+| Existing parser check for generated policy | CI-ENFORCED | Main CI checks this exact path and rejects parse exit code 2 |
+| Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
+| Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
+| Parser behavior | Regression test added | Test expects the observed fail-closed diagnostic for trailing `unlock noinherit`; CI result is pending PR checks |
+| `secpolcompile` for either audit input | NOT RUN IN THIS PR | No new QNX compiler invocation or output is included |
+| `mkifs` | NOT RUN | No image build was performed |
+| QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
+| Remediation/min-cut | NOT RUN | No remediation is proposed for a vendor documentation example |
+
+Do not count the documentation example as an independent production policy, a stock-image policy, or a compiler-validated external policy. The QNX-generated policy is from this project's own QEMU exercise, not an unrelated external deployment.
+
+## Reproduction
+
+From a source checkout with the project's test dependencies installed:
+
+```bash
+python -m pytest -q tests/test_external_qnx_documentation_policy.py
+```
+
+Verify the QNX-generated runtime policy digest:
+
+```bash
+sha256sum evidence/secpolgenerate/qnx8_generated.secpol
+```
+
+Expected digest:
+
+```text
+f08643016f4cee1e55f794e0dd04d509ae23cd96999aa45888784070927a8769  qnx8_generated.secpol
+```
+
+Verify the documentation fixture digest:
+
+```bash
+sha256sum tests/fixtures/external/qnx8_secpol_utility_example.secpol
+```
+
+The expected digest is:
+
+```text
+9a8f3631d85469d15e7265c811cbfaf8282fdff8fb387499cf3d8af3c9b17302  qnx8_secpol_utility_example.secpol
+```
+
+## Sources
+
+1. Repository evidence: [QNX-generated policy](../evidence/secpolgenerate/qnx8_generated.secpol), [raw generator capture](../evidence/secpolgenerate/secpolgen_capture.log), [generator errors](../evidence/secpolgenerate/qnx8_errors.txt), and [generator unused output](../evidence/secpolgenerate/qnx8_unused.txt).
+2. QNX, [`secpol` — QNX SDP 8.0 Utilities Reference](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpol.html), especially “Filtering examples, based on a specific policy” and the `settype` filter output.
+3. QNX, [Security policy language — QNX SDP 8.0 System Security Guide](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/secpol_language.html), for policy syntax and ability semantics.
+4. QNX, [`secpolcompile` — QNX SDP 8.0 Utilities Reference](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpolcompile.html), for the host-side compilation workflow.
+
+---
+
+**Scope statement:** This PR documents one genuine QNX-generated policy from the project's own QNX runtime exercise and one vendor-published grammar example. It does not establish independent validation against an unrelated deployed QNX product. Obtaining such a policy with provenance and redistribution permission remains future work.
