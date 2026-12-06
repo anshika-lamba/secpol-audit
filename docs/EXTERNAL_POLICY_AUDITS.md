@@ -111,15 +111,17 @@ allow root_t self : ability {
 };
 ```
 
-The current parser's ability-token validation accepts ability names beginning with an identifier character, but `-mem_phys` begins with a minus sign. The parser therefore raises a `PARSE_ERROR` with the message `Invalid ability name '-mem_phys'`.
+The current parser treats `unlock` and `noinherit` as modifiers that must precede an ability token. In the QNX-published example they appear after `fork`, so parsing stops with `PARSE_ERROR`: `Dangling ability modifier(s) 'unlock noinherit' without an ability`. The regression test asserts this observed diagnostic at line 30.
 
-This is a fail-closed rejection, not silent acceptance. It also means the current parser cannot ingest this entire official example as-is. The focused regression test records this known limitation so a future parser change cannot accidentally turn it into silent partial acceptance.
+The example later contains `-mem_phys`. The parser's current ability-name identifier expression does not admit a leading minus sign, but this token is not reached in the current end-to-end parse because the earlier postfix-modifier error stops parsing first. That second incompatibility is a source-level observation, not a separately observed parser diagnostic in this test.
 
-**Finding:** documented QNX 8.0 negative ability syntax is not currently supported by the parser.
+**Finding:** the parser does not currently accept the documented postfix ability-modifier sequence used by the official QNX example.
 
-**Severity:** compatibility gap; not a vulnerability finding.
+**Secondary compatibility concern:** the documented `-mem_phys` token also falls outside the current ability-name token pattern; its precise semantics and IR representation require a separate QNX compiler-backed follow-up.
 
-**Recommended follow-up:** implement the negative-ability grammar only after its exact QNX 8.0 semantics and IR representation are verified against the QNX compiler. Until then, retain fail-closed behavior and disclose the unsupported syntax.
+**Severity:** parser compatibility gap; not a vulnerability finding and not evidence of a QNX compiler disagreement.
+
+**Recommended follow-up:** verify QNX's exact modifier ordering and negative-ability semantics against the QNX 8.0 compiler before extending the parser. Until then, retain fail-closed behavior and disclose the unsupported syntax.
 
 ## Validation record
 
