@@ -102,7 +102,7 @@ These are policy semantics documented by QNX. This audit does not claim that the
 
 ### Parser compatibility result
 
-The fixture contains the following QNX ability rule before the later `root_t` block:
+The example also contains the following later `root_t` ability block:
 
 ```secpol
 allow root_t self : ability {
@@ -148,7 +148,19 @@ From a source checkout with the project's test dependencies installed:
 python -m pytest -q tests/test_external_qnx_documentation_policy.py
 ```
 
-Verify the committed fixture digest:
+Verify the QNX-generated runtime policy digest:
+
+```bash
+sha256sum evidence/secpolgenerate/qnx8_generated.secpol
+```
+
+Expected digest:
+
+```text
+f08643016f4cee1e55f794e0dd04d509ae23cd96999aa45888784070927a8769  qnx8_generated.secpol
+```
+
+Verify the documentation fixture digest:
 
 ```bash
 sha256sum tests/fixtures/external/qnx8_secpol_utility_example.secpol
@@ -162,9 +174,10 @@ The expected digest is:
 
 ## Sources
 
-1. QNX, [`secpol` — QNX SDP 8.0 Utilities Reference](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpol.html), especially “Filtering examples, based on a specific policy” and the `settype` filter output.
-2. QNX, [Security policy language — QNX SDP 8.0 System Security Guide](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/secpol_language.html), for policy syntax and ability semantics.
-3. QNX, [`secpolcompile` — QNX SDP 8.0 Utilities Reference](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpolcompile.html), for the host-side compilation workflow.
+1. Repository evidence: [QNX-generated policy](../evidence/secpolgenerate/qnx8_generated.secpol), [raw generator capture](../evidence/secpolgenerate/secpolgen_capture.log), [generator errors](../evidence/secpolgenerate/qnx8_errors.txt), and [generator unused output](../evidence/secpolgenerate/qnx8_unused.txt).
+2. QNX, [`secpol` — QNX SDP 8.0 Utilities Reference](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpol.html), especially “Filtering examples, based on a specific policy” and the `settype` filter output.
+3. QNX, [Security policy language — QNX SDP 8.0 System Security Guide](https://www.qnx.com/developers/docs/8.0/com.qnx.doc.security.system/topic/manual/secpol_language.html), for policy syntax and ability semantics.
+4. QNX, [`secpolcompile` — QNX SDP 8.0 Utilities Reference](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpolcompile.html), for the host-side compilation workflow.
 
 ---
 
