@@ -9,7 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from secpol_audit.verify_engine_fix import (
+from secpol_audit.verify_engine_fix import (  # noqa: E402
     EXPECTED_MUTANT,
     EXPECTED_RECORD_COUNTS,
     main,

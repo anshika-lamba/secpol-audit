@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from secpol_audit.observe import observe_serial_file
+from secpol_audit.observe import observe_serial_file  # noqa: E402
 from secpol_audit.parser_secpol import parse_secpol_text  # noqa: E402
 from secpol_audit.paths import analyze_paths  # noqa: E402
 from secpol_audit.remediate import remediate_policy_text  # noqa: E402
