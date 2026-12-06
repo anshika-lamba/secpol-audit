@@ -36,10 +36,19 @@ def _confined(root: Path, path: Path, label: str) -> Path:
 
 
 def _resolve_policy(root: Path, name: str) -> Path:
-    matches = [p for p in root.rglob(name) if ".git" not in p.parts]
-    if len(matches) != 1:
-        raise ValueError(f"policy {name!r}: expected one repository file, found {len(matches)}")
-    return _confined(root, matches[0], f"policy {name!r}")
+    """Resolve the authoritative source policy, not its packaged demo copy.
+
+    The standalone wheel intentionally bundles copies under
+    secpol_audit/assets/demo_bundle. Those copies must not make the canonical
+    repository policy lookup ambiguous.
+    """
+    if Path(name).name != name or name in (".", ".."):
+        raise ValueError(f"policy name must be a plain filename, got {name!r}")
+    return _confined(
+        root,
+        root / "qnx_demo" / "mutants" / name,
+        f"canonical source policy {name!r}",
+    )
 
 
 def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
