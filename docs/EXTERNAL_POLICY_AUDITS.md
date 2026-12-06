@@ -11,7 +11,7 @@ This audit records two different inputs and deliberately does not conflate them:
 1. **A QNX-generated policy captured from the project's QNX 8.0 QEMU exercise.** The policy text, raw console capture, and generator `unused` and `errors` outputs are committed under `evidence/secpolgenerate/`. This is actual `secpolgenerate` output from the demonstrated QNX environment, not a hand-authored synthetic policy. It is not an independently obtained customer or production-system policy.
 2. **A vendor-published QNX SDP 8.0 Utilities Reference example.** This is a documentation fixture used to check grammar compatibility. It is not a deployed policy and must not be described as one.
 
-The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example exposes a separate parser limitation: the published negative ability token `-mem_phys` is rejected fail-closed.
+The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example exposes a separate parser limitation: the parser fails closed on the documented postfix modifier sequence `unlock noinherit` following `fork`. The example also contains `-mem_phys`, but the parser stops earlier, so that later token is not reached by the regression test.
 
 ## Audit A — QNX-generated runtime policy
 
@@ -102,7 +102,7 @@ These are policy semantics documented by QNX. This audit does not claim that the
 
 ### Parser compatibility result
 
-The fixture reaches the `root_t` ability block and contains the QNX example's negative ability token:
+The fixture contains the following QNX ability rule before the later `root_t` block:
 
 ```secpol
 allow root_t self : ability {
@@ -130,7 +130,7 @@ This is a fail-closed rejection, not silent acceptance. It also means the curren
 | Existing parser check for generated policy | CI-ENFORCED | Main CI checks this exact path and rejects parse exit code 2 |
 | Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
 | Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
-| Parser behavior | Regression test added | Test expects a fail-closed diagnostic at `-mem_phys`; CI result is pending PR checks |
+| Parser behavior | Regression test added | Test expects the observed fail-closed diagnostic for trailing `unlock noinherit`; CI result is pending PR checks |
 | `secpolcompile` for either audit input | NOT RUN IN THIS PR | No new QNX compiler invocation or output is included |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
