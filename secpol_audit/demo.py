@@ -242,10 +242,13 @@ def _read_indexed_log(evidence: Path, rel: str, expected_sha256: str) -> bytes:
     if archive_size > 2 * 1024 * 1024:
         raise ValueError("Run 48 indexed-log archive exceeds the 2 MiB safety limit")
     try:
+        archive_rel = path.relative_to(evidence.resolve(strict=True)).as_posix()
         with tarfile.open(fileobj=io.BytesIO(archive_path.read_bytes()), mode="r:xz") as archive:
-            matches = [member for member in archive.getmembers() if member.name == rel]
+            matches = [member for member in archive.getmembers() if member.name == archive_rel]
             if len(matches) != 1 or not matches[0].isreg():
-                raise ValueError(f"Run 48 archive does not contain exactly one regular file for {rel}")
+                raise ValueError(
+                    f"Run 48 archive does not contain exactly one regular file for {archive_rel}"
+                )
             member = matches[0]
             if member.size < 0 or member.size > 16 * 1024 * 1024:
                 raise ValueError(f"archived evidence member has an invalid size: {rel}")
