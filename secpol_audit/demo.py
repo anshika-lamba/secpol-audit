@@ -433,8 +433,8 @@ def _write_demo_result(steps: list[Step], output_format: str) -> int:
 def _copy_bundled_demo(destination: Path) -> None:
     package_root = resources.files("secpol_audit")
     for relative in _BUNDLE_FILES:
-        resource = package_root.joinpath("assets", "demo_bundle")
-        for part in relative.split("/"):
+        resource = package_root
+        for part in ("assets", "demo_bundle", *relative.split("/")):
             resource = resource.joinpath(part)
         target = destination.joinpath(*relative.split("/"))
         target.parent.mkdir(parents=True, exist_ok=True)
