@@ -112,8 +112,7 @@ source .venv/bin/activate
 The standalone package includes the six-step, fail-closed demo and its compact canonical Run 48 evidence bundle. From any empty working directory:
 
 ```bash
-python -m pip install secpol-audit
-secpol-audit demo --quick
+python -m pip install secpol-audit && secpol-audit demo --quick
 ```
 
 To work from a source checkout instead:
