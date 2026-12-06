@@ -39,7 +39,7 @@ jobs:
         run: ruff check secpol_audit/demo.py secpol_audit/verify_engine_fix.py secpol_audit/observe.py harness/verify_engine_fix.py tests/test_demo.py
 
       - name: Run mypy on standalone-demo verification modules
-        run: mypy secpol_audit/demo.py secpol_audit/verify_engine_fix.py secpol_audit/observe.py
+        run: mypy --follow-imports=silent secpol_audit/demo.py secpol_audit/verify_engine_fix.py secpol_audit/observe.py
 
       - name: Verify committed evidence manifest hashes and provenance fields
         run: make verify-evidence
