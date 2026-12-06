@@ -16,6 +16,9 @@ import lzma
 import re
 import sys
 import zlib
+import shutil
+import tempfile
+from importlib import resources
 from collections import Counter
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
@@ -30,14 +33,23 @@ from secpol_audit.paths import analyze_paths
 from secpol_audit.remediate import remediate_policy_text
 
 _MARKERS = ("examples/adas_12svc.secpol", "evidence/MANIFEST.json", "qnx_demo/mutants")
+_BUNDLE_FILES = (
+    "examples/adas_12svc.secpol", "examples/adas_12svc.ifs",
+    "qnx_demo/mutants/M3_2hop_escalate.secpol", "qnx_demo/mutants/M3_fixed.secpol",
+    "qnx_demo/mutants/M3_blast_escalate.secpol", "qnx_demo/mutants/M0_blast_clean.secpol",
+    "qnx_demo/build_blast.ifs.in", "qnx_demo/blast_expected_probes.json",
+    "qnx_demo/build/M3_engine_fixed.secpol", "evidence/MANIFEST.json",
+    "evidence/run_48/ARTIFACT_INDEX.json", "evidence/run_48/indexed-logs.tar.xz",
+)
 
 
 def find_root(explicit: str | None = None) -> Path | None:
     candidates: list[Path] = []
     if explicit:
         candidates.append(Path(explicit))
-    cwd = Path.cwd()
-    candidates += [cwd, *cwd.parents, Path(__file__).resolve().parent.parent]
+    else:
+        cwd = Path.cwd()
+        candidates += [cwd, *cwd.parents, Path(__file__).resolve().parent.parent]
     for c in candidates:
         if all((c / m).exists() for m in _MARKERS):
             return c
@@ -353,21 +365,31 @@ def step_boundary(root: Path) -> Step:
         s.add(f"  engine keeps (booted fix removed): {line}")
     for line in cmp_["only_in_a"][:2]:
         s.add(f"  booted fix adds: {line}")
-    log = root / "evidence/qemu_logs/M3_engine_fixed.log"
     status = "NOT YET BOOTED"
-    if log.is_file():
-        sys.path.insert(0, str(root))
+    built = root / "qnx_demo/build/M3_engine_fixed.secpol"
+    evidence = root / "evidence"
+    try:
+        index = _load_json_object(_safe_evidence_file(evidence, "run_48/ARTIFACT_INDEX.json"), "canonical Run 48 artifact index")
+        hashes = index.get("evidence_logs_sha256")
+        digest = hashes.get("M3_engine_fixed.log") if isinstance(hashes, dict) else None
+        if not isinstance(digest, str) or re.fullmatch(r"[0-9a-fA-F]{64}", digest) is None:
+            raise ValueError("M3_engine_fixed.log is not SHA-256 indexed in Run 48")
+        raw_log = _read_indexed_log(evidence, "M3_engine_fixed.log", digest)
         try:
-            from harness.verify_engine_fix import validate_engine_fix  # noqa: PLC0415
-
-            built = root / "qnx_demo/build/M3_engine_fixed.secpol"
-            try:
-                fails = validate_engine_fix(src, built, log) if built.is_file() else ["booted policy copy missing"]
-            except Exception as exc:  # noqa: BLE001 - a verifier crash is not a pass
-                fails = [f"engine-fix verifier raised {type(exc).__name__}: {exc}"]
-            status = "PASS" if not fails else "FAIL: " + "; ".join(fails)
-        finally:
-            sys.path.pop(0)
+            from harness.verify_engine_fix import validate_engine_fix
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"harness", "harness.verify_engine_fix"}:
+                raise
+            from secpol_audit.verify_engine_fix import validate_engine_fix
+        if not built.is_file():
+            raise ValueError("booted policy copy missing")
+        with tempfile.TemporaryDirectory(prefix="secpol-audit-boundary-") as temp_dir:
+            log = Path(temp_dir) / "M3_engine_fixed.log"
+            log.write_bytes(raw_log)
+            fails = validate_engine_fix(src, built, log)
+        status = "PASS" if not fails else "FAIL: " + "; ".join(fails)
+    except Exception as exc:  # noqa: BLE001 - missing evidence and verifier crashes fail closed
+        status = f"FAIL: engine-fix evidence unavailable or invalid: {type(exc).__name__}: {exc}"
     s.add(f"engine output booted on QNX: {status}")
     if status == "NOT YET BOOTED":
         s.add("  close the gap: `make qemu-m3-engine-fixed` (QNX SDP 8.0 + QEMU); docs/ENGINE_FIX_EVIDENCE.md")
@@ -393,24 +415,46 @@ def format_demo(steps: list[Step]) -> str:
 
 
 def register(sub: Any) -> None:
-    p = sub.add_parser("demo", help="One-command tour on shipped files: findings, chain, remediation, oracle check, evidence replay")
-    p.add_argument("--root", help="Repository root (default: auto-detect)")
+    p = sub.add_parser("demo", help="Run the six-step demo from bundled package assets or a source checkout")
+    p.add_argument("--root", help="Use demo files from this repository root (default: bundled package demo)")
     p.add_argument("--quick", action="store_true", help="Skip the oracle benchmark step")
     p.add_argument("--format", choices=("text", "json"), default="text")
     p.set_defaults(func=_cmd_demo)
 
 
-def _cmd_demo(args: Any) -> int:
-    root = find_root(args.root)
-    if root is None:
-        sys.stderr.write(
-            "ERROR: could not find the repository files (examples/, evidence/, qnx_demo/).\n"
-            "Run from a source checkout or pass --root PATH.\n"
-        )
-        return 2
-    steps = run_demo(root, quick=args.quick)
-    if args.format == "json":
+def _write_demo_result(steps: list[Step], output_format: str) -> int:
+    if output_format == "json":
         sys.stdout.write(json.dumps([{"title": s.title, "ok": s.ok, "lines": s.lines, "data": s.data} for s in steps], indent=2) + "\n")
     else:
         sys.stdout.write(format_demo(steps))
     return 0 if all(s.ok for s in steps) else 1
+
+
+def _copy_bundled_demo(destination: Path) -> None:
+    package_root = resources.files("secpol_audit")
+    for relative in _BUNDLE_FILES:
+        resource = package_root.joinpath("assets", "demo_bundle")
+        for part in relative.split("/"):
+            resource = resource.joinpath(part)
+        target = destination.joinpath(*relative.split("/"))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with resources.as_file(resource) as source:
+            shutil.copyfile(source, target)
+
+
+def _cmd_demo(args: Any) -> int:
+    root = find_root(args.root)
+    if root is not None:
+        return _write_demo_result(run_demo(root, quick=args.quick), args.format)
+    if args.root:
+        sys.stderr.write(f"ERROR: --root does not contain the required demo files: {args.root}\n")
+        return 2
+    try:
+        with tempfile.TemporaryDirectory(prefix="secpol-audit-demo-") as temp_dir:
+            bundled_root = Path(temp_dir)
+            _copy_bundled_demo(bundled_root)
+            steps = run_demo(bundled_root, quick=args.quick)
+            return _write_demo_result(steps, args.format)
+    except Exception as exc:  # noqa: BLE001 - package-data failures are not a successful demo
+        sys.stderr.write(f"ERROR: bundled demo assets unavailable or invalid: {type(exc).__name__}: {exc}\n")
+        return 1

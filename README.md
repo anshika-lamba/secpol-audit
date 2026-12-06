@@ -107,13 +107,26 @@ Activate the environment:
 source .venv/bin/activate
 ```
 
-Install and run:
+## Install and run
+
+The standalone package includes the six-step, fail-closed demo and its compact canonical Run 48 evidence bundle. From any empty working directory:
 
 ```bash
-python -m pip install -e ".[dev]"
+python -m pip install secpol-audit
 secpol-audit demo --quick
-pytest -q
 ```
+
+To work from a source checkout instead:
+
+```bash
+git clone https://github.com/anshika-lamba/secpol-audit.git
+cd secpol-audit
+python -m pip install -e ".[dev,quality]"
+secpol-audit demo --quick
+pytest -v
+```
+
+Use `secpol-audit demo --root PATH --quick` to select another checkout explicitly. The bundled demo replays the indexed Run 48 QNX 8.0 QEMU evidence; it does not boot QNX or claim physical-hardware validation.
 
 To replay committed evidence offline (no QNX boot):
 
