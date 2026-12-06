@@ -1,16 +1,64 @@
-# External QNX 8.0 policy example audit
+# QNX 8.0 policy audit: runtime-generated capture and documentation fixture
 
-**Status:** documentation-fixture audit; not a production-policy audit  
+**Status:** source-attributed audit of one QNX-generated runtime policy plus one official documentation syntax fixture  
 **Audit scope:** source provenance, supported-syntax review, and fail-closed parser behavior  
-**QNX compiler/runtime status:** not executed in this audit
+**QNX compiler status:** no new compiler invocation is claimed by this PR
 
 ## Executive summary
 
-This audit uses the policy example published in the QNX SDP 8.0 Utilities Reference page for `secpol`, under “Filtering examples, based on a specific policy.” QNX describes it as the example policy used to explain the utility's filters. It is an attributable, vendor-published documentation example—not a policy collected from a deployed QNX system, a customer product, or a stock QNX image.
+This audit records two different inputs and deliberately does not conflate them:
 
-The fixture exercises several real QNX 8.0 policy constructs: attributes, custom abilities, type declarations, ability grants, `settypeid`, `gain_priv`, `noinherit`, `unlock`, path attachments, and channel-connect rules. It also contains a documented negative ability token, `-mem_phys`, in the `root_t` rule.
+1. **A QNX-generated policy captured from the project's QNX 8.0 QEMU exercise.** The policy text, raw console capture, and generator `unused` and `errors` outputs are committed under `evidence/secpolgenerate/`. This is actual `secpolgenerate` output from the demonstrated QNX environment, not a hand-authored synthetic policy. It is not an independently obtained customer or production-system policy.
+2. **A vendor-published QNX SDP 8.0 Utilities Reference example.** This is a documentation fixture used to check grammar compatibility. It is not a deployed policy and must not be described as one.
 
-The current `secpol-audit` parser rejects that token with a fail-closed parse diagnostic rather than silently ignoring it. This is a concrete compatibility limitation found by comparing the parser with an official QNX 8.0 example. It is not evidence that the policy is exploitable, nor evidence of a QNX compiler disagreement: no QNX compiler was run here.
+The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example exposes a separate parser limitation: the published negative ability token `-mem_phys` is rejected fail-closed.
+
+## Audit A — QNX-generated runtime policy
+
+### Provenance
+
+| Field | Value |
+|---|---|
+| Source | QNX `secpolgenerate` output captured in the project's QNX 8.0 QEMU exercise |
+| Policy file | `evidence/secpolgenerate/qnx8_generated.secpol` |
+| Raw capture | `evidence/secpolgenerate/secpolgen_capture.log` |
+| Generator error output | `evidence/secpolgenerate/qnx8_errors.txt` |
+| Generator unused output | `evidence/secpolgenerate/qnx8_unused.txt` |
+| Policy byte length | 1,649 bytes |
+| Policy SHA-256 | `f08643016f4cee1e55f794e0dd04d509ae23cd96999aa45888784070927a8769` |
+| Git blob object ID (policy) | `d4c966874283b5574f2152732d159e90a07f1488` |
+| Capture markers | `SECPOLGEN_CAPTURE_BEGIN/END`, `SECPOLGEN_POLICY_BEGIN/END`, `SECPOLGEN_UNUSED_BEGIN/END`, `SECPOLGEN_ERRORS_BEGIN/END` |
+| Deployment provenance | Project QEMU demonstration environment; not a customer or production deployment |
+| Independent collection | No; captured by this project's own QNX exercise |
+
+The raw capture includes a `pidin` snapshot showing `can_server` running as `can_hal_t`, plus the policy text emitted between the explicit `SECPOLGEN_POLICY_BEGIN` and `SECPOLGEN_POLICY_END` markers. The repository's main CI workflow runs `secpol-audit check evidence/secpolgenerate/qnx8_generated.secpol` and rejects parser exit code 2.
+
+The policy SHA-256 identifies the committed policy file bytes. The Git blob ID is Git's object identifier and is not a SHA-256 digest.
+
+### Policy relationships observed in the policy text
+
+| Source type | Authorized relationship | Target/resource | Interpretation |
+|---|---|---|---|
+| `pipe_t` | `settypeid:pipe_t__run` plus `derive_type pipe_t run pipe_t__run` | `pipe_t__run` | Explicit derived-type transition |
+| `slogger2_t` | `settypeid:slogger2_t__run` plus `derive_type slogger2_t run slogger2_t__run` | `slogger2_t__run` | Explicit derived-type transition |
+| `random_t` | `channel_connect:slogger2_t` | `slogger2_t` channel | Explicit channel-connect ability |
+| `can_hal_t` | `allow_attach` | `/dev/name/local/can_ctrl` | Resource-manager attachment path |
+
+These are policy-authorized relationships, not vulnerability findings by themselves. The presence of a `settypeid` rule does not establish that a transition is exploitable or inappropriate; that requires the surrounding process, identity, and policy context.
+
+The generator's committed `errors` and `unused` outputs contain only their explanatory comments. This describes the contents of this capture; it does not prove that every possible system operation was exercised or that the policy is complete.
+
+### Validation boundary
+
+- **Parser:** existing CI checks this exact committed file and fails if the CLI reports a parse error (exit code 2).
+- **QNX generation:** the committed raw capture contains the generated policy and surrounding QNX console evidence.
+- **QNX compilation of this exact policy:** not separately established by this audit document.
+- **Runtime exercise of every policy relationship:** not established. The capture proves generator output and a process snapshot, not that every listed permission was exercised.
+- **Independent external deployment:** not established.
+
+This is a genuine QNX-generated policy captured from the project's runtime exercise. It is stronger than a synthetic fixture, but it is not independent validation against an unrelated external product.
+
+## Audit B — official QNX documentation syntax fixture
 
 ## Provenance
 
@@ -32,8 +80,6 @@ The current `secpol-audit` parser rejects that token with a fail-closed parse di
 | Redistribution/licensing | The QNX page does not provide a separate license for the example. The fixture is retained as a limited test excerpt with attribution; no broader redistribution permission is asserted. |
 
 The SHA-256 identifies the exact local fixture bytes in this repository. It is not a hash published by QNX and must not be described as a hash of an original vendor-delivered file.
-
-## Analysis
 
 ### Policy relationships visible in the published example
 
@@ -79,15 +125,18 @@ This is a fail-closed rejection, not silent acceptance. It also means the curren
 
 | Validation | Result | Evidence/boundary |
 |---|---|---|
+| QNX-generated policy provenance | RECORDED | Committed policy and raw `secpolgenerate` capture in `evidence/secpolgenerate/` |
+| QNX-generated policy hash | RECORDED | SHA-256 above over the 1,649-byte committed policy |
+| Existing parser check for generated policy | CI-ENFORCED | Main CI checks this exact path and rejects parse exit code 2 |
 | Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
 | Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
 | Parser behavior | Regression test added | Test expects a fail-closed diagnostic at `-mem_phys`; CI result is pending PR checks |
-| `secpolcompile` | NOT RUN | No QNX SDP 8.0 compiler invocation or output is included in this audit |
+| `secpolcompile` for either audit input | NOT RUN IN THIS PR | No new QNX compiler invocation or output is included |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
 | Remediation/min-cut | NOT RUN | No remediation is proposed for a vendor documentation example |
 
-Do not count this example as an independent production policy, a stock-image policy, or a compiler-validated external policy.
+Do not count the documentation example as an independent production policy, a stock-image policy, or a compiler-validated external policy. The QNX-generated policy is from this project's own QEMU exercise, not an unrelated external deployment.
 
 ## Reproduction
 
@@ -117,4 +166,4 @@ The expected digest is:
 
 ---
 
-**Scope statement:** This document establishes an auditable compatibility check against a vendor-published QNX 8.0 documentation example. It does not establish independent validation against a real deployed external QNX policy. Obtaining such a policy with provenance and redistribution permission remains future work.
+**Scope statement:** This PR documents one genuine QNX-generated policy from the project's own QNX runtime exercise and one vendor-published grammar example. It does not establish independent validation against an unrelated deployed QNX product. Obtaining such a policy with provenance and redistribution permission remains future work.
