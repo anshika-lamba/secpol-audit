@@ -733,9 +733,9 @@ def _transition_rule_replacements_for_cuts(
 
     derive_by_span: dict[tuple[int, int], set[tuple[str, str, str]]] = defaultdict(set)
     for rule in policy.derive_rules:
-        srcs = [name for name, _ in policy.expand_subject(rule.src_type, allow_default_rules=False)]
-        dsts = [name for name, _ in policy.expand_subject(rule.dst_type, allow_default_rules=False)]
-        start, end = _span_offsets(text, rule.span)
+        srcs = [name for name, _ in policy.expand_subject(spawn_rule.src_type, allow_default_rules=False)]
+        dsts = [name for name, _ in policy.expand_subject(spawn_rule.dst_type, allow_default_rules=False)]
+        start, end = _span_offsets(text, spawn_rule.span)
         for src in srcs:
             for dst in dsts:
                 derive_by_span[(start, end)].add((src, rule.name, dst))
@@ -752,10 +752,10 @@ def _transition_rule_replacements_for_cuts(
         replacements.append((start, end, ("\n" + indent).join(rendered)))
 
     spawn_by_span: dict[tuple[int, int], set[tuple[str, str]]] = defaultdict(set)
-    for rule in policy.default_spawn_rules:
-        srcs = [name for name, _ in policy.expand_subject(rule.src_type, allow_default_rules=False)]
-        dsts = [name for name, _ in policy.expand_subject(rule.dst_type, allow_default_rules=False)]
-        start, end = _span_offsets(text, rule.span)
+    for spawn_rule in policy.default_spawn_rules:
+        srcs = [name for name, _ in policy.expand_subject(spawn_rule.src_type, allow_default_rules=False)]
+        dsts = [name for name, _ in policy.expand_subject(spawn_rule.dst_type, allow_default_rules=False)]
+        start, end = _span_offsets(text, spawn_rule.span)
         for src in srcs:
             for dst in dsts:
                 spawn_by_span[(start, end)].add((src, dst))
@@ -763,10 +763,10 @@ def _transition_rule_replacements_for_cuts(
     for (start, end), pairs in sorted(spawn_by_span.items()):
         if not any(pair in cut_set for pair in pairs):
             continue
-        kept = sorted(pair for pair in pairs if pair not in cut_set)
+        kept_pairs = sorted(pair for pair in pairs if pair not in cut_set)
         line_start = text.rfind("\n", 0, start) + 1
         indent = text[line_start:start] if not text[line_start:start].strip() else ""
-        rendered = [f"default_spawn_type {src} {dst};" for src, dst in kept]
+        rendered = [f"default_spawn_type {src} {dst};" for src, dst in kept_pairs]
         replacements.append((start, end, ("\n" + indent).join(rendered)))
 
     return replacements
