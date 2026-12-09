@@ -110,7 +110,7 @@ The parser now accepts the complete QNX-published SDP 8.0 Utilities Reference ex
 
 The host regression test parses the full committed example and checks the modifier/exclusion representation. The exact same fixture is included in the QNX live-oracle corpus. A path-filtered push trigger runs the QNX 8.0 `secpolcompile` oracle on `main` when the parser or this fixture changes.
 
-**Boundary:** host-parser acceptance is now tested. QNX compiler acceptance remains pending until that automatic QNX 8.0 workflow run completes. No compiler pass, `mkifs` result, runtime behavior, or production-policy approval is claimed here.
+**Boundary:** host-parser acceptance and exclusion preservation are now tested. The parser records `default_priv` and `-mem_phys` but this change does not yet classify the broad `default_priv` pseudo-ability as a privilege sink; that is a separate ability-semantics audit. QNX compiler acceptance remains pending until the automatic QNX 8.0 workflow run completes. No compiler pass, `mkifs` result, runtime behavior, or production-policy approval is claimed here.
 
 ## Validation record
 
