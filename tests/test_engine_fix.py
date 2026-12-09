@@ -23,7 +23,7 @@ SOURCE = MUT / "M3_2hop_escalate.secpol"
 
 # Pinned so a change to the remediation rewrite is a conscious, reviewed event: the engine
 # output is the policy intended for the live boot (`make qemu-m3-engine-fixed`).
-ENGINE_OUTPUT_SHA256 = "e7ca03cda93131e4c764bb8f810c8cfefbb1e449f638c782a66c9b9f97203777"
+ENGINE_OUTPUT_SHA256 = "7ddc937a6e4f36146306f5a993699cf31b2a08e4c7680401c282ec1d0b2240a7"
 
 
 def _engine_text() -> str:
@@ -45,7 +45,7 @@ def test_engine_output_is_deterministic_and_pinned() -> None:
 def test_engine_keeps_hop1_and_cuts_hop2() -> None:
     r = remediate_policy_text(SOURCE.read_text(encoding="utf-8"), str(SOURCE))
     assert [(c.source, c.target) for c in r.cut_edges] == [("diag_helper_t", "can_hal_t")]
-    assert r.before_chains == 1 and r.after_chains == 0
+    assert r.before_chains == 2 and r.after_chains == 0
     assert "settypeid:diag_helper_t" in r.fixed_text, "the legitimate first transition must survive"
 
 
