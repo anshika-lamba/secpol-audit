@@ -320,3 +320,24 @@ def test_canonical_run48_pointer_detects_source_policy_hash_drift(tmp_path: Path
         "canonical index policies_sha256.source_policy.secpol: SHA-256 mismatch" in item
         for item in verify_manifest(tmp_path, manifest)
     )
+
+
+def test_canonical_capture_pointer_accepts_a_new_run_id(tmp_path: Path) -> None:
+    manifest = _canonical_v3_fixture(tmp_path)
+    evidence = tmp_path / "evidence"
+    old_dir = evidence / "run_48"
+    new_dir = evidence / "run_52"
+    old_dir.rename(new_dir)
+
+    index_path = new_dir / "ARTIFACT_INDEX.json"
+    index_data = json.loads(index_path.read_text(encoding="utf-8"))
+    index_data["capture_id"] = "run_52"
+    index_path.write_text(json.dumps(index_data, indent=2) + "\n", encoding="utf-8")
+
+    pointer = json.loads(manifest.read_text(encoding="utf-8"))
+    pointer["canonical_capture"]["capture_id"] = "run_52"
+    pointer["canonical_capture"]["index_path"] = "run_52/ARTIFACT_INDEX.json"
+    pointer["canonical_capture"]["index_sha256"] = _digest(index_path)
+    manifest.write_text(json.dumps(pointer, indent=2) + "\n", encoding="utf-8")
+
+    assert verify_manifest(tmp_path, manifest) == []
