@@ -70,9 +70,9 @@ def test_inline_comments_inside_braces_and_whitespace_around_colon() -> None:
     assert specs["setuid:4,6,23"].args == ("4", "6", "23")
     assert specs["gain_priv:mem_phys,io,pathspace"].args == ("mem_phys", "io", "pathspace")
     assert specs["settypeid:a_t,b_t"].args == ("a_t", "b_t")
-    assert specs["able_create"].modifiers == ("noinherit",)
-    assert specs["prot_exec"].has_unlock is True
-    assert specs["mac_policy"].has_unlock is True
+    assert specs["able_create"].modifiers == ("nonroot", "noinherit")
+    assert specs["prot_exec"].modifiers == ("nonroot", "unlock")
+    assert specs["mac_policy"].modifiers == ("nonroot", "unlocked")
     # nonroot persists for subsequent abilities in the same allow statement.
     assert "nonroot" in specs["mem_phys:0x1200000-0x24000000"].modifiers
     assert "nonroot" in specs["setuid:0"].modifiers
