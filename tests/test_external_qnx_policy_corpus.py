@@ -81,3 +81,18 @@ def test_ephemeral_v2v_remediation_preserves_review_edges_and_has_no_residual_ch
     _assert_external_policy_remediation_contract(
         FIXTURES / "ephemeral_v2v_qnx8_j24_policy.txt"
     )
+
+
+def test_j24_nonroot_spawn_credential_ranges_are_not_root_privilege_sinks():
+    from secpol_audit.paths import is_privileged_ability
+
+    ir = parse_secpol_file(FIXTURES / "ephemeral_v2v_qnx8_j24_policy.txt")
+    specs = [
+        spec
+        for rule in ir.ability_rules
+        for spec in rule.abilities
+        if spec.name in {"spawn_setuid", "spawn_setgid"}
+    ]
+    assert specs
+    assert all(spec.args == ("1310-1316",) for spec in specs)
+    assert all(is_privileged_ability(spec)[0] is False for spec in specs)
