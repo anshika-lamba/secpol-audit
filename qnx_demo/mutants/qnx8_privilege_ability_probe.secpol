@@ -1,0 +1,4 @@
+# QNX SDP 8.0 compiler conformance probe for high-impact ability names and ID ranges.
+type procnto;
+type root_t;
+allow root_t self:ability { spawn default_priv xprocess_able spawn_setuid:0 spawn_setgid:0 };
