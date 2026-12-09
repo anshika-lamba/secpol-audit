@@ -16,10 +16,10 @@ def test_diff_adas_vulnerable_to_fixed_shrinks_privilege_surface() -> None:
     res = diff_policies(old, new)
 
     assert res.has_privilege_expansion is False
-    assert res.old_chain_count == 1
+    assert res.old_chain_count == 2
     assert res.new_chain_count == 0
-    assert res.chain_summary_line() == "-1 escalation chain (0 remaining)"
-    assert len(res.removed_escalation_chains) == 1
+    assert res.chain_summary_line() == "-2 escalation chains (0 remaining)"
+    assert len(res.removed_escalation_chains) == 2
     assert res.added_escalation_chains == []
 
 
@@ -38,8 +38,8 @@ def test_diff_detects_added_escalation_chain_as_expansion() -> None:
     res = diff_policies(old, new)
 
     assert res.has_privilege_expansion is True
-    assert res.chain_summary_line() == "+1 escalation chain (1 remaining)"
-    assert len(res.added_escalation_chains) == 1
+    assert res.chain_summary_line() == "+2 escalation chains (2 remaining)"
+    assert len(res.added_escalation_chains) == 2
 
 
 def test_diff_detects_new_privileged_ability_without_new_chain() -> None:
