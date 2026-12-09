@@ -581,12 +581,16 @@ def load_expected_probes_manifest(
         for fname, fval in (("id", pid_str), ("origin", origin), ("target", target), ("evidence_requirement", req)):
             if not isinstance(fval, str) or not fval.strip():
                 raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] missing non-empty '{fname}'", span)
+        if not isinstance(pid_str, str) or not isinstance(origin, str) or not isinstance(target, str) or not isinstance(req, str):
+            raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] has invalid string fields", span)
+        if not isinstance(op, str) or op not in VALID_KPROBE_OPS:
+            raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] unsupported op '{op}'", span)
+        if not isinstance(tkind, str) or tkind not in VALID_TARGET_KINDS:
+            raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] invalid target_kind '{tkind}'", span)
         if pid_str in seen_ids:
             raise ParseDiagnostic("PARSE_ERROR", f"Duplicate manifest probe id '{pid_str}'", span)
         seen_ids.add(pid_str)
-        if op not in VALID_KPROBE_OPS:
-            raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] unsupported op '{op}'", span)
-        if tkind not in VALID_TARGET_KINDS or tkind != op_to_kind[op]:
+        if tkind != op_to_kind[op]:
             raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] invalid target_kind '{tkind}' for op '{op}'", span)
         if req != op_to_req[op]:
             raise ParseDiagnostic(
@@ -629,7 +633,7 @@ def load_expected_probes_manifest(
             if op in ("settypeid", "derive_type", "default_spawn_type") and target not in policy.types:
                 raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] unknown target type '{target}'", span)
             if op == "channel_connect":
-                if resolved_t not in policy.types:
+                if not isinstance(resolved_t, str) or resolved_t not in policy.types:
                     raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] unknown resolved_target_type '{resolved_t}'", span)
                 eff_types: set[str] = set()
                 for tname, alist in attaches_by_type.items():
@@ -649,6 +653,8 @@ def load_expected_probes_manifest(
             # QNX 8.0 `allow_attach <proc_type> <path> <channel_type>;` overrides where
             # the server process launches with `-T <proc_type>` while the channel's
             # effective security type is `<channel_type>`.
+            if not isinstance(resolved_t, str):
+                raise ParseDiagnostic("PARSE_ERROR", f"Manifest probe[{idx}] missing resolved target type", span)
             expected_launch_types = attaching_proc_types if attaching_proc_types else {resolved_t}
             if not (ifs_non_kprobe_launch_types & expected_launch_types):
                 raise ParseDiagnostic(
@@ -901,7 +907,7 @@ def _has_valid_post_marker_stats(log_text: str) -> bool:
         len(marker_lines) == 1
         and len(stats_lines) == 1
         and marker_lines[0] < stats_lines[0]
-        and telemetry_lines
+        and bool(telemetry_lines)
         and telemetry_lines[-1] == stats_lines[0]
     )
 

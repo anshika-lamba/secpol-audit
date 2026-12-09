@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import re
+from typing import Any
 
 from secpol_audit.ir import (
     Finding,

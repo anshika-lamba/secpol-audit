@@ -15,6 +15,7 @@ from secpol_audit.ir import (
     PathAnalysisResult,
     PolicyIR,
     Severity,
+    SourceSpan,
 )
 from secpol_audit.paths import (
     DEFAULT_PRIVILEGED_ATTACH_PATTERNS,
@@ -283,7 +284,7 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
     attaches_by_type = collect_type_attaches(policy) if policy is not None else {}
 
     # Track non-root IFS service identities per declared type for mount ACL checks
-    nonroot_services_by_type: dict[str, list[tuple[int, int, str, object]]] = defaultdict(list)
+    nonroot_services_by_type: dict[str, list[tuple[int | None, int | None, str, SourceSpan]]] = defaultdict(list)
 
     for cmd_idx, cmd in enumerate(ifs.commands):
         if not _is_audited_service_command(cmd):
@@ -455,6 +456,8 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
                         continue
 
                     for uid, gid, exe_name, cmd_span in svc_list:
+                        if uid is None or gid is None:
+                            continue
                         eff = _eval_mount_acl(mp, uid, gid)
                         if eff is None:
                             continue
@@ -631,47 +634,47 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
         return False
 
     # Check ability rules: undeclared refs, UNLOCKED_PRIVILEGED_ABILITY, DANGLING_SETTYPEID_TARGET, channel_connect targets
-    for arule in policy.ability_rules:
-        for src in arule.sources:
+    for ability_rule in policy.ability_rules:
+        for src in ability_rule.sources:
             if not policy.is_declared_identifier(src):
                 findings.append(
                     Finding(
                         rule_id="UNDECLARED_TYPE_REFERENCE",
                         severity=Severity.ERROR,
                         message=f"allow ability rule references undeclared source '{src}'",
-                        span=arule.span,
+                        span=ability_rule.span,
                         remediation=f"Declare 'type {src};' or 'attribute {src};' before referencing it.",
                         metadata={"identifier": src},
                     )
                 )
-        for tgt in arule.targets:
+        for tgt in ability_rule.targets:
             if not policy.is_declared_identifier(tgt):
                 findings.append(
                     Finding(
                         rule_id="UNDECLARED_TYPE_REFERENCE",
                         severity=Severity.ERROR,
                         message=f"allow ability rule references undeclared target '{tgt}'",
-                        span=arule.span,
+                        span=ability_rule.span,
                         remediation=f"Use 'self' or declare '{tgt}' before referencing it.",
                         metadata={"identifier": tgt},
                     )
                 )
 
-        for spec in arule.abilities:
+        for spec in ability_rule.abilities:
             if spec.has_unlock and spec.name in UNLOCK_PRIVILEGED_ABILITIES:
                 findings.append(
                     Finding(
                         rule_id="UNLOCKED_PRIVILEGED_ABILITY",
                         severity=Severity.HIGH,
                         message=(
-                            f"Privileged ability '{spec.canonical()}' granted to '{', '.join(arule.sources)}' "
+                            f"Privileged ability '{spec.canonical()}' granted to '{', '.join(ability_rule.sources)}' "
                             "is marked unlock/unlocked, allowing runtime ability modification"
                         ),
                         span=spec.span,
                         remediation=(
                             f"Remove the 'unlock'/'unlocked' modifier from '{spec.name}' so the ability remains locked."
                         ),
-                        metadata={"sources": list(arule.sources), "ability": spec.canonical()},
+                        metadata={"sources": list(ability_rule.sources), "ability": spec.canonical()},
                     )
                 )
 
@@ -683,12 +686,12 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
                                 rule_id="DANGLING_SETTYPEID_TARGET",
                                 severity=Severity.ERROR,
                                 message=(
-                                    f"Ability 'settypeid:{target}' on '{', '.join(arule.sources)}' "
+                                    f"Ability 'settypeid:{target}' on '{', '.join(ability_rule.sources)}' "
                                     f"references undeclared target type '{target}'"
                                 ),
                                 span=spec.span,
                                 remediation=f"Fix the typo in 'settypeid:{target}' or declare 'type {target};'.",
-                                metadata={"sources": list(arule.sources), "target": target},
+                                metadata={"sources": list(ability_rule.sources), "target": target},
                             )
                         )
 
@@ -700,12 +703,12 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
                                 rule_id="DANGLING_CONNECT_TARGET",
                                 severity=Severity.ERROR,
                                 message=(
-                                    f"Ability 'channel_connect:{target}' on '{', '.join(arule.sources)}' "
+                                    f"Ability 'channel_connect:{target}' on '{', '.join(ability_rule.sources)}' "
                                     f"references undeclared target '{target}'"
                                 ),
                                 span=spec.span,
                                 remediation=f"Fix the typo in 'channel_connect:{target}' or declare 'type {target};'.",
-                                metadata={"sources": list(arule.sources), "target": target},
+                                metadata={"sources": list(ability_rule.sources), "target": target},
                             )
                         )
                     else:
@@ -722,7 +725,7 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
                                     remediation=(
                                         f"Add an 'allow_attach {target} /dev/...;' rule or remove the stale connect rule."
                                     ),
-                                    metadata={"sources": list(arule.sources), "target": target},
+                                    metadata={"sources": list(ability_rule.sources), "target": target},
                                 )
                             )
                         for concrete_t, _ in policy.expand_subject(target, allow_default_rules=False):
@@ -898,7 +901,7 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
     ]
 
     if priv_attaches:
-        wild_entries: list[tuple[str, str, str, object]] = []  # (type, kind, path, span)
+        wild_entries: list[tuple[str, str, str, SourceSpan]] = []  # (type, kind, path, span)
         for arule in policy.attach_rules:
             for t in arule.types:
                 for ct, _ in policy.expand_subject(t, allow_default_rules=False):

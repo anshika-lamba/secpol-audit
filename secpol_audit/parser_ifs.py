@@ -1109,7 +1109,8 @@ def parse_ifs_file(
                         include_mode["enabled"] = mode_change
                     if optional_change is not None:
                         optional_mode["enabled"] = optional_change
-                    if one_shot_search_paths is not None and not _BUILD_ATTR_LINE_RE.match(raw_line.strip()).group(2).strip():
+                    attr_match = _BUILD_ATTR_LINE_RE.match(raw_line.strip())
+                    if one_shot_search_paths is not None and not (attr_match and attr_match.group(2).strip()):
                         global_search_paths[:] = one_shot_search_paths
                     # In global include mode, each subsequent file-spec line is
                     # included until [-include]. Attribute-only lines are not paths.
