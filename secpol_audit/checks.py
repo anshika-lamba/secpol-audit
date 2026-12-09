@@ -367,7 +367,8 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
                 if (uid is None or uid == 0) and not daemon_drops_uid:
                     type_specs = [spec for spec, _ in abilities_by_type.get(cmd.on_type, [])]
                     requires_root = any(
-                        spec.name == "setuid"
+                        not spec.negated
+                        and spec.name == "setuid"
                         and ("nonroot" not in spec.modifiers)
                         and (not spec.args or any(a == "0" or a.startswith("0-") for a in spec.args))
                         for spec in type_specs
@@ -661,6 +662,8 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
                 )
 
         for spec in ability_rule.abilities:
+            if spec.negated:
+                continue
             if spec.has_unlock and spec.name in UNLOCK_PRIVILEGED_ABILITIES:
                 findings.append(
                     Finding(
@@ -849,7 +852,7 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
     for tname in sorted(policy.types):
         if tname in types_with_default_spawn:
             continue
-        specs = [spec for spec, _ in abilities_by_type.get(tname, [])]
+        specs = [spec for spec, _ in abilities_by_type.get(tname, []) if not spec.negated]
         can_spawn = any(spec.name in ("settypeid", "spawn") for spec in specs)
         if not can_spawn:
             continue
