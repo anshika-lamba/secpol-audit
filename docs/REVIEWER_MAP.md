@@ -17,7 +17,7 @@ The command runs the six-step, fail-closed walkthrough against bundled, hash-che
 
 1. [Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html): inspect the modeled reachability path and evidence labels.
 2. [Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html): inspect findings, captures and remediation.
-3. [Run 48 evidence index](../evidence/run_48/README.md): trace the UI claims to committed evidence and workflow artifacts.
+3. [Run 52 evidence index](../evidence/run_52/README.md): trace the UI claims to committed evidence and workflow artifacts.
 4. [Codelab](https://anshika-lamba.github.io/secpol-audit/codelab/): follow the guided QNX resource-manager exercise.
 
 ## One finding through the system
@@ -52,7 +52,7 @@ The diagram is conceptual. It does not imply that every static edge has a runtim
 | `secpol_audit/` | Host-side policy parsing, intermediate representation, reachability, remediation, verification and service APIs. | `ir.py`, parser modules, path/blast analysis and service layer. |
 | `qnx_demo/` | Target-side C probes, sentry, resource-manager demo, policy variants and IFS templates. | `kprobe.c`, `secpol_sentry.c`, resource-manager sources. |
 | `harness/` | QNX builds/QEMU boots, capture verification, manifests and browser generators. | QEMU runner, `verify_*.py`, `generate_dashboard.py`, `generate_blast_explorer.py`. |
-| `evidence/` | Committed target logs and verification metadata. | `qemu_logs/`, blast completeness records and Run 48 index. |
+| `evidence/` | Committed target logs and verification metadata. | `qemu_logs/`, blast completeness records and the Run 52 canonical index. |
 | `web-dashboard/` | Source/template for the offline-first Workbench. | `index.html`; generated from the service layer. |
 | `docs/` | GitHub Pages product surfaces and reviewer documentation. | `index.html`, `workbench.html`, `blast-explorer.html`, `codelab/`. |
 | `tests/` | Host tests, adversarial cases, parser tests, browser checks and offline evidence replay. | pytest suite and browser smoke scripts. |
