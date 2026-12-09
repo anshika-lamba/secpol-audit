@@ -832,8 +832,11 @@ class SecpolParser:
                             cur,
                         )
                     if cur.value == "nonroot":
-                        # nonroot is a prefix modifier for the next ability only.
-                        pending_mods.append(self.advance().value)
+                        # QNX's nonroot modifier persists for subsequent abilities
+                        # in this allow statement, as shown by the vendor's
+                        # secpol -f nonroot example.
+                        sticky_modifiers.append(self.advance().value)
+                        pending_sticky = True
                         continue
                     # Modifiers before the next ability are prefix modifiers. If a
                     # modifier run is followed by '}', it is postfix syntax for the
