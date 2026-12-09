@@ -2,6 +2,17 @@
 
 This page is the short route for someone reviewing the project for the first time. It is a navigation aid, not a replacement for the detailed [architecture document](ARCHITECTURE.md).
 
+## Run the reproducible host demo
+
+If you have Python 3.10+ and want to execute the packaged walkthrough before exploring the UI:
+
+```bash
+python -m pip install secpol-audit
+secpol-audit demo --quick
+```
+
+The command runs the six-step, fail-closed walkthrough against bundled, hash-checked QNX 8.0 QEMU evidence. It performs host-side analysis and evidence replay; it does **not** boot QNX, run a fresh QEMU session, or establish physical-hardware behaviour. For a live target exercise, use the [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/).
+
 ## Start with the product, not the source tree
 
 1. [Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html): inspect the modeled reachability path and evidence labels.
