@@ -344,7 +344,7 @@ def step_evidence(root: Path) -> Step:
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         s.fail(f"historical Run 48 replay manifest validation failed: {exc}")
         return s
-    s.add(f"Run 48 historical fixture: {total - len(bad)}/{total} indexed log hashes match (SHA-256)")
+    s.add(f"Run 48 manifest: {total - len(bad)}/{total} indexed log hashes match (SHA-256; historical replay fixture)")
     if bad:
         s.fail("hash mismatch or missing: " + ", ".join(bad))
     evidence = fixture_root / "evidence"
