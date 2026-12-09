@@ -243,8 +243,6 @@ def test_equal_privilege_transition_not_reported_as_escalation() -> None:
     assert res.escalation_paths == []
 
 
-
-
 def test_broad_attach_globs_overlap_configured_privileged_sinks() -> None:
     for attach_path in ("/dev/*", "/*", "/dev/..."):
         pol = parse_secpol_text(
