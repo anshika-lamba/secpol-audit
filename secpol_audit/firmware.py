@@ -627,7 +627,7 @@ def audit_firmware(
     for tname, spec_list in abilities_by_type.items():
         targets: list[str] = []
         for spec, _ in spec_list:
-            if spec.name == "settypeid":
+            if spec.name == "settypeid" and not spec.negated:
                 targets.extend(spec.args or ("*",))
         if targets:
             types_with_settypeid[tname] = sorted(set(targets))
@@ -664,7 +664,9 @@ def audit_firmware(
 
         elf = parse_elf64_file(resolved)
         node_info = path_res.nodes.get(tname, {})
-        type_ability_names = {spec.name for spec, _ in abilities_by_type.get(tname, [])}
+        type_ability_names = {
+            spec.name for spec, _ in abilities_by_type.get(tname, []) if not spec.negated
+        }
         is_privileged = bool(node_info.get("is_sink")) or bool(
             type_ability_names & INHERITABLE_PRIV_ABILITIES
         )
