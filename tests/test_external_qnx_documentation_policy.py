@@ -29,7 +29,13 @@ def test_qnx_documented_policy_example_parses_with_documented_ability_syntax():
         "interrupt",
         "iofunc/dup",
     }
-    assert all("nonroot" in spec.modifiers for spec in iosock_rule.abilities)
+    able_create = next(spec for spec in iosock_rule.abilities if spec.name == "able_create")
+    assert able_create.modifiers == ("nonroot",)
+    assert all(
+        "nonroot" not in spec.modifiers
+        for spec in iosock_rule.abilities
+        if spec.name != "able_create"
+    )
 
     sshd_rules = [rule for rule in ir.ability_rules if rule.sources == ("sshd_t",)]
     fork = next(spec for rule in sshd_rules for spec in rule.abilities if spec.name == "fork")
