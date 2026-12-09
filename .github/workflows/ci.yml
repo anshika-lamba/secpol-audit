@@ -27,10 +27,10 @@ jobs:
         run: pip install -e ".[dev,web,mcp-test,quality]"
 
       - name: Enforce Ruff baseline on ELF architecture verifier
-        run: ruff check harness/verify_elf_arch.py secpol_audit/ir.py secpol_audit/compile_wrap.py secpol_audit/sarif.py secpol_audit/equiv.py secpol_audit/paths.py
+        run: ruff check harness/verify_elf_arch.py secpol_audit/ir.py secpol_audit/compile_wrap.py secpol_audit/sarif.py secpol_audit/equiv.py secpol_audit/paths.py secpol_audit/parser_secpol.py secpol_audit/checks.py secpol_audit/remediate.py secpol_audit/runtime.py secpol_audit/cli.py
 
       - name: Enforce strict mypy baseline on ELF architecture verifier
-        run: mypy harness/verify_elf_arch.py secpol_audit/ir.py secpol_audit/compile_wrap.py secpol_audit/sarif.py secpol_audit/equiv.py secpol_audit/paths.py secpol_audit/parser_secpol.py secpol_audit/checks.py
+        run: mypy harness/verify_elf_arch.py secpol_audit/ir.py secpol_audit/compile_wrap.py secpol_audit/sarif.py secpol_audit/equiv.py secpol_audit/paths.py secpol_audit/parser_secpol.py secpol_audit/checks.py secpol_audit/remediate.py secpol_audit/runtime.py secpol_audit/cli.py
 
       - name: Run full pytest suite
         run: pytest -v
