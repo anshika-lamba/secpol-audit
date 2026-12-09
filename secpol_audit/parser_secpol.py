@@ -807,7 +807,6 @@ class SecpolParser:
         targets: tuple[str, ...],
     ) -> None:
         abilities: list[AbilitySpec] = []
-        block_modifiers: list[str] = []
         postfix_modifiers = {"noinherit", "unlock", "unlocked"}
 
         if self.peek().kind == "LBRACE":
@@ -831,9 +830,8 @@ class SecpolParser:
                             cur,
                         )
                     if cur.value == "nonroot":
-                        # QNX documents nonroot as a rule-level modifier applying to
-                        # every ability in this allow statement.
-                        block_modifiers.append(self.advance().value)
+                        # nonroot is a prefix modifier for the next ability only.
+                        pending_mods.append(self.advance().value)
                         continue
                     # Modifiers before the next ability are prefix modifiers. If a
                     # modifier run is followed by '}', it is postfix syntax for the
@@ -863,17 +861,6 @@ class SecpolParser:
                     f"Dangling ability modifier(s) '{' '.join(pending_mods)}' without an ability",
                     close_brace,
                 )
-            if block_modifiers and not abilities:
-                raise self.error(
-                    "PARSE_ERROR",
-                    f"Dangling ability modifier(s) '{' '.join(block_modifiers)}' without an ability",
-                    close_brace,
-                )
-            if block_modifiers:
-                abilities = [
-                    self._with_ability_modifiers(spec, block_modifiers, prepend=True)
-                    for spec in abilities
-                ]
             # Empty ability block `{}` is valid in QNX 8.0 for `default_rules`
             # (emitted by stock `secpolgenerate`), while empty blocks on normal user types
             # remain a fail-closed parse error.
@@ -885,7 +872,6 @@ class SecpolParser:
                 )
         else:
             single_pending_mods: list[str] = []
-            block_modifiers = []
             while self.peek().kind == "WORD" and self.peek().value in ABILITY_MODIFIERS:
                 modifier_tok = self.peek()
                 if self.peek(1).kind == "COLON":
@@ -895,10 +881,7 @@ class SecpolParser:
                         modifier_tok,
                     )
                 modifier = self.advance().value
-                if modifier == "nonroot":
-                    block_modifiers.append(modifier)
-                else:
-                    single_pending_mods.append(modifier)
+                single_pending_mods.append(modifier)
             if self.peek().kind == "SEMI":
                 raise self.error(
                     "PARSE_ERROR",
@@ -915,8 +898,6 @@ class SecpolParser:
                         modifier_tok,
                     )
                 spec = self._with_ability_modifiers(spec, [self.advance().value])
-            if block_modifiers:
-                spec = self._with_ability_modifiers(spec, block_modifiers, prepend=True)
             abilities.append(spec)
 
         end = self.expect("SEMI", "';'")
