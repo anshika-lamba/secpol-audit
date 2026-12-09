@@ -370,48 +370,14 @@ def compute_min_cut_edges(
             u for (u, s) in escalating_pairs if s in tier_sinks and u not in tier_sinks
         }
         if not tier_sources:
-            # Degenerate cycle: all candidate sources are also in the maximal sink
-            # tier. A single super-source/super-sink construction cannot represent
-            # this case. Break the cycle deterministically by removing the cheapest
-            # unprotected edge on a shortest path between an escalating pair.
-            # Recompute reachability on the next iteration; do not abandon the
-            # remaining graph while an actionable cycle edge still exists.
-            prot = protected_edges or set()
-            cw = custom_weights or {}
-            cycle_candidates: set[tuple[str, str]] = set()
-            for cycle_src, cycle_sink in escalating_pairs:
-                if cycle_src not in tier_sinks or cycle_sink not in tier_sinks:
-                    continue
-                parents: dict[str, str | None] = {cycle_src: None}
-                queue: deque[str] = deque([cycle_src])
-                while queue and cycle_sink not in parents:
-                    current = queue.popleft()
-                    for nxt in sorted(adj.get(current, set())):
-                        if nxt not in parents:
-                            parents[nxt] = current
-                            queue.append(nxt)
-                if cycle_sink not in parents:
-                    continue
-                cursor = cycle_sink
-                while parents[cursor] is not None:
-                    parent = parents[cursor]
-                    assert parent is not None
-                    cycle_candidates.add((parent, cursor))
-                    cursor = parent
-            removable = [
-                pair for pair in cycle_candidates
-                if pair in active_pairs and pair not in prot
-            ]
-            if not removable:
-                # Every remaining cycle path is protected; no legal remediation exists.
+            # All remaining escalating pairs are within tier_sinks (mutual cycle) — pick lexicographically last as sink
+            ordered_sinks = sorted(tier_sinks)
+            tier_sinks = {ordered_sinks[-1]}
+            tier_sources = {
+                u for (u, s) in escalating_pairs if s in tier_sinks and u not in tier_sinks
+            }
+            if not tier_sources:
                 break
-            selected = min(
-                removable,
-                key=lambda pair: (max(1, cw.get(pair, _edge_weight(pair))), pair),
-            )
-            active_pairs.remove(selected)
-            chosen_pairs.append(selected)
-            continue
 
         # Build Edmonds-Karp capacity map with mathematically safe infinity bound:
         # safe_inf = sum(all finite active edge weights) + 1 guarantees protected/terminal
@@ -436,11 +402,14 @@ def compute_min_cut_edges(
         for pair in sorted(active_pairs):
             capacities[pair] = safe_inf if pair in prot else finite_weights[pair]
 
-        flow, cut = _edmonds_karp_min_cut(
+        _flow, cut = _edmonds_karp_min_cut(
             capacities, super_src, super_snk, inf_capacity=safe_inf
         )
-        if flow >= safe_inf or not cut:
-            # Remaining paths pass exclusively through protected edges (unrepairable under constraints)
+        if not cut:
+            # No finite edge crosses the residual cut: remaining escalation paths
+            # are protected-only. A flow >= safe_inf alone is NOT sufficient to
+            # stop: it can represent one protected path alongside other finite,
+            # actionable paths whose cut edges are still returned in `cut`.
             break
         for pair in cut:
             if pair in active_pairs:
