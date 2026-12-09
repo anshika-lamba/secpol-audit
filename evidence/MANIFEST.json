@@ -1,25 +1,26 @@
 {
   "schema_version": 3,
   "canonical_capture": {
-    "capture_id": "run_48",
-    "index_path": "run_48/ARTIFACT_INDEX.json",
-    "index_sha256": "5c791ea6e01a1bc245e2dedab88ae28b18847ac84a2cf909d2a910e308e57408",
-    "source_commit": "6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2",
-    "capture_date": "2026-12-04T09:49:56Z",
-    "workflow_run_id": "47307920248",
-    "workflow_run_url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/47307920248"
+    "capture_id": "run_52",
+    "index_path": "run_52/ARTIFACT_INDEX.json",
+    "index_sha256": "e402f47327dfab5dd829bfdd1e26268e1a50990bccb58a4239a32b3eae5c8c63",
+    "source_commit": "a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+    "capture_date": "2026-12-09T13:31:00Z",
+    "workflow_run_id": "48310648225",
+    "workflow_run_url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225"
   },
-  "provenance_manifest_sha256": "c8d6abf032ebe7ff1928b32ee06ed0179f9fefad18994098df8a9dc6c76e7e9d",
-  "oracle_receipt_sha256": "df432999685934a97804c78d6afbfe2986bb42d3a7ab710905f5f7fd218c44b3",
+  "provenance_manifest_sha256": "044089aa4bdf82485c6f654fb98178d01c5baf1035d842f46f1c770b6edffe05",
+  "oracle_receipt_sha256": "5413df0139faf680a7d5a5c81851c168b2ac555949605be1e18a6664ef9d56df",
   "historical_archive": {
     "path": "archive/MANIFEST_2026-11-29.json",
     "source_commit": "a6b4f653b7693f01468e8c2328485a1f505021ea",
     "capture_date": "2026-11-29T02:34:00Z"
   },
   "notes": [
-    "Run 48 is the canonical latest QNX 8.0 evidence capture recorded by this repository.",
-    "The schema-v2 provenance manifest and QNX artifacts remain in the attested GitHub Actions artifact bundle; their subject and archive SHA-256 digests are recorded in run_48/ARTIFACT_INDEX.json.",
-    "The November 29 root manifest is preserved as historical evidence and is not treated as current.",
-    "GitHub Actions artifacts expire on March 4, 2027; see run_48/README.md for retrieval and attestation verification."
+    "Run 52 is the canonical latest QNX 8.0 evidence capture recorded by this repository.",
+    "Run 48 remains available under evidence/run_48 as a previous capture; the November 29 manifest remains under evidence/archive as historical evidence.",
+    "The original schema-v2 provenance manifest and oracle receipt remain in the Run 52 GitHub Actions artifacts; their subject hashes and archive digests are recorded in run_52/ARTIFACT_INDEX.json.",
+    "Run 52 was captured from source commit a15c341e74ffb9a783e099a11dcf7144f3642dbf before PRs #142–#146; it does not attest to those later static-analysis/reporting changes.",
+    "GitHub Actions artifacts expire on March 9, 2027; see run_52/README.md for retrieval and attestation verification."
   ]
 }
