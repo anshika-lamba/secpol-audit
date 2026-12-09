@@ -3,7 +3,7 @@
   "canonical_capture": {
     "capture_id": "run_52",
     "index_path": "run_52/ARTIFACT_INDEX.json",
-    "index_sha256": "e402f47327dfab5dd829bfdd1e26268e1a50990bccb58a4239a32b3eae5c8c63",
+    "index_sha256": "9ca1ec640463b6e0cb9eb4c9231a419fe6ab3787d97eb4796f83664a27b88cf2",
     "source_commit": "a15c341e74ffb9a783e099a11dcf7144f3642dbf",
     "capture_date": "2026-12-09T13:31:00Z",
     "workflow_run_id": "48310648225",
