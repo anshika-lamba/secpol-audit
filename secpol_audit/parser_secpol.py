@@ -884,7 +884,7 @@ class SecpolParser:
                     open_brace,
                 )
         else:
-            pending_mods: list[str] = []
+            single_pending_mods: list[str] = []
             block_modifiers = []
             while self.peek().kind == "WORD" and self.peek().value in ABILITY_MODIFIERS:
                 modifier_tok = self.peek()
@@ -898,14 +898,14 @@ class SecpolParser:
                 if modifier == "nonroot":
                     block_modifiers.append(modifier)
                 else:
-                    pending_mods.append(modifier)
+                    single_pending_mods.append(modifier)
             if self.peek().kind == "SEMI":
                 raise self.error(
                     "PARSE_ERROR",
                     "Missing ability name before ';'",
                     self.peek(),
                 )
-            spec = self._parse_single_ability(pending_mods)
+            spec = self._parse_single_ability(single_pending_mods)
             while self.peek().kind == "WORD" and self.peek().value in postfix_modifiers:
                 modifier_tok = self.peek()
                 if self.peek(1).kind == "COLON":
