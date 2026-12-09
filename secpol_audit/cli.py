@@ -96,8 +96,8 @@ def _format_diff_text(res: PolicyDiffResult) -> str:
             lines.append(f"      + {a['type']}: allow_attach {a['path']}")
     if res.added_privileged_links:
         lines.append(f"  + Added privileged links ({len(res.added_privileged_links)}):")
-        for l in res.added_privileged_links:
-            lines.append(f"      + {l['type']}: allow_link {l['path']}")
+        for link in res.added_privileged_links:
+            lines.append(f"      + {link['type']}: allow_link {link['path']}")
     if res.added_privileged_channel_connects:
         lines.append(f"  + Added privileged channel connects ({len(res.added_privileged_channel_connects)}):")
         for c in res.added_privileged_channel_connects:
