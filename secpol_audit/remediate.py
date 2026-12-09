@@ -733,9 +733,9 @@ def _transition_rule_replacements_for_cuts(
 
     derive_by_span: dict[tuple[int, int], set[tuple[str, str, str]]] = defaultdict(set)
     for rule in policy.derive_rules:
-        srcs = [name for name, _ in policy.expand_subject(spawn_rule.src_type, allow_default_rules=False)]
-        dsts = [name for name, _ in policy.expand_subject(spawn_rule.dst_type, allow_default_rules=False)]
-        start, end = _span_offsets(text, spawn_rule.span)
+        srcs = [name for name, _ in policy.expand_subject(rule.src_type, allow_default_rules=False)]
+        dsts = [name for name, _ in policy.expand_subject(rule.dst_type, allow_default_rules=False)]
+        start, end = _span_offsets(text, rule.span)
         for src in srcs:
             for dst in dsts:
                 derive_by_span[(start, end)].add((src, rule.name, dst))
