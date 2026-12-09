@@ -73,6 +73,9 @@ def test_inline_comments_inside_braces_and_whitespace_around_colon() -> None:
     assert specs["able_create"].modifiers == ("noinherit",)
     assert specs["prot_exec"].has_unlock is True
     assert specs["mac_policy"].has_unlock is True
+    # QNX's rule-level nonroot modifier applies to every ability in the statement.
+    assert "nonroot" in specs["mem_phys:0x1200000-0x24000000"].modifiers
+    assert "nonroot" in specs["setuid:0"].modifiers
 
 
 def test_single_ability_without_braces() -> None:
@@ -425,3 +428,24 @@ def test_external_include_requires_explicit_opt_in(tmp_path: Path) -> None:
     ir = parse_secpol_file(root, allow_external_includes=True)
 
     assert set(ir.types) == {"shared_t", "local_t"}
+
+
+def test_qnx_postfix_modifiers_and_negative_ability_entries() -> None:
+    src = """
+    type server_t;
+    allow server_t self:ability {
+        fork unlock noinherit
+        spawn noinherit
+        default_priv -mem_phys
+    };
+    """
+    ir = parse_secpol_text(src, "postfix-negated.secpol")
+    specs = ir.ability_rules[0].abilities
+    fork, spawn, default_priv, excluded_mem_phys = specs
+    assert fork.name == "fork"
+    assert fork.modifiers == ("unlock", "noinherit")
+    assert spawn.name == "spawn"
+    assert spawn.modifiers == ("noinherit",)
+    assert default_priv.name == "default_priv" and not default_priv.negated
+    assert excluded_mem_phys.name == "mem_phys" and excluded_mem_phys.negated
+    assert excluded_mem_phys.canonical() == "-mem_phys"
