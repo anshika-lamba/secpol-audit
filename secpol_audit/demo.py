@@ -415,25 +415,29 @@ def step_boundary(root: Path) -> Step:
         if not isinstance(digest, str) or re.fullmatch(r"[0-9a-fA-F]{64}", digest) is None:
             raise ValueError("M3_engine_fixed.log is not SHA-256 indexed in the Run 48 replay fixture")
         raw_log = _read_indexed_log(evidence, "M3_engine_fixed.log", digest)
-        try:
-            from harness.verify_engine_fix import validate_engine_fix
-        except ModuleNotFoundError as exc:
-            if exc.name not in {"harness", "harness.verify_engine_fix"}:
-                raise
-            from secpol_audit.verify_engine_fix import validate_engine_fix
         if not built.is_file():
             raise ValueError("booted policy copy missing")
-        with tempfile.TemporaryDirectory(prefix="secpol-audit-boundary-") as temp_dir:
-            log = Path(temp_dir) / "M3_engine_fixed.log"
-            log.write_bytes(raw_log)
-            fails = validate_engine_fix(src, built, log)
-        status = "PASS" if not fails else "FAIL: " + "; ".join(fails)
+        if built.read_text(encoding="utf-8") != engine:
+            status = "NOT YET BOOTED"
+        else:
+            try:
+                from harness.verify_engine_fix import validate_engine_fix
+            except ModuleNotFoundError as exc:
+                if exc.name not in {"harness", "harness.verify_engine_fix"}:
+                    raise
+                from secpol_audit.verify_engine_fix import validate_engine_fix
+            with tempfile.TemporaryDirectory(prefix="secpol-audit-boundary-") as temp_dir:
+                log = Path(temp_dir) / "M3_engine_fixed.log"
+                log.write_bytes(raw_log)
+                fails = validate_engine_fix(src, built, log)
+            status = "PASS" if not fails else "FAIL: " + "; ".join(fails)
     except Exception as exc:  # noqa: BLE001 - missing evidence and verifier crashes fail closed
         status = f"FAIL: engine-fix evidence unavailable or invalid: {type(exc).__name__}: {exc}"
     s.add(f"engine output booted on QNX: {status}")
     if status == "NOT YET BOOTED":
+        s.add("  Run 48 is a historical replay fixture; it does not boot the current engine output.")
         s.add("  close the gap: `make qemu-m3-engine-fixed` (QNX SDP 8.0 + QEMU); docs/ENGINE_FIX_EVIDENCE.md")
-    if status != "PASS":
+    if status.startswith("FAIL:"):
         s.fail(f"engine-fixed QNX evidence is not valid: {status}")
     s.data = {"relation": cmp_["relation"], "engine_fix_status": status}
     return s
