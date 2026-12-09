@@ -28,6 +28,8 @@ DEFAULT_PRIVILEGED_ABILITIES = frozenset(
         "able_create",
         "able_priv",
         "channel_connect",
+        "default_priv",
+        "xprocess_able",
     }
 )
 
@@ -44,6 +46,10 @@ SENSITIVE_UNLOCK_ABILITIES = frozenset(
         "able_create",
         "able_priv",
         "channel_connect",
+        "default_priv",
+        "xprocess_able",
+        "spawn_setuid",
+        "spawn_setgid",
     }
 )
 
@@ -98,7 +104,7 @@ def is_privileged_ability(spec: AbilitySpec, config: SinkConfig | None = None) -
         return False, None
     if spec.name in cfg.privileged_abilities:
         return True, f"ability:{spec.canonical()}"
-    if spec.name in {"setuid", "setgid"}:
+    if spec.name in {"setuid", "setgid", "spawn_setuid", "spawn_setgid"}:
         if not spec.args:
             return True, f"ability:{spec.name}(unrestricted)"
         if any(_range_may_include_zero(arg) for arg in spec.args):
@@ -109,7 +115,7 @@ def is_privileged_ability(spec: AbilitySpec, config: SinkConfig | None = None) -
         if not spec.args:
             return True, "ability:gain_priv(unbounded)"
         for arg in spec.args:
-            if arg in cfg.privileged_abilities or arg in {"setuid", "setgid"}:
+            if arg in cfg.privileged_abilities or arg in {"setuid", "setgid", "spawn_setuid", "spawn_setgid"}:
                 return True, f"ability:{spec.canonical()}"
     if spec.has_unlock and spec.name in cfg.sensitive_unlock_abilities:
         return True, f"unlocked:{spec.canonical()}"
@@ -147,8 +153,8 @@ def _normalize_reason_key(reason: str) -> str:
         tokens = body.split()
         core = tokens[-1] if tokens else body
         name = core.split(":", 1)[0]
-        if name == "setuid":
-            return "ability:setuid:0"
+        if name in {"setuid", "setgid", "spawn_setuid", "spawn_setgid"}:
+            return f"ability:{name}:0"
         if name == "gain_priv" and ":" in core:
             arg_str = core.split(":", 1)[1]
             norm_args = ",".join(sorted(a.strip() for a in arg_str.split(",") if a.strip()))
