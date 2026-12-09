@@ -160,21 +160,23 @@ def _edmonds_karp_min_cut(
         bottleneck: int | None = None
         v = super_snk
         while v != super_src:
-            u = parent[v]
-            assert u is not None
-            cap_uv = residual[u][v]
+            path_parent = parent[v]
+            if path_parent is None:
+                raise RuntimeError("broken augmenting path: missing parent")
+            cap_uv = residual[path_parent][v]
             bottleneck = cap_uv if bottleneck is None else min(bottleneck, cap_uv)
-            v = u
+            v = path_parent
         assert bottleneck is not None
 
         # Update residual graph
         v = super_snk
         while v != super_src:
-            u = parent[v]
-            assert u is not None
-            residual[u][v] -= bottleneck
-            residual[v][u] += bottleneck
-            v = u
+            path_parent = parent[v]
+            if path_parent is None:
+                raise RuntimeError("broken augmenting path: missing parent")
+            residual[path_parent][v] -= bottleneck
+            residual[v][path_parent] += bottleneck
+            v = path_parent
         total_flow += bottleneck
 
     # Reachable set S from super_src in final residual graph
@@ -459,7 +461,9 @@ def _line_col_to_offset(text: str, line: int, col: int) -> int:
 def _span_offsets(text: str, span: SourceSpan) -> tuple[int, int]:
     """Return `(start_offset, end_offset)` inclusive of trailing `;` and newline if full-line."""
     start = _line_col_to_offset(text, span.line, span.col)
-    end = _line_col_to_offset(text, span.end_line, span.end_col)
+    end_line = span.end_line if span.end_line is not None else span.line
+    end_col = span.end_col if span.end_col is not None else span.col
+    end = _line_col_to_offset(text, end_line, end_col)
     # Extend end to include the terminating semicolon if span stopped just before/on it
     while end < len(text) and text[end] in " \t":
         end += 1
