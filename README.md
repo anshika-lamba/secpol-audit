@@ -62,7 +62,7 @@ Open the [Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-aud
 <details>
 <summary><strong>3. Verify what happened on QNX</strong></summary>
 
-The target-side probes record selected syscall outcomes. A separate sentry consumes QNX security events through `libsecpolev`. The verifier correlates records under explicit PID and completeness rules. Inspect the [Run 48 evidence index](evidence/run_48/README.md) and [raw QEMU captures](evidence/qemu_logs/).
+The target-side probes record selected syscall outcomes. A separate sentry consumes QNX security events through `libsecpolev`. The verifier correlates records under explicit PID and completeness rules. Inspect the [Run 52 evidence index](evidence/run_52/README.md) and [raw QEMU captures](evidence/qemu_logs/).
 </details>
 
 ## What the evidence labels mean
@@ -77,9 +77,9 @@ A missing event is not proof of denial. A complete capture means its declared ev
 
 ## What is actually validated
 
-The canonical committed QNX capture is [Run 48](https://github.com/anshika-lamba/secpol-audit/actions/runs/47307920248). Its oracle exercise covered 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or `mkifs` execution errors. These are compiler/oracle cases, **not 59 production policies**.
+The canonical committed QNX capture is [Run 52](https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225), captured from source commit `a15c341`. Its oracle exercise covered 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or `mkifs` execution errors. These are compiler/oracle cases, **not 59 production policies**. Run 52's QNX capture predates PRs #142–#146; it does not validate the later external-policy report generator or the subsequently merged path-analysis fixes.
 
-The Run 48 workflow also exercised the engine-generated remediation candidate, resource-manager behaviour, independent blast probes and sentry lineage. Read the [evidence notes](docs/SUBMISSION.md) for the exact boundaries and provenance.
+The Run 52 workflow also exercised the engine-generated remediation candidate, resource-manager behaviour, independent blast probes and sentry lineage. Read the [evidence notes](docs/SUBMISSION.md) for the exact boundaries and provenance.
 
 Known limits:
 - Runtime demonstration: QEMU x86_64 TCG; AArch64 was cross-compiled, not booted.
@@ -99,7 +99,7 @@ Install and run the six-step fail-closed demo from any empty directory, without 
 python -m pip install secpol-audit && secpol-audit demo --quick
 ```
 
-The wheel bundles the minimal canonical Run 48 policy inputs, manifest, artifact index, and indexed-log archive. Missing or mismatched evidence still fails closed.
+The wheel bundles a historical Run 48 replay fixture (policy inputs, manifest, artifact index, and indexed-log archive). That packaged fixture is intentionally distinct from the latest live capture index, Run 52. Missing or mismatched evidence still fails closed. Missing or mismatched evidence still fails closed.
 
 For source-checkout development, use:
 
