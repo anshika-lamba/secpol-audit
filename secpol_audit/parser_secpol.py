@@ -733,7 +733,7 @@ class SecpolParser:
                     if seg_tok.kind != "WORD" or seg_tok.line != seg_colon.line:
                         raise self.error(
                             "PARSE_ERROR",
-                            f"Malformed ability 'gain_priv': missing segment after ':'",
+                            "Malformed ability 'gain_priv': missing segment after ':'",
                             seg_colon,
                         )
                     if not ABILITY_ARG_RE.match(seg_tok.value):
