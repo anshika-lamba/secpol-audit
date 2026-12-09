@@ -1,23 +1,36 @@
 from pathlib import Path
 
-import pytest
-
-from secpol_audit.ir import ParseDiagnostic
 from secpol_audit.parser_secpol import parse_secpol_file
 
 
-def test_qnx_documented_policy_example_fails_closed_on_postfix_ability_modifiers():
+def test_qnx_documented_policy_example_parses_with_documented_ability_syntax():
     fixture = (
         Path(__file__).parent
         / "fixtures"
         / "external"
         / "qnx8_secpol_utility_example.secpol"
     )
+    ir = parse_secpol_file(fixture)
 
-    with pytest.raises(ParseDiagnostic) as exc_info:
-        parse_secpol_file(fixture)
+    iosock_rule = next(rule for rule in ir.ability_rules if rule.sources == ("iosock_t",))
+    assert {spec.name for spec in iosock_rule.abilities} == {
+        "able_create",
+        "mem_phys",
+        "priority",
+        "interrupt",
+        "iofunc/dup",
+    }
+    assert all("nonroot" in spec.modifiers for spec in iosock_rule.abilities)
 
-    diagnostic = exc_info.value
-    assert diagnostic.code == "PARSE_ERROR"
-    assert "Dangling ability modifier(s) 'unlock noinherit' without an ability" in diagnostic.message
-    assert diagnostic.span.line == 30
+    sshd_rules = [rule for rule in ir.ability_rules if rule.sources == ("sshd_t",)]
+    fork = next(spec for rule in sshd_rules for spec in rule.abilities if spec.name == "fork")
+    spawn = next(spec for rule in sshd_rules for spec in rule.abilities if spec.name == "spawn")
+    assert fork.modifiers == ("unlock", "noinherit")
+    assert spawn.modifiers == ("noinherit",)
+
+    root_rule = next(rule for rule in ir.ability_rules if rule.sources == ("root_t",))
+    default_priv = next(spec for spec in root_rule.abilities if spec.name == "default_priv")
+    excluded = next(spec for spec in root_rule.abilities if spec.name == "mem_phys")
+    assert not default_priv.negated
+    assert excluded.negated
+    assert excluded.canonical() == "-mem_phys"
