@@ -30,7 +30,7 @@ jobs:
         run: ruff check harness/verify_elf_arch.py secpol_audit/ir.py secpol_audit/compile_wrap.py secpol_audit/sarif.py secpol_audit/equiv.py secpol_audit/paths.py
 
       - name: Enforce strict mypy baseline on ELF architecture verifier
-        run: mypy harness/verify_elf_arch.py secpol_audit/ir.py secpol_audit/compile_wrap.py secpol_audit/sarif.py secpol_audit/equiv.py secpol_audit/paths.py secpol_audit/parser_secpol.py
+        run: mypy harness/verify_elf_arch.py secpol_audit/ir.py secpol_audit/compile_wrap.py secpol_audit/sarif.py secpol_audit/equiv.py secpol_audit/paths.py secpol_audit/parser_secpol.py secpol_audit/checks.py
 
       - name: Run full pytest suite
         run: pytest -v
