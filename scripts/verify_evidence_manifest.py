@@ -77,7 +77,7 @@ def _verify_canonical_index(
     root: Path, manifest_path: Path, data: dict[str, object],
     *, expected_commit: str | None = None,
 ) -> list[str]:
-    """Verify the v3 root pointer, canonical Run 48 index, and archived legacy receipt."""
+    """Verify the v3 root pointer, canonical capture index, and archived legacy receipt."""
     errors: list[str] = []
     canonical = data.get("canonical_capture")
     if not isinstance(canonical, dict):
@@ -107,7 +107,7 @@ def _verify_canonical_index(
     else:
         try:
             index_path = _confined(
-                root, manifest_path.parent / index_rel, "canonical Run 48 index"
+                root, manifest_path.parent / index_rel, "canonical capture index"
             )
         except (ValueError, OSError) as exc:
             errors.append(str(exc))
@@ -155,15 +155,21 @@ def _verify_canonical_index(
                 object_pairs_hook=_unique_json_object,
             )
             if not isinstance(parsed, dict):
-                errors.append("canonical Run 48 index root must be a JSON object")
+                errors.append("canonical capture index root must be a JSON object")
             else:
                 index = parsed
         except (OSError, json.JSONDecodeError, ValueError) as exc:
-            errors.append(f"cannot read canonical Run 48 index: {exc}")
+            errors.append(f"cannot read canonical capture index: {exc}")
 
     if index is not None:
-        if index.get("schema_version") != 1 or index.get("capture_id") != "run_48":
-            errors.append("canonical index must be schema_version 1 and capture_id run_48")
+        capture_id = canonical.get("capture_id")
+        if not isinstance(capture_id, str) or not re.fullmatch(r"run_[0-9]+", capture_id):
+            errors.append("canonical_capture.capture_id must be a run_<number> identifier")
+            capture_id = None
+        if capture_id is not None and index_rel != f"{capture_id}/ARTIFACT_INDEX.json":
+            errors.append("canonical_capture.index_path must point to its capture_id directory")
+        if index.get("schema_version") != 1 or index.get("capture_id") != capture_id:
+            errors.append("canonical index must be schema_version 1 and match canonical_capture.capture_id")
         for key in ("source_commit", "capture_date"):
             if index.get(key) != canonical.get(key):
                 errors.append(f"canonical index {key} does not match root pointer")
@@ -282,7 +288,7 @@ def _verify_canonical_index(
                 errors.append(f"root {expected_sha_key} does not match canonical index {receipt_key}")
 
         if len(by_id) < 7:
-            errors.append("canonical index must enumerate all seven Run 48 Actions artifacts")
+            errors.append("canonical index must enumerate exactly seven Actions artifacts")
 
     return errors
 

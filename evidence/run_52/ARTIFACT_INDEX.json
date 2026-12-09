@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "capture_id": "run_52",
+  "repository": "anshika-lamba/secpol-audit",
+  "source_commit": "a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+  "source_commit_url": "https://github.com/anshika-lamba/secpol-audit/commit/a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+  "capture_date": "2026-12-09T13:31:00Z",
+  "workflow": {
+    "name": "QNX 8.0 Live QEMU Sentry",
+    "run_id": "48310648225",
+    "run_attempt": "1",
+    "event": "workflow_dispatch",
+    "ref": "refs/heads/main",
+    "url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225",
+    "job": "qemu-sentry",
+    "job_status": "success"
+  },
+  "environment": {
+    "qnx_sdp_baseline": "com.qnx.qnx800",
+    "qnx_sdp_version": "QNX SDP 8.0 baseline (patch level not independently reported)",
+    "qcc_version": "Toolchain:  gcc\tVersion:  12.2.0",
+    "qemu_version": "QEMU emulator version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)",
+    "runner": "Linux X64",
+    "target": "QNX Neutrino 8.0 under QEMU x86_64 TCG"
+  },
+  "policies_sha256": {
+    "ADAS_12svc_blast.secpol": "a5759f03316d4b4568a07a1752b1ecae23febd8f82f6897de20ac82433722825",
+    "ADAS_12svc_fixed_blast.secpol": "690c27ae01832a9664a60d2f8ae41cac0171ecbe62fa01b78dc4566b670895a8",
+    "M0_blast_clean.secpol": "e39d1656db194638d8cc02047fc169a9558d5fae1438921279e6ef9c9436f6ee",
+    "M0_clean.secpol": "f87318679e30ddddedd7258fb18890e617223c464380c87bdff7b946200c6159",
+    "M0_sentry_clean.secpol": "77c9b135166491777ed1e179c1f1f87950d5d47c3d7857489b818550b3df8a10",
+    "M1_no_connect.secpol": "ca5c7d025ff389fce6cadd8d9daac2ee3ce42388db282af8fc79e5e2257cdb25",
+    "M3_2hop_escalate.secpol": "c5ce22aa48878e0e1a2f93becdf6af36e2d9b38298d5066cfdd47977d94d9000",
+    "M3_blast_escalate.secpol": "369d2cdd79696576a858f451309c5edc6af87cef8b5396a12147a1fc8f029cf7",
+    "M3_fixed.secpol": "8378867f6268cdf6d2ef130e02e048075128ccccf6e8c133ac98317f585b9fdb",
+    "M3_sentry_escalate.secpol": "0e8846961ecca1807e99773a56ceed4efb0d71ec74314a707a4790bc68053794"
+  },
+  "generated_policies_sha256": {
+    "M3_engine_fixed.secpol": "e7ca03cda93131e4c764bb8f810c8cfefbb1e449f638c782a66c9b9f97203777",
+    "secpolgen/qnx8_generated.secpol": "f08643016f4cee1e55f794e0dd04d509ae23cd96999aa45888784070927a8769"
+  },
+  "compiled_policies_sha256": {
+    "ADAS_12svc_blast.secpol.bin": "2a6459ad40e77230542b08e6446a839432859ea39dd23b285e834a2f19f85a67",
+    "ADAS_12svc_fixed_blast.secpol.bin": "b644c6d5507061141c0da00234146853cb86d3c2a0f701458ad88ce8437a0e81",
+    "M0_blast_clean.secpol.bin": "3e4081f973c3e41ed6001467fde075a82593d2ddaa3fdf3367fc82b35f07d964",
+    "M0_sentry_clean.secpol.bin": "29a3471639122973b7ea33c4262f8de7648fa3dd3b929b5dde419e471d068c16",
+    "M3_blast_escalate.secpol.bin": "4ad8b3a65fac586d65266ef7cb04e103b8b8b242e684455a86246053ae592ab8",
+    "M3_engine_fixed.secpol.bin": "ce9746ef5fdb94b3dc1c5a3b40a44a2f927bcbe3158b5702b5754490faa14ce7",
+    "M3_fixed.secpol.bin": "ce28c8b89b4635944dac89d656e6f98658d3bd8efee2790bb09bca2e21f3c784",
+    "M3_sentry_escalate.secpol.bin": "1e71cb2251631b6f169fd26db12a211e70e81726969a465c7ef61c0ff50bc107",
+    "codelab_resmgr.secpol.bin": "8520935a20362f066d1fbbfc79f8a9857e595914803f71e6fbef9e16b92a3aee"
+  },
+  "images_sha256": {
+    "ADAS_12svc_blast.ifs": "78577eb9c78589c4c8bdfbd0585ebbd0b3f6432a08108bde79b704e33180af02",
+    "ADAS_12svc_fixed_blast.ifs": "89492048ccf4b39a0270323550da1d083a3186080ba459da9187e6a3c379ae2c",
+    "M0_blast_clean.ifs": "7ba6cd3aab7eeb20e8ea847f1303257a53d64af86cb20649b15b42a1a69200c9",
+    "M0_sentry_clean.ifs": "b499e22f45e6e33e24e2f2e1dca2913629735cf886a3d8d4f8ccb241893f7079",
+    "M3_blast_escalate.ifs": "13c38d6ff8bd7a1c67ce68e320015ff9a650b9252b70e0d3b7e083892cff67f0",
+    "M3_engine_fixed.ifs": "b112a032a30306fb9a4890802111b493c5fdef4b5d71bd986c63edda041ce8e7",
+    "M3_fixed.ifs": "a06d525b5ce84eb485b1063f6d7532c94d54dcdeb01f03b3a280c67db53b49a5",
+    "M3_sentry_escalate.ifs": "ca5087206683fe70ad73a425a9d6f80bbc9dcf8ba9547af4c142f77206857c75",
+    "codelab_resmgr.ifs": "2cb1a67e80a5f389c4472d98ee316f83c64ba445be354ebcd783258cc9aa2b7f",
+    "secpolgen_capture.ifs": "15f63976e07a9b6fc3e9315156314b697c79f48ddce962ce66e25deeaf98012c"
+  },
+  "evidence_logs_sha256": {
+    "M3_engine_fixed.log": "c9b95d70fa523974f051f3a2880822b728bc7de3bfa484a18befcee9b6c7011f",
+    "M3_fixed.log": "880d46a74cc792b9782a25ed9837b117b8e1bd10872678419858f90a826c77a1",
+    "adas_blast/ADAS_12svc_blast.log": "37c71c6a19f4ab783be196d3c778b4aef808a749cef77fce4c05088a0440706d",
+    "adas_blast/ADAS_12svc_fixed_blast.log": "042faac593e21e81563cfb5e43f99776492d72f375d1d51a1d3e231b05156649",
+    "blast/M0_blast_clean.log": "e764b4046030e6c81e930ca1edb7bc6ad6f057cbc6553c3c777c7bb458b9928d",
+    "blast/M3_blast_escalate.log": "d122059da31a7c44cbf3edfddc7fac9afd9bb21c8eb6ba3c1e94b9278ed94996",
+    "codelab_resmgr.log": "430af951ce5dd3496a38104930135bc22306ccca77140ded3f775fd115b9497e",
+    "secpolgen/secpolgen_capture.log": "be1494d6e7fe466aa5ece2a4fd21d8d9dd0f9e8dee020cbe74592dced8cfd3f6"
+  },
+  "provenance_manifest": {
+    "artifact_name": "qnx8-images-and-provenance-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+    "artifact_id": 16288667864,
+    "artifact_sha256": "1f4b5357feae16661ef34f98eda7af19aa59f65eb1bb843c733f5d6ae9c3efd3",
+    "path_inside_artifact": "PROVENANCE_MANIFEST.json",
+    "subject_sha256": "044089aa4bdf82485c6f654fb98178d01c5baf1035d842f46f1c770b6edffe05",
+    "attestation_id": "78670244",
+    "attestation_url": "https://github.com/anshika-lamba/secpol-audit/attestations/78670244",
+    "attestation_verification": "GitHub-signed build-provenance attestation created; gh attestation verify succeeded in the workflow."
+  },
+  "oracle_receipt": {
+    "artifact_name": "qnx8-live-oracle-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+    "artifact_id": 16287629008,
+    "artifact_sha256": "e9aa6b823c07073b66f3ed00114e69db4b384735c6e623aab13dc02ca77a5422",
+    "path_inside_artifact": "qnx8_oracle_receipt.json",
+    "subject_sha256": "5413df0139faf680a7d5a5c81851c168b2ac555949605be1e18a6664ef9d56df",
+    "attestation_id": "78665457",
+    "attestation_url": "https://github.com/anshika-lamba/secpol-audit/attestations/78665457",
+    "attestation_verification": "GitHub-signed build-provenance attestation created and uploaded; no separate gh attestation verify step was recorded.",
+    "result": "PASS",
+    "classification": "QNX_8_0_LIVE_ORACLE",
+    "summary": {
+      "secpolcompile_cases": 10,
+      "mkifs_cases": 49,
+      "conservative_rejections": 14,
+      "silent_disagreements": 0,
+      "parser_crashes": 0,
+      "mkifs_execution_errors": 0
+    }
+  },
+  "artifact_retention": {
+    "expires_at": "2027-03-09T13:17:31Z",
+    "note": "GitHub Actions artifact bundles are temporary. Regenerate them by rerunning the QNX workflow after expiry; do not treat artifact URLs as permanent archival storage."
+  },
+  "artifacts": [
+    {
+      "name": "qnx8-images-and-provenance-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+      "id": 16288667864,
+      "size_bytes": 11303174,
+      "archive_sha256": "1f4b5357feae16661ef34f98eda7af19aa59f65eb1bb843c733f5d6ae9c3efd3",
+      "created_at": "2026-12-09T13:31:08Z",
+      "expires_at": "2027-03-09T13:17:31Z",
+      "contains": [
+        "QNX IFS images",
+        "compiled security policies",
+        "PROVENANCE_MANIFEST.json",
+        "generated M3 policy and remediation diff"
+      ]
+    },
+    {
+      "name": "qnx8-sentry-qemu-logs-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+      "id": 16288847659,
+      "size_bytes": 7867,
+      "archive_sha256": "b19cff24206f1b06fa44d620ab597b75a72ed1dd4fcdf8d8aa6b007e1b1b8244",
+      "created_at": "2026-12-09T13:31:11Z",
+      "expires_at": "2027-03-09T13:17:31Z",
+      "contains": [
+        "M0_sentry_clean.log",
+        "M3_sentry_escalate.log"
+      ]
+    },
+    {
+      "name": "qnx8-secpolgen-capture-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+      "id": 16288977668,
+      "size_bytes": 2694,
+      "archive_sha256": "ded5cf2d47cf54ba2b4b01136bd6731820c5f0254583cf293211de102aec9cba",
+      "created_at": "2026-12-09T13:31:12Z",
+      "expires_at": "2027-03-09T13:17:31Z",
+      "contains": [
+        "secpolgen_capture.log",
+        "qnx8_generated.secpol",
+        "qnx8_unused.txt",
+        "qnx8_errors.txt"
+      ]
+    },
+    {
+      "name": "qnx8-blast-qemu-logs-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+      "id": 16289202343,
+      "size_bytes": 35863,
+      "archive_sha256": "6a4d235898d42d61aabfdf25566ee11f704690f57b182173806e69bf5c93283b",
+      "created_at": "2026-12-09T13:31:13Z",
+      "expires_at": "2027-03-09T13:17:31Z",
+      "contains": [
+        "M0/M3 Blast logs",
+        "M0/M3 completeness reports",
+        "generated Blast Explorer HTML reports"
+      ]
+    },
+    {
+      "name": "qnx8-adas-blast-qemu-logs-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+      "id": 16289372240,
+      "size_bytes": 38681,
+      "archive_sha256": "24aaba8e6d31457e16b043ab96576fc073baba8c7f2a7831e4daa8dbc6fc1a52",
+      "created_at": "2026-12-09T13:31:14Z",
+      "expires_at": "2027-03-09T13:17:31Z",
+      "contains": [
+        "ADAS vulnerable/fixed logs",
+        "16-probe completeness reports",
+        "generated Blast Explorer HTML reports"
+      ]
+    },
+    {
+      "name": "qnx8-m3-fixed-qemu-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+      "id": 16289452031,
+      "size_bytes": 3269966,
+      "archive_sha256": "fbb107ab37a41a873541541e09f03e0a1e82c678d4c7391ef78b84639224648e",
+      "created_at": "2026-12-09T13:31:10Z",
+      "expires_at": "2027-03-09T13:17:31Z",
+      "contains": [
+        "M3-FIX QEMU logs and images",
+        "engine-generated remediation output and diff",
+        "codelab resource-manager logs and image"
+      ]
+    },
+    {
+      "name": "qnx8-live-oracle-a15c341e74ffb9a783e099a11dcf7144f3642dbf",
+      "id": 16287629008,
+      "size_bytes": 5391,
+      "archive_sha256": "e9aa6b823c07073b66f3ed00114e69db4b384735c6e623aab13dc02ca77a5422",
+      "created_at": "2026-12-09T13:20:52Z",
+      "expires_at": "2027-03-09T13:17:31Z",
+      "contains": [
+        "qnx8_oracle_receipt.json"
+      ]
+    }
+  ],
+  "evidence_scope": {
+    "runtime_target": "QNX Neutrino 8.0 on QEMU x86_64 TCG",
+    "aarch64": "cross-compile smoke test only; not an AArch64 QEMU boot",
+    "physical_hardware": "not tested by this run",
+    "adas_fixture": "12-type policy model, not twelve independent production services",
+    "capture_completeness": "COMPLETE applies only to each declared probe schedule and correlation contract; it does not mean the vulnerable policy is secure",
+    "source_revision_boundary": "Capture source is a15c341e74ffb9a783e099a11dcf7144f3642dbf, before PRs #142–#146. It does not attest to the later external-policy report generation or path-analysis fixes merged after the capture.",
+    "attestation": "GitHub build-provenance attestations bind the receipt files to workflow/source context; they do not prove QEMU or QNX kernel correctness."
+  }
+}
