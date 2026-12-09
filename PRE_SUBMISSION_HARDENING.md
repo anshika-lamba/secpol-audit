@@ -177,7 +177,7 @@ submission-readiness tasks.
 - [ ] Fix the premature termination path in `compute_min_cut_edges`; add a regression that proves a degenerate/cyclic escalation graph is not abandoned while a legal cut remains.
 - [ ] Fix `remediate_policy_text` so cutting one expanded `derive_type` or `default_spawn_type` source/target pair preserves all unaffected expanded pairs. Cover both initial and iterative remediation passes.
 - [ ] Add adversarial tests for both remediation fixes and require full CI.
-- [ ] Audit all 138 branches. Preserve `main`, open-PR heads, active work and any branch that contains unmerged unique commits. Delete only branches proven merged, abandoned and no longer needed; do not bulk-delete by age or naming pattern.
+- [ ] Audit all 139 current branches (including the open remediation PR branch). Preserve `main`, open-PR heads, active work and any branch that contains unmerged unique commits. Delete only branches proven merged, abandoned and no longer needed; do not bulk-delete by age or naming pattern.
 - [ ] Reduce the branch count to a small, intentional set and document the branch-retention rule.
 
 Branch hygiene is a repository-maintenance task, not a code-quality substitute. A branch is deletable only after its commits are verified to be reachable from `main` or intentionally archived elsewhere.
