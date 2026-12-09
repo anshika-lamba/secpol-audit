@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from secpol_audit.parser_secpol import parse_secpol_file
+from secpol_audit.paths import is_privileged_ability
 
 
 def test_qnx_documented_policy_example_parses_with_documented_ability_syntax():
@@ -42,3 +43,4 @@ def test_qnx_documented_policy_example_parses_with_documented_ability_syntax():
     assert not default_priv.negated
     assert excluded.negated
     assert excluded.canonical() == "-mem_phys"
+    assert is_privileged_ability(excluded)[0] is False
