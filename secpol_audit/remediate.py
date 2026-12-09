@@ -402,11 +402,14 @@ def compute_min_cut_edges(
         for pair in sorted(active_pairs):
             capacities[pair] = safe_inf if pair in prot else finite_weights[pair]
 
-        flow, cut = _edmonds_karp_min_cut(
+        _flow, cut = _edmonds_karp_min_cut(
             capacities, super_src, super_snk, inf_capacity=safe_inf
         )
-        if flow >= safe_inf or not cut:
-            # Remaining paths pass exclusively through protected edges (unrepairable under constraints)
+        if not cut:
+            # No finite edge crosses the residual cut: remaining escalation paths
+            # are protected-only. A flow >= safe_inf alone is NOT sufficient to
+            # stop: it can represent one protected path alongside other finite,
+            # actionable paths whose cut edges are still returned in `cut`.
             break
         for pair in cut:
             if pair in active_pairs:
@@ -715,6 +718,60 @@ def _prune_orphaned_gain_priv(
     return _apply_span_replacements(text, replacements), pruned_records
 
 
+def _transition_rule_replacements_for_cuts(
+    policy: PolicyIR,
+    text: str,
+    cut_set: set[tuple[str, str]],
+) -> list[tuple[int, int, str]]:
+    """Rewrite transition statements while preserving every uncut expanded pair.
+
+    Parser IR may expand one source statement into multiple records sharing the
+    same source span. Group by span before editing so one cut pair cannot delete
+    unrelated source/target combinations from that original statement.
+    """
+    replacements: list[tuple[int, int, str]] = []
+
+    derive_by_span: dict[tuple[int, int], set[tuple[str, str, str]]] = defaultdict(set)
+    for rule in policy.derive_rules:
+        srcs = [name for name, _ in policy.expand_subject(rule.src_type, allow_default_rules=False)]
+        dsts = [name for name, _ in policy.expand_subject(rule.dst_type, allow_default_rules=False)]
+        start, end = _span_offsets(text, rule.span)
+        for src in srcs:
+            for dst in dsts:
+                derive_by_span[(start, end)].add((src, rule.name, dst))
+
+    for (start, end), triples in sorted(derive_by_span.items()):
+        if not any((src, dst) in cut_set for src, _name, dst in triples):
+            continue
+        kept = sorted(
+            triple for triple in triples if (triple[0], triple[2]) not in cut_set
+        )
+        line_start = text.rfind("\n", 0, start) + 1
+        indent = text[line_start:start] if not text[line_start:start].strip() else ""
+        rendered = [f"derive_type {src} {name} {dst};" for src, name, dst in kept]
+        replacements.append((start, end, ("\n" + indent).join(rendered)))
+
+    spawn_by_span: dict[tuple[int, int], set[tuple[str, str]]] = defaultdict(set)
+    for spawn_rule in policy.default_spawn_rules:
+        srcs = [name for name, _ in policy.expand_subject(spawn_rule.src_type, allow_default_rules=False)]
+        dsts = [name for name, _ in policy.expand_subject(spawn_rule.dst_type, allow_default_rules=False)]
+        start, end = _span_offsets(text, spawn_rule.span)
+        for src in srcs:
+            for dst in dsts:
+                spawn_by_span[(start, end)].add((src, dst))
+
+    for (start, end), pairs in sorted(spawn_by_span.items()):
+        if not any(pair in cut_set for pair in pairs):
+            continue
+        kept_pairs = sorted(pair for pair in pairs if pair not in cut_set)
+        line_start = text.rfind("\n", 0, start) + 1
+        indent = text[line_start:start] if not text[line_start:start].strip() else ""
+        rendered = [f"default_spawn_type {src} {dst};" for src, dst in kept_pairs]
+        replacements.append((start, end, ("\n" + indent).join(rendered)))
+
+    return replacements
+
+
 def remediate_policy_text(
     text: str,
     policy_path: str = "<memory>",
@@ -756,21 +813,10 @@ def remediate_policy_text(
             start, end = _span_offsets(text, arule.span)
             replacements.append((start, end, repl))
 
-    # 2. Remove `derive_type` rules matching cut edges
-    for drule in policy.derive_rules:
-        srcs = [c for c, _ in policy.expand_subject(drule.src_type, allow_default_rules=False)]
-        tgts = [c for c, _ in policy.expand_subject(drule.dst_type, allow_default_rules=False)]
-        if any((s, t) in cut_set for s in srcs for t in tgts):
-            start, end = _span_offsets(text, drule.span)
-            replacements.append((start, end, ""))
-
-    # 3. Remove `default_spawn_type` rules matching cut edges
-    for srule in policy.default_spawn_rules:
-        srcs = [c for c, _ in policy.expand_subject(srule.src_type, allow_default_rules=False)]
-        tgts = [c for c, _ in policy.expand_subject(srule.dst_type, allow_default_rules=False)]
-        if any((s, t) in cut_set for s in srcs for t in tgts):
-            start, end = _span_offsets(text, srule.span)
-            replacements.append((start, end, ""))
+    # 2–3. Rewrite derive/default-spawn statements per expanded pair. Preserve
+    # every unaffected member when a source or destination attribute expands
+    # to more than one concrete type.
+    replacements.extend(_transition_rule_replacements_for_cuts(policy, text, cut_set))
 
     rewritten = _apply_span_replacements(text, replacements)
 
@@ -796,18 +842,9 @@ def remediate_policy_text(
             if modified:
                 start, end = _span_offsets(rewritten, arule.span)
                 extra_repls.append((start, end, repl))
-        for drule in after_policy.derive_rules:
-            srcs = [c for c, _ in after_policy.expand_subject(drule.src_type, allow_default_rules=False)]
-            tgts = [c for c, _ in after_policy.expand_subject(drule.dst_type, allow_default_rules=False)]
-            if any((s, t) in extra_set for s in srcs for t in tgts):
-                start, end = _span_offsets(rewritten, drule.span)
-                extra_repls.append((start, end, ""))
-        for srule in after_policy.default_spawn_rules:
-            srcs = [c for c, _ in after_policy.expand_subject(srule.src_type, allow_default_rules=False)]
-            tgts = [c for c, _ in after_policy.expand_subject(srule.dst_type, allow_default_rules=False)]
-            if any((s, t) in extra_set for s in srcs for t in tgts):
-                start, end = _span_offsets(rewritten, srule.span)
-                extra_repls.append((start, end, ""))
+        extra_repls.extend(
+            _transition_rule_replacements_for_cuts(after_policy, rewritten, extra_set)
+        )
         if not extra_repls:
             break
         rewritten = _apply_span_replacements(rewritten, extra_repls)

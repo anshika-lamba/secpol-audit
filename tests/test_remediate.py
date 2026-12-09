@@ -12,7 +12,7 @@ import secpol_audit.cli as cli_module
 from secpol_audit.parser_secpol import parse_secpol_text
 from secpol_audit.paths import analyze_paths
 import secpol_audit.remediate as remediate_module
-from secpol_audit.remediate import _edmonds_karp_min_cut, remediate_policy_text
+from secpol_audit.remediate import _edmonds_karp_min_cut, compute_min_cut_edges, remediate_policy_text
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -40,6 +40,30 @@ def test_edmonds_karp_min_cut_disconnected_returns_zero() -> None:
     flow, cut = _edmonds_karp_min_cut(caps, "S", "T")
     assert flow == 0
     assert cut == []
+
+
+def test_min_cut_keeps_cutting_unprotected_paths_when_another_path_is_protected() -> None:
+    policy_text = """
+type low_protected_t;
+type low_cut_t;
+type protected_sink_t;
+type cut_sink_t;
+
+allow protected_sink_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+allow cut_sink_t self:ability { nonroot io };
+allow low_protected_t self:ability { nonroot settypeid:protected_sink_t };
+allow low_cut_t self:ability { nonroot settypeid:cut_sink_t };
+"""
+    policy = parse_secpol_text(policy_text, "protected_and_cuttable.secpol")
+    analysis = analyze_paths(policy)
+    cuts = compute_min_cut_edges(
+        policy,
+        analysis,
+        protected_edges={("low_protected_t", "protected_sink_t")},
+    )
+    cut_pairs = {(edge.source, edge.target) for edge in cuts}
+    assert ("low_cut_t", "cut_sink_t") in cut_pairs
+    assert ("low_protected_t", "protected_sink_t") not in cut_pairs
 
 
 def test_remediate_adas_12svc_cuts_min_edge_and_preserves_review_edges() -> None:
@@ -161,6 +185,49 @@ allow helper_t self:ability { nonroot settypeid:hal_t };
     assert "derive_type" not in res.fixed_text
     assert "settypeid:hal_t" not in res.fixed_text
     assert analyze_paths(parse_secpol_text(res.fixed_text, "derive.secpol")).escalation_paths == []
+
+
+def test_remediate_preserves_uncut_derive_type_attribute_targets() -> None:
+    policy_text = """
+attribute source_group;
+type source_a_t, source_group;
+type source_b_t, source_group;
+attribute target_group;
+type privileged_t, target_group;
+type ordinary_t, target_group;
+
+allow privileged_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+allow source_group self:ability { nonroot settypeid:target_group };
+derive_type source_group -t target_group;
+"""
+    result = remediate_policy_text(policy_text, "derive_multi_target.secpol")
+    assert result.before_chains >= 1
+    assert result.after_chains == 0
+    assert "derive_type source_a_t -t ordinary_t;" in result.fixed_text
+    assert "derive_type source_b_t -t ordinary_t;" in result.fixed_text
+    assert "derive_type source_a_t -t privileged_t;" not in result.fixed_text
+    assert "derive_type source_b_t -t privileged_t;" not in result.fixed_text
+
+
+def test_remediate_preserves_uncut_default_spawn_attribute_targets() -> None:
+    policy_text = """
+attribute source_group;
+type source_a_t, source_group;
+type source_b_t, source_group;
+attribute target_group;
+type privileged_t, target_group;
+type ordinary_t, target_group;
+
+allow privileged_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+default_spawn_type source_group target_group;
+"""
+    result = remediate_policy_text(policy_text, "spawn_multi_target.secpol")
+    assert result.before_chains >= 1
+    assert result.after_chains == 0
+    assert "default_spawn_type source_a_t ordinary_t;" in result.fixed_text
+    assert "default_spawn_type source_b_t ordinary_t;" in result.fixed_text
+    assert "default_spawn_type source_a_t privileged_t;" not in result.fixed_text
+    assert "default_spawn_type source_b_t privileged_t;" not in result.fixed_text
 
 
 def test_remediate_preserves_unaffected_member_of_shared_attribute() -> None:
