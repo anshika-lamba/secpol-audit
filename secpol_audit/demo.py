@@ -2,7 +2,8 @@
 
 Each step runs the real analyzer on files shipped in this repository and prints what it
 established **and what it did not**. Nothing here is mocked: replayed evidence is the
-committed QNX 8.0 QEMU capture set, verified against ``evidence/MANIFEST.json``.
+committed historical Run 48 replay fixture, verified against its bundled manifest. The repository's
+current canonical capture pointer is maintained separately in the root ``evidence/MANIFEST.json``.
 """
 
 from __future__ import annotations
@@ -267,6 +268,28 @@ def _read_indexed_log(evidence: Path, rel: str, expected_sha256: str) -> bytes:
     return raw
 
 
+
+
+def _run48_fixture_root(root: Path, *, require_manifest: bool) -> Path:
+    """Locate the immutable Run 48 replay fixture without confusing it with root Run 52."""
+    bundled = Path(__file__).resolve().parent / "assets" / "demo_bundle"
+    for candidate in (root, bundled):
+        evidence = candidate / "evidence"
+        index_path = evidence / "run_48" / "ARTIFACT_INDEX.json"
+        if not index_path.is_file():
+            continue
+        manifest_path = evidence / "MANIFEST.json"
+        if manifest_path.is_file():
+            manifest = _load_json_object(manifest_path, "Run 48 replay manifest")
+            canonical = manifest.get("canonical_capture")
+            if isinstance(canonical, dict) and canonical.get("capture_id") == "run_48":
+                return candidate
+            continue
+        if not require_manifest:
+            return candidate
+    raise ValueError("historical Run 48 replay fixture and its indexed archive are unavailable")
+
+
 def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
     """Verify the schema-v3 pointer, canonical Run 48 index, and every indexed log."""
     evidence = root / "evidence"
@@ -314,37 +337,38 @@ def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
 
 
 def step_evidence(root: Path) -> Step:
-    s = Step("5. Replay committed QNX 8.0 QEMU evidence (no SDK needed)")
+    s = Step("5. Replay the packaged historical QNX 8.0 QEMU evidence (no SDK needed)")
     try:
-        total, bad = verify_run48_evidence(root)
+        fixture_root = _run48_fixture_root(root, require_manifest=True)
+        total, bad = verify_run48_evidence(fixture_root)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
-        s.fail(f"canonical Run 48 manifest validation failed: {exc}")
+        s.fail(f"historical Run 48 replay manifest validation failed: {exc}")
         return s
-    s.add(f"Run 48 manifest: {total - len(bad)}/{total} indexed log hashes match (SHA-256)")
+    s.add(f"Run 48 historical fixture: {total - len(bad)}/{total} indexed log hashes match (SHA-256)")
     if bad:
         s.fail("hash mismatch or missing: " + ", ".join(bad))
-    evidence = root / "evidence"
+    evidence = fixture_root / "evidence"
     index_path = _safe_evidence_file(evidence, "run_48/ARTIFACT_INDEX.json")
-    index = _load_json_object(index_path, "canonical Run 48 artifact index")
+    index = _load_json_object(index_path, "Run 48 replay artifact index")
     indexed_hashes = index.get("evidence_logs_sha256", {})
     cases = (
         ("M3 vulnerable (independent edge probes)", "M3_blast_escalate", "blast/M3_blast_escalate.log"),
         ("M0 clean (independent edge probes)", "M0_blast_clean", "blast/M0_blast_clean.log"),
     )
-    manifest = root / "qnx_demo/blast_expected_probes.json"
+    manifest = fixture_root / "qnx_demo/blast_expected_probes.json"
     for label, name, rel in cases:
-        pol_path = root / f"qnx_demo/mutants/{name}.secpol"
+        pol_path = fixture_root / f"qnx_demo/mutants/{name}.secpol"
         pol = parse_secpol_file(pol_path)
-        ifs = parse_ifs_file(root / "qnx_demo/build_blast.ifs.in")
+        ifs = parse_ifs_file(fixture_root / "qnx_demo/build_blast.ifs.in")
         specs = load_expected_probes_manifest(manifest, policy=pol, ifs=ifs)
         digest = indexed_hashes.get(rel) if isinstance(indexed_hashes, dict) else None
         if not isinstance(digest, str):
-            s.fail(f"{rel} is not listed in the canonical Run 48 evidence index")
+            s.fail(f"{rel} is not listed in the Run 48 replay index")
             continue
         try:
             raw_log = _read_indexed_log(evidence, rel, digest)
         except (OSError, ValueError) as exc:
-            s.fail(f"could not load canonical {rel}: {exc}")
+            s.fail(f"could not load historical {rel}: {exc}")
             continue
         rep = analyze_blast(
             pol, policy_source_bytes=pol_path.read_bytes(), ifs=ifs,
@@ -356,16 +380,17 @@ def step_evidence(root: Path) -> Step:
               f"{c.dropped_events} dropped")
         if c.result != "COMPLETE":
             s.fail(f"{name} evidence is {c.result}")
-    s.add("Established: probe results are PID-correlated with kernel libsecpolev events (QEMU x86_64 TCG).")
+    s.add("Established: replayed probe results are PID-correlated with kernel libsecpolev events (QEMU x86_64 TCG).")
     s.add("Not established: physical-hardware behaviour. COMPLETE != secure (the M3 capture is complete while unsafe).")
     return s
 
 
 def step_boundary(root: Path) -> Step:
     s = Step("6. Evidence boundary: what has and has not been run on QNX")
-    src = root / "qnx_demo/mutants/M3_2hop_escalate.secpol"
+    fixture_root = _run48_fixture_root(root, require_manifest=False)
+    src = fixture_root / "qnx_demo/mutants/M3_2hop_escalate.secpol"
     engine = remediate_policy_text(src.read_text(encoding="utf-8"), str(src)).fixed_text
-    hand = (root / "qnx_demo/mutants/M3_fixed.secpol").read_text(encoding="utf-8")
+    hand = (fixture_root / "qnx_demo/mutants/M3_fixed.secpol").read_text(encoding="utf-8")
     cmp_ = compare_policies(hand, engine, "booted M3_fixed", "engine output")
     s.add(f"booted M3_fixed vs engine output: {cmp_['relation'].upper()}")
     for line in cmp_["only_in_b"][:2]:
@@ -373,14 +398,14 @@ def step_boundary(root: Path) -> Step:
     for line in cmp_["only_in_a"][:2]:
         s.add(f"  booted fix adds: {line}")
     status = "NOT YET BOOTED"
-    built = root / "qnx_demo/build/M3_engine_fixed.secpol"
-    evidence = root / "evidence"
+    built = fixture_root / "qnx_demo/build/M3_engine_fixed.secpol"
+    evidence = fixture_root / "evidence"
     try:
-        index = _load_json_object(_safe_evidence_file(evidence, "run_48/ARTIFACT_INDEX.json"), "canonical Run 48 artifact index")
+        index = _load_json_object(_safe_evidence_file(evidence, "run_48/ARTIFACT_INDEX.json"), "Run 48 replay artifact index")
         hashes = index.get("evidence_logs_sha256")
         digest = hashes.get("M3_engine_fixed.log") if isinstance(hashes, dict) else None
         if not isinstance(digest, str) or re.fullmatch(r"[0-9a-fA-F]{64}", digest) is None:
-            raise ValueError("M3_engine_fixed.log is not SHA-256 indexed in Run 48")
+            raise ValueError("M3_engine_fixed.log is not SHA-256 indexed in the Run 48 replay fixture")
         raw_log = _read_indexed_log(evidence, "M3_engine_fixed.log", digest)
         try:
             from harness.verify_engine_fix import validate_engine_fix
@@ -422,7 +447,7 @@ def format_demo(steps: list[Step]) -> str:
 
 
 def register(sub: Any) -> None:
-    p = sub.add_parser("demo", help="One-command tour from a source checkout (or --root PATH): findings, chain, remediation, oracle check, and Run 48 evidence replay")
+    p = sub.add_parser("demo", help="One-command tour from a source checkout (or --root PATH): findings, chain, remediation, oracle check, and historical Run 48 replay fixture")
     p.add_argument("--root", help="Use demo files from this repository root (default: bundled package demo)")
     p.add_argument("--quick", action="store_true", help="Skip the oracle benchmark step")
     p.add_argument("--format", choices=("text", "json"), default="text")
