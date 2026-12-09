@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import re
 
@@ -695,7 +695,10 @@ class SecpolParser:
                 f"Malformed ability token '{name_tok.value}'",
                 name_tok,
             )
-        if not ABILITY_NAME_RE.match(name_tok.value):
+        token_name = name_tok.value
+        negated = token_name.startswith("-")
+        name = token_name[1:] if negated else token_name
+        if not name or name.startswith("-") or not ABILITY_NAME_RE.match(name):
             raise self.error(
                 "PARSE_ERROR",
                 f"Invalid ability name '{name_tok.value}'",
@@ -712,21 +715,21 @@ class SecpolParser:
             if arg_tok.kind != "WORD" or arg_tok.line != colon_or_comma_tok.line:
                 raise self.error(
                     "PARSE_ERROR",
-                    f"Malformed ability '{name_tok.value}': missing parameter after '{colon_or_comma_tok.value}'",
+                    f"Malformed ability '{name}': missing parameter after '{colon_or_comma_tok.value}'",
                     colon_or_comma_tok,
                 )
             if not ABILITY_ARG_RE.match(arg_tok.value):
                 raise self.error(
                     "PARSE_ERROR",
-                    f"Invalid parameter '{arg_tok.value}' for ability '{name_tok.value}'",
+                    f"Invalid parameter '{arg_tok.value}' for ability '{name}'",
                     arg_tok,
                 )
             self.advance()
             parts = [arg_tok.value]
             last_tok = arg_tok
 
-            # QNX 8.0 `gain_priv:class:perm:type` supports colon-separated segments inside each parameter
-            if name_tok.value == "gain_priv":
+            # QNX 8.0 `gain_priv:class:perm:type` supports colon-separated segments inside each parameter.
+            if name == "gain_priv":
                 while self.peek().kind == "COLON":
                     seg_colon = self.advance()
                     seg_tok = self.peek()
@@ -758,24 +761,43 @@ class SecpolParser:
                 item_val, end_tok = _parse_ability_arg_item(comma_tok)
                 args.append(item_val)
 
-            # Reject unexpected extra ':' on non-gain_priv abilities (e.g., `settypeid:a_t:b_t`)
+            # Reject unexpected extra ':' on non-gain_priv abilities (e.g., `settypeid:a_t:b_t`).
             if self.peek().kind == "COLON":
                 raise self.error(
                     "PARSE_ERROR",
-                    f"Unexpected ':' in ability '{name_tok.value}'",
+                    f"Unexpected ':' in ability '{name}'",
                     self.peek(),
                 )
             raw_arg = ",".join(args)
 
+        modifiers = tuple(pending_modifiers)
+        modifier_prefix = " ".join(modifiers)
+        ability_name = f"-{name}" if negated else name
+        raw_core = f"{ability_name}{(':' + raw_arg) if raw_arg else ''}"
         spec = AbilitySpec(
-            name=name_tok.value,
+            name=name,
             args=tuple(args),
             raw_arg=raw_arg,
-            modifiers=tuple(pending_modifiers),
+            modifiers=modifiers,
             span=self.span_of(name_tok, end_tok),
-            raw=f"{' '.join(pending_modifiers)} {name_tok.value}{(':' + raw_arg) if raw_arg else ''}".strip(),
+            raw=f"{modifier_prefix} {raw_core}".strip(),
+            negated=negated,
         )
         return spec
+
+    @staticmethod
+    def _with_ability_modifiers(
+        spec: AbilitySpec,
+        modifiers: list[str],
+        *,
+        prepend: bool = False,
+    ) -> AbilitySpec:
+        combined = (*modifiers, *spec.modifiers) if prepend else (*spec.modifiers, *modifiers)
+        merged = tuple(dict.fromkeys(combined))
+        modifier_prefix = " ".join(merged)
+        name = f"-{spec.name}" if spec.negated else spec.name
+        core = f"{name}{(':' + spec.raw_arg) if spec.raw_arg else ''}"
+        return replace(spec, modifiers=merged, raw=f"{modifier_prefix} {core}".strip())
 
     def _parse_allow_ability(
         self,
@@ -785,6 +807,8 @@ class SecpolParser:
         targets: tuple[str, ...],
     ) -> None:
         abilities: list[AbilitySpec] = []
+        block_modifiers: list[str] = []
+        postfix_modifiers = {"noinherit", "unlock", "unlocked"}
 
         if self.peek().kind == "LBRACE":
             open_brace = self.advance()
@@ -800,15 +824,22 @@ class SecpolParser:
                         cur,
                     )
                 if cur.value in ABILITY_MODIFIERS:
-                    # Reject modifier with colon like `unlock:foo`
                     if self.peek(1).kind == "COLON":
                         raise self.error(
                             "PARSE_ERROR",
                             f"Ability modifier '{cur.value}' cannot take a ':' parameter",
                             cur,
                         )
-                    pending_mods.append(cur.value)
-                    self.advance()
+                    modifier = self.advance().value
+                    if modifier == "nonroot":
+                        # QNX documents nonroot as a rule-level modifier applying to
+                        # every ability in this allow statement.
+                        block_modifiers.append(modifier)
+                    elif abilities and not pending_mods and modifier in postfix_modifiers:
+                        # QNX 8.0 also permits unlock/noinherit after the ability they modify.
+                        abilities[-1] = self._with_ability_modifiers(abilities[-1], [modifier])
+                    else:
+                        pending_mods.append(modifier)
                     continue
 
                 spec = self._parse_single_ability(pending_mods)
@@ -822,9 +853,20 @@ class SecpolParser:
                     f"Dangling ability modifier(s) '{' '.join(pending_mods)}' without an ability",
                     close_brace,
                 )
+            if block_modifiers and not abilities:
+                raise self.error(
+                    "PARSE_ERROR",
+                    f"Dangling ability modifier(s) '{' '.join(block_modifiers)}' without an ability",
+                    close_brace,
+                )
+            if block_modifiers:
+                abilities = [
+                    self._with_ability_modifiers(spec, block_modifiers, prepend=True)
+                    for spec in abilities
+                ]
             # Empty ability block `{}` is valid in QNX 8.0 for `default_rules`
-            # (emitted by stock `secpolgenerate`: `allow default_rules self:ability {};`),
-            # while empty blocks on normal user types remain a fail-closed parse error.
+            # (emitted by stock `secpolgenerate`), while empty blocks on normal user types
+            # remain a fail-closed parse error.
             if not abilities and sources != ("default_rules",):
                 raise self.error(
                     "PARSE_ERROR",
@@ -832,22 +874,40 @@ class SecpolParser:
                     open_brace,
                 )
         else:
-            pending_mods = []
+            pending_mods: list[str] = []
+            block_modifiers = []
             while self.peek().kind == "WORD" and self.peek().value in ABILITY_MODIFIERS:
+                modifier_tok = self.peek()
                 if self.peek(1).kind == "COLON":
                     raise self.error(
                         "PARSE_ERROR",
-                        f"Ability modifier '{self.peek().value}' cannot take a ':' parameter",
-                        self.peek(),
+                        f"Ability modifier '{modifier_tok.value}' cannot take a ':' parameter",
+                        modifier_tok,
                     )
-                pending_mods.append(self.advance().value)
+                modifier = self.advance().value
+                if modifier == "nonroot":
+                    block_modifiers.append(modifier)
+                else:
+                    pending_mods.append(modifier)
             if self.peek().kind == "SEMI":
                 raise self.error(
                     "PARSE_ERROR",
                     "Missing ability name before ';'",
                     self.peek(),
                 )
-            abilities.append(self._parse_single_ability(pending_mods))
+            spec = self._parse_single_ability(pending_mods)
+            while self.peek().kind == "WORD" and self.peek().value in postfix_modifiers:
+                modifier_tok = self.peek()
+                if self.peek(1).kind == "COLON":
+                    raise self.error(
+                        "PARSE_ERROR",
+                        f"Ability modifier '{modifier_tok.value}' cannot take a ':' parameter",
+                        modifier_tok,
+                    )
+                spec = self._with_ability_modifiers(spec, [self.advance().value])
+            if block_modifiers:
+                spec = self._with_ability_modifiers(spec, block_modifiers, prepend=True)
+            abilities.append(spec)
 
         end = self.expect("SEMI", "';'")
         ir.ability_rules.append(
