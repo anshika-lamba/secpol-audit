@@ -2,7 +2,7 @@
 
 **Status:** source-attributed audit of one QNX-generated runtime policy plus one official documentation syntax fixture  
 **Audit scope:** source provenance, supported-syntax review, and fail-closed parser behavior  
-**QNX compiler status:** no new compiler invocation is claimed by this PR
+**QNX compiler status:** pending; the exact vendor example is now in the live oracle corpus, and a path-filtered QNX 8.0 run is configured after merge
 
 ## Executive summary
 
@@ -11,7 +11,7 @@ This audit records two different inputs and deliberately does not conflate them:
 1. **A QNX-generated policy captured from the project's QNX 8.0 QEMU exercise.** The policy text, raw console capture, and generator `unused` and `errors` outputs are committed under `evidence/secpolgenerate/`. This is actual `secpolgenerate` output from the demonstrated QNX environment, not a hand-authored synthetic policy. It is not an independently obtained customer or production-system policy.
 2. **A vendor-published QNX SDP 8.0 Utilities Reference example.** This is a documentation fixture used to check grammar compatibility. It is not a deployed policy and must not be described as one.
 
-The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example exposes a separate parser limitation: the parser fails closed on the documented postfix modifier sequence `unlock noinherit` following `fork`. The example also contains `-mem_phys`, but the parser stops earlier, so that later token is not reached by the regression test.
+The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example previously exposed unsupported ability-list syntax; this change adds host-parser coverage for its rule-level `nonroot`, postfix `unlock`/`noinherit`, and negative `-mem_phys` exclusion forms.
 
 ## Audit A — QNX-generated runtime policy
 
