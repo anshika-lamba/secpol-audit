@@ -36,7 +36,10 @@ def test_dashboard_scenarios_retain_runtime_evidence_boundaries() -> None:
 
     m3 = scenarios["M3_blast_escalate"]["origins"]["ivi_ui_t"]
     m0 = scenarios["M0_blast_clean"]["origins"]["ivi_ui_t"]
-    assert m3["escalation_chains"] == ["ivi_ui_t -> diag_helper_t -> can_hal_t"]
+    assert m3["escalation_chains"] == [
+        "ivi_ui_t -> diag_helper_t",
+        "ivi_ui_t -> diag_helper_t -> can_hal_t",
+    ]
     assert m0["escalation_chains"] == []
     assert any(r["evidence_state"] == "OBSERVED_AND_CORRELATED" for r in m3["receipts"])
     assert any(r["evidence_state"] == "STATIC_ONLY" for r in m3["receipts"])
