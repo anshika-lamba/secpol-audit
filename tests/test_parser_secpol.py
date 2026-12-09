@@ -73,9 +73,9 @@ def test_inline_comments_inside_braces_and_whitespace_around_colon() -> None:
     assert specs["able_create"].modifiers == ("noinherit",)
     assert specs["prot_exec"].has_unlock is True
     assert specs["mac_policy"].has_unlock is True
-    # QNX's rule-level nonroot modifier applies to every ability in the statement.
-    assert "nonroot" in specs["mem_phys:0x1200000-0x24000000"].modifiers
-    assert "nonroot" in specs["setuid:0"].modifiers
+    # nonroot is a prefix modifier for the immediately following ability only.
+    assert "nonroot" not in specs["mem_phys:0x1200000-0x24000000"].modifiers
+    assert "nonroot" not in specs["setuid:0"].modifiers
 
 
 def test_single_ability_without_braces() -> None:
