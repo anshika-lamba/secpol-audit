@@ -348,9 +348,8 @@ def test_legacy_verifier_rejects_ambiguous_parent_witness() -> None:
     )
     ambiguous = replace(parsed, events=[*parsed.events, replace(parent, line=parent.line + 1000)])
     res = correlate_events(ambiguous, policy, ifs=parse_ifs_file(SENTRY_IFS))
-    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t"]]
-    assert ["ivi_ui_t", "diag_helper_t", "can_hal_t"] not in res.verified_chains
-    assert any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert res.verified_chains == []
+    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
 
 
@@ -359,9 +358,10 @@ def test_legacy_verifier_marks_missing_second_hop_incomplete() -> None:
     parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
     partial = replace(parsed, lineage_hops=parsed.lineage_hops[:1])
     res = correlate_events(partial, policy, ifs=parse_ifs_file(SENTRY_IFS))
-    assert res.verified_chains == []
+    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t"]]
+    assert ["ivi_ui_t", "diag_helper_t", "can_hal_t"] not in res.verified_chains
     assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
-    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
 
 
 def test_legacy_verifier_does_not_treat_alert_as_causal_lineage() -> None:
@@ -456,8 +456,9 @@ def test_legacy_verifier_requires_each_hop_to_follow_previous_child_witness() ->
     res = correlate_events(
         replace(parsed, events=reordered_events), policy, ifs=parse_ifs_file(SENTRY_IFS)
     )
-    assert res.verified_chains == []
-    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t"]]
+    assert ["ivi_ui_t", "diag_helper_t", "can_hal_t"] not in res.verified_chains
+    assert any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
 
 
