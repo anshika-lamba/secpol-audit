@@ -6,6 +6,7 @@ snapshot compiles with QNX secpolcompile or has been booted under enforcement.
 
 from pathlib import Path
 
+from secpol_audit.ir import GraphEdge
 from secpol_audit.parser_secpol import parse_secpol_file
 from secpol_audit.paths import analyze_paths
 
@@ -13,8 +14,8 @@ from secpol_audit.paths import analyze_paths
 FIXTURES = Path(__file__).parent / "fixtures" / "external"
 
 
-def _edge_pairs(edges: list[object]) -> set[tuple[str, str, str]]:
-    return {(edge.src, edge.dst, edge.mechanism) for edge in edges}  # type: ignore[attr-defined]
+def _edge_pairs(edges: list[GraphEdge]) -> set[tuple[str, str, str]]:
+    return {(edge.src, edge.dst, edge.mechanism) for edge in edges}
 
 
 def test_prudence_rover_qnx8_policy_parses_and_declares_expected_types() -> None:
