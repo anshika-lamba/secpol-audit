@@ -163,6 +163,48 @@ allow helper_t self:ability { nonroot settypeid:hal_t };
     assert analyze_paths(parse_secpol_text(res.fixed_text, "derive.secpol")).escalation_paths == []
 
 
+def test_remediate_preserves_uncut_derive_type_attribute_targets() -> None:
+    policy_text = """
+attribute source_group;
+type source_a_t, source_group;
+type source_b_t, source_group;
+attribute target_group;
+type privileged_t, target_group;
+type ordinary_t, target_group;
+
+allow privileged_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+derive_type source_group -t target_group;
+"""
+    result = remediate_policy_text(policy_text, "derive_multi_target.secpol")
+    assert result.before_chains >= 1
+    assert result.after_chains == 0
+    assert "derive_type source_a_t -t ordinary_t;" in result.fixed_text
+    assert "derive_type source_b_t -t ordinary_t;" in result.fixed_text
+    assert "derive_type source_a_t -t privileged_t;" not in result.fixed_text
+    assert "derive_type source_b_t -t privileged_t;" not in result.fixed_text
+
+
+def test_remediate_preserves_uncut_default_spawn_attribute_targets() -> None:
+    policy_text = """
+attribute source_group;
+type source_a_t, source_group;
+type source_b_t, source_group;
+attribute target_group;
+type privileged_t, target_group;
+type ordinary_t, target_group;
+
+allow privileged_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+default_spawn_type source_group target_group;
+"""
+    result = remediate_policy_text(policy_text, "spawn_multi_target.secpol")
+    assert result.before_chains >= 1
+    assert result.after_chains == 0
+    assert "default_spawn_type source_a_t ordinary_t;" in result.fixed_text
+    assert "default_spawn_type source_b_t ordinary_t;" in result.fixed_text
+    assert "default_spawn_type source_a_t privileged_t;" not in result.fixed_text
+    assert "default_spawn_type source_b_t privileged_t;" not in result.fixed_text
+
+
 def test_remediate_preserves_unaffected_member_of_shared_attribute() -> None:
     policy_text = """
 attribute helper_a;
