@@ -30,7 +30,6 @@ from secpol_audit.paths import (
     analyze_paths,
     collect_type_abilities,
     collect_type_attaches,
-    is_privileged_ability,
 )
 
 # Edge capacity weights per QNX transition primitive (finite; REVIEW_ONLY edges
