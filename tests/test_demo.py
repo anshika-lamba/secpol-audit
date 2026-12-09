@@ -7,6 +7,7 @@ from pathlib import Path
 
 from harness import verify_engine_fix
 from secpol_audit.demo import step_boundary
+from secpol_audit.remediate import remediate_policy_text
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 MUTANTS = REPO_ROOT / "qnx_demo" / "mutants"
@@ -19,7 +20,9 @@ def _boundary_root(tmp_path: Path, *, include_log: bool = True) -> Path:
     shutil.copyfile(MUTANTS / "M3_fixed.secpol", source_dir / "M3_fixed.secpol")
     build_dir = tmp_path / "qnx_demo" / "build"
     build_dir.mkdir(parents=True)
-    (build_dir / "M3_engine_fixed.secpol").write_text("booted policy bytes", encoding="utf-8")
+    src = source_dir / "M3_2hop_escalate.secpol"
+    engine_output = remediate_policy_text(src.read_text(encoding="utf-8"), str(src)).fixed_text
+    (build_dir / "M3_engine_fixed.secpol").write_text(engine_output, encoding="utf-8")
     evidence = tmp_path / "evidence"
     log_bytes = b"committed QEMU serial log"
     if include_log:
@@ -76,3 +79,15 @@ def test_boundary_passes_only_when_engine_verifier_passes(tmp_path: Path, monkey
 
     assert step.ok
     assert step.data["engine_fix_status"] == "PASS"
+
+
+def test_boundary_marks_historical_engine_output_not_yet_booted(tmp_path: Path) -> None:
+    root = _boundary_root(tmp_path)
+    built = root / "qnx_demo" / "build" / "M3_engine_fixed.secpol"
+    built.write_text("historical engine output from an older analyzer", encoding="utf-8")
+
+    step = step_boundary(root)
+
+    assert step.ok
+    assert step.data["engine_fix_status"] == "NOT YET BOOTED"
+    assert any("Run 48 is a historical replay fixture" in line for line in step.lines)
