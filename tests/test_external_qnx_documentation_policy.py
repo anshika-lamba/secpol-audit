@@ -10,6 +10,14 @@ def test_qnx_documented_policy_example_parses_with_documented_ability_syntax():
         / "external"
         / "qnx8_secpol_utility_example.secpol"
     )
+    oracle_fixture = (
+        Path(__file__).parents[1]
+        / "qnx_demo"
+        / "mutants"
+        / "qnx8_secpol_utility_example.secpol"
+    )
+    assert oracle_fixture.read_bytes() == fixture.read_bytes()
+
     ir = parse_secpol_file(fixture)
 
     iosock_rule = next(rule for rule in ir.ability_rules if rule.sources == ("iosock_t",))
