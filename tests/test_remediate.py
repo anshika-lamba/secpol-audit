@@ -197,6 +197,7 @@ type privileged_t, target_group;
 type ordinary_t, target_group;
 
 allow privileged_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+allow source_group self:ability { nonroot settypeid:target_group };
 derive_type source_group -t target_group;
 """
     result = remediate_policy_text(policy_text, "derive_multi_target.secpol")
