@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from secpol_audit.parser_secpol import parse_secpol_text
-from secpol_audit.paths import analyze_paths
+from secpol_audit.paths import SinkConfig, analyze_paths, is_privileged_ability
 
 
 def test_two_hop_transitive_escalation() -> None:
@@ -201,7 +201,10 @@ def test_sink_classification_via_attach_path() -> None:
         """,
         "attach_sink.secpol",
     )
-    res = analyze_paths(pol)
+    res = analyze_paths(
+        pol,
+        sink_config=SinkConfig(privileged_attach_patterns=("/dev/can_ctrl",)),
+    )
     assert len(res.escalation_paths) == 1
     assert res.escalation_paths[0].sink_reasons == ("attach:/dev/can_ctrl",)
 
@@ -239,3 +242,68 @@ def test_equal_privilege_transition_not_reported_as_escalation() -> None:
     res = analyze_paths(pol)
     assert res.escalation_paths == []
 
+
+def test_broad_attach_globs_overlap_configured_privileged_sinks() -> None:
+    for attach_path in ("/dev/*", "/*", "/dev/..."):
+        pol = parse_secpol_text(
+            """
+            type low_t;
+            type broad_attach_t;
+            allow low_t self:ability settypeid:broad_attach_t;
+            allow_attach broad_attach_t PATH_PLACEHOLDER;
+            """.replace("PATH_PLACEHOLDER", attach_path),
+            "broad_attach.secpol",
+        )
+        res = analyze_paths(pol)
+        assert any(path.sink == "broad_attach_t" for path in res.escalation_paths), attach_path
+
+
+def test_unrestricted_gain_priv_is_conservatively_a_privileged_sink() -> None:
+    pol = parse_secpol_text(
+        """
+        type low_t;
+        type unrestricted_t;
+        allow low_t self:ability settypeid:unrestricted_t;
+        allow unrestricted_t self:ability gain_priv;
+        """,
+        "unrestricted_gain_priv.secpol",
+    )
+    res = analyze_paths(pol)
+    assert any(path.sink == "unrestricted_t" for path in res.escalation_paths)
+    assert any(
+        "gain_priv(unbounded)" in reason
+        for path in res.escalation_paths
+        for reason in path.sink_reasons
+    )
+
+
+def test_unrestricted_channel_connect_creates_review_edges_to_all_types() -> None:
+    pol = parse_secpol_text(
+        """
+        type client_t;
+        type server_a_t;
+        type server_b_t;
+        allow client_t self:ability channel_connect;
+        """,
+        "unrestricted_channel_connect.secpol",
+    )
+    res = analyze_paths(pol)
+    targets = {edge.dst for edge in res.review_edges if edge.src == "client_t"}
+    assert targets == {"client_t", "server_a_t", "server_b_t"}
+    assert res.escalation_paths == []
+
+
+def test_setgid_zero_and_numeric_ranges_are_privileged() -> None:
+    pol = parse_secpol_text(
+        """
+        type gid_zero_t;
+        type gid_range_t;
+        type gid_nonzero_t;
+        allow gid_zero_t self:ability setgid:0;
+        allow gid_range_t self:ability setgid:0-100;
+        allow gid_nonzero_t self:ability setgid:4-6,23;
+        """,
+        "setgid_ranges.secpol",
+    )
+    specs = [rule.abilities[0] for rule in pol.ability_rules]
+    assert [is_privileged_ability(spec)[0] for spec in specs] == [True, True, False]

@@ -25,6 +25,9 @@ DEFAULT_PRIVILEGED_ABILITIES = frozenset(
         "mac_policy",
         "pathspace",
         "io",
+        "able_create",
+        "able_priv",
+        "channel_connect",
     }
 )
 
@@ -39,16 +42,26 @@ SENSITIVE_UNLOCK_ABILITIES = frozenset(
         "setgid",
         "gain_priv",
         "able_create",
-        "procmgr_ability",
+        "able_priv",
+        "channel_connect",
     }
 )
 
 DEFAULT_PRIVILEGED_ATTACH_PATTERNS = (
+    # QNX demo and common resource-manager endpoints. These are heuristic
+    # defaults, not universal claims that every deployment treats them as privileged.
     "/dev/can_ctrl",
     "/dev/name/local/can_ctrl",
     "/dev/name/global/can_ctrl",
     "/dev/mem",
     "/dev/io*",
+    "/dev/shmem",
+    "/dev/pci*",
+    "/dev/bpf*",
+    "/dev/socket",
+    "/dev/socket/*",
+    "/proc",
+    "/proc/*",
     "/system",
     "/system/*",
 )
@@ -63,32 +76,64 @@ class SinkConfig:
     privileged_attach_patterns: tuple[str, ...] = DEFAULT_PRIVILEGED_ATTACH_PATTERNS
 
 
+def _range_may_include_zero(value: str) -> bool:
+    """Recognize numeric QNX ranges that include ID zero."""
+    lower = value.strip().split("-", 1)[0].strip()
+    if not lower:
+        return False
+    try:
+        number = int(lower, 0)
+    except ValueError:
+        try:
+            number = int(lower, 10)
+        except ValueError:
+            return False
+    return number == 0
+
+
 def is_privileged_ability(spec: AbilitySpec, config: SinkConfig | None = None) -> tuple[bool, str | None]:
-    """Return `(is_priv, reason)` if an ability grants high-privilege capability."""
+    """Return (is_priv, reason) if an ability grants high-privilege capability."""
     cfg = config or SinkConfig()
     if spec.name in cfg.privileged_abilities:
         return True, f"ability:{spec.canonical()}"
-    if spec.name == "setuid":
+    if spec.name in {"setuid", "setgid"}:
         if not spec.args:
-            return True, "ability:setuid(unrestricted)"
-        for arg in spec.args:
-            if arg == "0" or arg.startswith("0-"):
-                return True, f"ability:{spec.canonical()}"
+            return True, f"ability:{spec.name}(unrestricted)"
+        if any(_range_may_include_zero(arg) for arg in spec.args):
+            return True, f"ability:{spec.canonical()}"
     if spec.name == "gain_priv":
+        # Missing privilege subranges are treated conservatively: the analyzer
+        # cannot prove which privileges may be acquired through a type switch.
+        if not spec.args:
+            return True, "ability:gain_priv(unbounded)"
         for arg in spec.args:
-            if arg in cfg.privileged_abilities or arg == "setuid":
+            if arg in cfg.privileged_abilities or arg in {"setuid", "setgid"}:
                 return True, f"ability:{spec.canonical()}"
     if spec.has_unlock and spec.name in cfg.sensitive_unlock_abilities:
         return True, f"unlocked:{spec.canonical()}"
     return False, None
 
 
+def _path_pattern_may_cover_sink(rule_path: str, sink_pattern: str) -> bool:
+    """Check overlap between QNX attach globs and configured sink globs."""
+    rule = rule_path.rstrip("/") or "/"
+    sink = sink_pattern.rstrip("/") or "/"
+    if rule == sink:
+        return True
+    if rule.endswith("/...") or rule == "...":
+        prefix = rule[:-4].rstrip("/") if rule.endswith("/...") else ""
+        if not prefix or sink == prefix or sink.startswith(prefix + "/"):
+            return True
+    # Check both directions: a broad policy glob may subsume a sink glob,
+    # while a sink glob may subsume a concrete policy path.
+    return fnmatch.fnmatchcase(sink, rule) or fnmatch.fnmatchcase(rule, sink)
+
+
 def _is_privileged_attach(ftype: str | None, path: str, config: SinkConfig) -> tuple[bool, str | None]:
     if ftype == "*":
         return True, f"attach:*:{path}"
-    for pattern in config.privileged_attach_patterns:
-        if fnmatch.fnmatch(path, pattern):
-            return True, f"attach:{path}"
+    if any(_path_pattern_may_cover_sink(path, pattern) for pattern in config.privileged_attach_patterns):
+        return True, f"attach:{path}"
     return False, None
 
 
@@ -296,7 +341,9 @@ def analyze_paths(
                                         )
                                     )
                     elif spec.name == "channel_connect":
-                        for target in spec.args:
+                        # An omitted subrange does not constrain the target type.
+                        targets = spec.args if spec.args else tuple(sorted(policy.types))
+                        for target in targets:
                             expanded_targets = (
                                 [(concrete_src, None)]
                                 if target == "self"
