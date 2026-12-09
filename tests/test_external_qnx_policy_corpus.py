@@ -7,8 +7,9 @@ snapshot compiles with QNX secpolcompile or has been booted under enforcement.
 from pathlib import Path
 
 from secpol_audit.ir import GraphEdge
-from secpol_audit.parser_secpol import parse_secpol_file
+from secpol_audit.parser_secpol import parse_secpol_file, parse_secpol_text
 from secpol_audit.paths import analyze_paths
+from secpol_audit.remediate import remediate_policy_text
 
 
 FIXTURES = Path(__file__).parent / "fixtures" / "external"
@@ -51,3 +52,32 @@ def test_ephemeral_v2v_graph_keeps_planner_connection_review_only() -> None:
     assert ("j23b_planner_t", "j23b_gate_t", "channel_connect") in review
     assert not any(src == "j23b_planner_t" and dst == "j23b_gate_t" for src, dst, _ in escalation)
     assert ("j23b_test_t", "j23b_gate_t", "settypeid") in escalation
+
+
+
+def _assert_external_policy_remediation_contract(policy_path: Path) -> None:
+    original_text = policy_path.read_text(encoding="utf-8")
+    original_policy = parse_secpol_file(policy_path)
+    original_paths = analyze_paths(original_policy)
+    original_review = _edge_pairs(original_paths.review_edges)
+
+    remediation = remediate_policy_text(original_text, str(policy_path))
+
+    fixed_policy = parse_secpol_text(remediation.fixed_text, str(policy_path))
+    fixed_paths = analyze_paths(fixed_policy)
+
+    assert remediation.after_chains == 0
+    assert not fixed_paths.escalation_paths
+    assert _edge_pairs(fixed_paths.review_edges) == original_review
+
+
+def test_prudence_rover_remediation_removes_escalation_without_losing_review_edges() -> None:
+    _assert_external_policy_remediation_contract(
+        FIXTURES / "prudence_rover_qnx8_prudence.secpol"
+    )
+
+
+def test_ephemeral_v2v_remediation_preserves_review_edges_and_has_no_residual_chains() -> None:
+    _assert_external_policy_remediation_contract(
+        FIXTURES / "ephemeral_v2v_qnx8_j24_policy.txt"
+    )
