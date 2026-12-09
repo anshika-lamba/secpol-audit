@@ -107,7 +107,7 @@ def _verify_canonical_index(
     else:
         try:
             index_path = _confined(
-                root, manifest_path.parent / index_rel, "canonical Run 48 index"
+                root, manifest_path.parent / index_rel, "canonical capture index"
             )
         except (ValueError, OSError) as exc:
             errors.append(str(exc))
@@ -155,7 +155,7 @@ def _verify_canonical_index(
                 object_pairs_hook=_unique_json_object,
             )
             if not isinstance(parsed, dict):
-                errors.append("canonical Run 48 index root must be a JSON object")
+                errors.append("canonical capture index root must be a JSON object")
             else:
                 index = parsed
         except (OSError, json.JSONDecodeError, ValueError) as exc:
