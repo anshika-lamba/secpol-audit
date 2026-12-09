@@ -812,6 +812,8 @@ class SecpolParser:
         if self.peek().kind == "LBRACE":
             open_brace = self.advance()
             pending_mods: list[str] = []
+            sticky_modifiers: list[str] = []
+            pending_sticky = False
             while self.peek().kind != "RBRACE":
                 cur = self.peek()
                 if cur.kind == "EOF":
@@ -850,15 +852,17 @@ class SecpolParser:
                         abilities[-1] = self._with_ability_modifiers(abilities[-1], [modifier])
                     continue
 
-                spec = self._parse_single_ability(pending_mods)
+                spec = self._parse_single_ability([*sticky_modifiers, *pending_mods])
                 pending_mods = []
+                pending_sticky = False
                 abilities.append(spec)
 
             close_brace = self.advance()  # '}'
-            if pending_mods:
+            if pending_mods or pending_sticky:
+                dangling = [*sticky_modifiers, *pending_mods] if pending_sticky else pending_mods
                 raise self.error(
                     "PARSE_ERROR",
-                    f"Dangling ability modifier(s) '{' '.join(pending_mods)}' without an ability",
+                    f"Dangling ability modifier(s) '{' '.join(dangling)}' without an ability",
                     close_brace,
                 )
             # Empty ability block `{}` is valid in QNX 8.0 for `default_rules`
