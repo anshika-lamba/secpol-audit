@@ -396,3 +396,32 @@ def test_real_stock_qnx8_secpolgenerate_policy_parses_with_zero_errors() -> None
 
 
 
+
+
+
+def test_include_parent_traversal_is_rejected_by_default(tmp_path: Path) -> None:
+    policy_root = tmp_path / "policy"
+    policy_root.mkdir()
+    outside = tmp_path / "outside.secpol"
+    outside.write_text("type outside_t;\n", encoding="utf-8")
+    root = policy_root / "main.secpol"
+    root.write_text('include "../outside.secpol";\n', encoding="utf-8")
+
+    with pytest.raises(ParseDiagnostic) as excinfo:
+        parse_secpol_file(root)
+
+    assert excinfo.value.code == "PARSE_ERROR"
+    assert "escapes policy root directory" in excinfo.value.message
+
+
+def test_external_include_requires_explicit_opt_in(tmp_path: Path) -> None:
+    policy_root = tmp_path / "policy"
+    policy_root.mkdir()
+    outside = tmp_path / "shared.secpol"
+    outside.write_text("type shared_t;\n", encoding="utf-8")
+    root = policy_root / "main.secpol"
+    root.write_text('include "../shared.secpol";\ntype local_t;\n', encoding="utf-8")
+
+    ir = parse_secpol_file(root, allow_external_includes=True)
+
+    assert set(ir.types) == {"shared_t", "local_t"}
