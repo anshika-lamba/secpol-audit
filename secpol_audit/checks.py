@@ -539,7 +539,7 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
                         rule_id="UNDECLARED_TYPE_REFERENCE",
                         severity=Severity.ERROR,
                         message=f"allow_attach references undeclared type or attribute '{t}'",
-                        span=ability_rule.span,
+                        span=arule.span,
                         remediation=f"Declare 'type {t};' or fix the typo in allow_attach.",
                         metadata={"identifier": t},
                     )
@@ -550,7 +550,7 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
                     rule_id="UNDECLARED_TYPE_REFERENCE",
                     severity=Severity.ERROR,
                     message=f"allow_attach channel type override '{arule.channel_type}' is undeclared",
-                    span=ability_rule.span,
+                    span=arule.span,
                     remediation=f"Declare 'type {arule.channel_type};' or fix the channel_type in allow_attach.",
                     metadata={"identifier": arule.channel_type},
                 )
@@ -565,7 +565,7 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
                             f"allow_attach for '{', '.join(arule.types)}' uses wildcard file-type prefix "
                             f"'*' on '{ap.raw}'"
                         ),
-                        span=ability_rule.span,
+                        span=arule.span,
                         remediation=(
                             "Replace wildcard '*' file-type prefix with an explicit QNX file type "
                             "(e.g., 'mount:', 'mount+:', or an unqualified device path)."
