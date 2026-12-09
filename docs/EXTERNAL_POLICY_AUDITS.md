@@ -102,26 +102,15 @@ These are policy semantics documented by QNX. This audit does not claim that the
 
 ### Parser compatibility result
 
-The example also contains the following later `root_t` ability block:
+The parser now accepts the complete QNX-published SDP 8.0 Utilities Reference example, including:
 
-```secpol
-allow root_t self : ability {
-      default_priv
-      -mem_phys
-};
-```
+- Rule-level `nonroot`, retained on every ability in that `allow` statement.
+- Postfix `unlock` and `noinherit`, attached to the preceding ability (`fork unlock noinherit`, `spawn noinherit`).
+- The negative `-mem_phys` entry, represented explicitly as a negated/exclusion entry rather than a positive grant.
 
-The current parser treats `unlock` and `noinherit` as modifiers that must precede an ability token. In the QNX-published example they appear after `fork`, so parsing stops with `PARSE_ERROR`: `Dangling ability modifier(s) 'unlock noinherit' without an ability`. The regression test asserts this observed diagnostic at line 30.
+The host regression test parses the full committed example and checks the modifier/exclusion representation. The exact same fixture is included in the QNX live-oracle corpus. A path-filtered push trigger runs the QNX 8.0 `secpolcompile` oracle on `main` when the parser or this fixture changes.
 
-The example later contains `-mem_phys`. The parser's current ability-name identifier expression does not admit a leading minus sign, but this token is not reached in the current end-to-end parse because the earlier postfix-modifier error stops parsing first. That second incompatibility is a source-level observation, not a separately observed parser diagnostic in this test.
-
-**Finding:** the parser does not currently accept the documented postfix ability-modifier sequence used by the official QNX example.
-
-**Secondary compatibility concern:** the documented `-mem_phys` token also falls outside the current ability-name token pattern; its precise semantics and IR representation require a separate QNX compiler-backed follow-up.
-
-**Severity:** parser compatibility gap; not a vulnerability finding and not evidence of a QNX compiler disagreement.
-
-**Recommended follow-up:** verify QNX's exact modifier ordering and negative-ability semantics against the QNX 8.0 compiler before extending the parser. Until then, retain fail-closed behavior and disclose the unsupported syntax.
+**Boundary:** host-parser acceptance is now tested. QNX compiler acceptance remains pending until that automatic QNX 8.0 workflow run completes. No compiler pass, `mkifs` result, runtime behavior, or production-policy approval is claimed here.
 
 ## Validation record
 
@@ -132,8 +121,8 @@ The example later contains `-mem_phys`. The parser's current ability-name identi
 | Existing parser check for generated policy | CI-ENFORCED | Main CI checks this exact path and rejects parse exit code 2 |
 | Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
 | Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
-| Parser behavior | Regression test added | Test expects the observed fail-closed diagnostic for trailing `unlock noinherit`; CI result is pending PR checks |
-| `secpolcompile` for either audit input | NOT RUN IN THIS PR | No new QNX compiler invocation or output is included |
+| Parser behavior | PASS (host tests) | Full QNX 8.0 documentation example parses; modifiers and negative exclusion are asserted in IR |
+| `secpolcompile` for the documented example | PENDING | Included in the QNX live-oracle corpus; path-filtered main push will run the QNX 8.0 compiler after merge |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
 | Remediation/min-cut | NOT RUN | No remediation is proposed for a vendor documentation example |
