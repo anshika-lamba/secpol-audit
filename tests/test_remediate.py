@@ -427,3 +427,16 @@ def test_ability_formatter_preserves_qnx_negative_exclusion() -> None:
     )
     excluded = next(spec for spec in ir.ability_rules[0].abilities if spec.negated)
     assert remediate_module._format_ability_spec(excluded) == "-mem_phys"
+
+
+def test_ability_rule_renderer_preserves_sticky_nonroot_boundary() -> None:
+    ir = parse_secpol_text(
+        "type svc_t; allow svc_t self:ability { io nonroot mem_phys:0 pathspace };",
+        "sticky-nonroot.secpol",
+    )
+    rendered = remediate_module._render_ability_rule(ir.ability_rules[0])
+    reparsed = parse_secpol_text(f"type svc_t; {rendered}", "rendered-sticky-nonroot.secpol")
+    specs = {spec.name: spec for spec in reparsed.ability_rules[0].abilities}
+    assert "nonroot" not in specs["io"].modifiers
+    assert "nonroot" in specs["mem_phys"].modifiers
+    assert "nonroot" in specs["pathspace"].modifiers
