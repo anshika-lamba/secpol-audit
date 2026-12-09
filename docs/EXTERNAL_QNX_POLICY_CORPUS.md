@@ -44,6 +44,26 @@ CI runs this command and uploads the generated directory as the `external-qnx-po
 
 **Interpretation boundary:** these are reproducible static-analysis and proposed-remediation reports. They do not establish that either external snapshot was compiled with QNX `secpolcompile`, booted under enforcement, or independently reproduced from upstream runtime claims. A zero-escalation post-remediation report is a result within this analyzer's supported model, not proof of policy security.
 
+## What the generated reports currently say
+
+The CI-generated reports for the pinned snapshots produce materially different outcomes. These are results of this repository's supported static model, not exploit demonstrations or QNX runtime validation.
+
+### PRUDENCE Rover
+
+- The analyzer reports two one-hop modeled escalation paths from `prudence_supervisor_t`: to `prudence_motor_t` and `prudence_rover_io_t`. Both are associated with the supervisor's `settypeid` ability and privileged `pathspace` reachability in the model.
+- The remediation preview removes the corresponding `derive_type` declarations and `settypeid` targets. A fresh parse and analysis reports zero remaining escalation paths.
+- All 13 review-only channel-connect edges are preserved.
+- The post-remediation report still contains seven undeclared channel-target diagnostics and one HIGH privileged-spawn configuration warning. The remediation does not resolve those findings; they remain visible and require policy-context review.
+
+### QNX-Ephemeral-V2V J24
+
+- The analyzer reports zero escalation paths before remediation, so the policy is marked `already_clean` for this specific escalation-path check and no policy diff is produced.
+- All 12 review-only edges remain unchanged.
+- A HIGH warning remains for the privileged `j23b_test_t` harness, which has spawn capability and privileged abilities without the modeled `default_spawn_type` / `noinherit` safeguards.
+- “Zero escalation paths” is limited to the current analyzer's path model. It is not a general security approval and does not suppress the separate warning.
+
+These observations are useful precisely because the reports do not force both inputs into the same outcome: one has modeled transitions that the current remediation can cut; the other has no modeled escalation chain to cut but still carries a separate privileged-harness warning. Review the full JSON reports and source policies before drawing deployment conclusions.
+
 ## Validation performed here
 
 The regression tests parse each pinned snapshot with `parse_secpol_file` and assert selected declared types. A passing test establishes only that this parser accepted the snapshot and exposed those declarations. It does **not** establish that this project ran QNX `secpolcompile`, booted either exact snapshot, independently reproduced upstream runtime claims, or proved the policy secure, complete, production-deployed, or certified.
