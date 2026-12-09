@@ -418,3 +418,12 @@ def test_cli_fix_compile_pass_allows_verified_candidate_output(
     assert payload["compile_verification"]["status"] == "pass"
     assert destination.read_text(encoding="utf-8") == seen["candidate"]
     assert "settypeid:can_hal_t" not in seen["candidate"]
+
+
+def test_ability_formatter_preserves_qnx_negative_exclusion() -> None:
+    ir = parse_secpol_text(
+        "type root_t; allow root_t self:ability { default_priv -mem_phys };",
+        "negative-ability.secpol",
+    )
+    excluded = next(spec for spec in ir.ability_rules[0].abilities if spec.negated)
+    assert remediate_module._format_ability_spec(excluded) == "-mem_phys"
