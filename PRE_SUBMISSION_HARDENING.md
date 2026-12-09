@@ -167,3 +167,17 @@ as part of this v6 presentation pass. Existing target-side claims remain
 bounded by the QNX 8.0 QEMU x86_64 TCG evidence and its recorded provenance.
 The public demo video and a clean-clone codelab rehearsal remain separate
 submission-readiness tasks.
+
+
+## v7 security-model and repository-hygiene pass (2026-12-09)
+
+### In progress — do not mark complete until CI and runtime evidence are green
+
+- [ ] Merge PR #146 only after every required check succeeds. It closes path-analysis false negatives involving broad attach globs, empty-argument `gain_priv` and `channel_connect`, `setgid`/privilege abilities, and configurable CAN-control demo sinks.
+- [ ] Fix the premature termination path in `compute_min_cut_edges`; add a regression that proves a degenerate/cyclic escalation graph is not abandoned while a legal cut remains.
+- [ ] Fix `remediate_policy_text` so cutting one expanded `derive_type` or `default_spawn_type` source/target pair preserves all unaffected expanded pairs. Cover both initial and iterative remediation passes.
+- [ ] Add adversarial tests for both remediation fixes and require full CI.
+- [ ] Audit all 138 branches. Preserve `main`, open-PR heads, active work and any branch that contains unmerged unique commits. Delete only branches proven merged, abandoned and no longer needed; do not bulk-delete by age or naming pattern.
+- [ ] Reduce the branch count to a small, intentional set and document the branch-retention rule.
+
+Branch hygiene is a repository-maintenance task, not a code-quality substitute. A branch is deletable only after its commits are verified to be reachable from `main` or intentionally archived elsewhere.
