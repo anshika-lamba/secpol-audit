@@ -307,3 +307,37 @@ def test_setgid_zero_and_numeric_ranges_are_privileged() -> None:
     )
     specs = [rule.abilities[0] for rule in pol.ability_rules]
     assert [is_privileged_ability(spec)[0] for spec in specs] == [True, True, False]
+
+
+def test_qnx_default_priv_cross_process_and_spawn_credential_abilities_are_classified() -> None:
+    ir = parse_secpol_text(
+        """
+        type default_t;
+        type cross_process_t;
+        type spawn_uid_zero_t;
+        type spawn_gid_zero_t;
+        type spawn_uid_nonzero_t;
+        type spawn_gid_nonzero_t;
+        type gain_spawn_cred_t;
+        allow default_t self:ability default_priv;
+        allow cross_process_t self:ability xprocess_able;
+        allow spawn_uid_zero_t self:ability spawn_setuid:0;
+        allow spawn_gid_zero_t self:ability spawn_setgid:0-100;
+        allow spawn_uid_nonzero_t self:ability spawn_setuid:1310-1316;
+        allow spawn_gid_nonzero_t self:ability spawn_setgid:1310-1316;
+        allow gain_spawn_cred_t self:ability gain_priv:spawn_setuid,spawn_setgid;
+        """,
+        "qnx_privilege_abilities.secpol",
+    )
+    specs = {
+        spec.name + ":" + rule.sources[0]: spec
+        for rule in ir.ability_rules
+        for spec in rule.abilities
+    }
+    assert is_privileged_ability(specs["default_priv:default_t"])[0] is True
+    assert is_privileged_ability(specs["xprocess_able:cross_process_t"])[0] is True
+    assert is_privileged_ability(specs["spawn_setuid:spawn_uid_zero_t"])[0] is True
+    assert is_privileged_ability(specs["spawn_setgid:spawn_gid_zero_t"])[0] is True
+    assert is_privileged_ability(specs["spawn_setuid:spawn_uid_nonzero_t"])[0] is False
+    assert is_privileged_ability(specs["spawn_setgid:spawn_gid_nonzero_t"])[0] is False
+    assert is_privileged_ability(specs["gain_priv:gain_spawn_cred_t"])[0] is True
