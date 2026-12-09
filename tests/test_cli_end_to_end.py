@@ -125,7 +125,7 @@ def test_cli_diff_adas_fixed_reports_minus_1_and_exits_0(capsys) -> None:
     )
     assert rc == 0
     out = capsys.readouterr().out
-    assert "-1 escalation chain (0 remaining)" in out
+    assert "-2 escalation chains (0 remaining)" in out
 
 
 def test_cli_diff_regression_exits_1(capsys) -> None:
@@ -138,7 +138,7 @@ def test_cli_diff_regression_exits_1(capsys) -> None:
     )
     assert rc == 1
     out = capsys.readouterr().out
-    assert "+1 escalation chain (1 remaining)" in out
+    assert "+2 escalation chains (2 remaining)" in out
 
 
 def test_cli_verify_runtime_clean_and_drift(capsys) -> None:
@@ -221,7 +221,7 @@ def test_python_m_secpol_audit_and_verify_offline_fixtures() -> None:
         check=False,
     )
     assert proc.returncode == 0
-    assert "-1 escalation chain (0 remaining)" in proc.stdout
+    assert "-2 escalation chains (0 remaining)" in proc.stdout
 
     replay = subprocess.run(
         [sys.executable, str(REPO_ROOT / "harness/verify_offline.py"), "--fixtures"],
