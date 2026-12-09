@@ -474,7 +474,7 @@ def _span_offsets(text: str, span: SourceSpan) -> tuple[int, int]:
 
 def _format_ability_spec(spec: AbilitySpec, *, include_nonroot: bool = False) -> str:
     mods = [m for m in spec.modifiers if include_nonroot or m != "nonroot"]
-    core = spec.name
+    core = f"-{spec.name}" if spec.negated else spec.name
     if spec.args:
         core = f"{core}:{','.join(spec.args)}"
     if mods:
@@ -521,7 +521,7 @@ def _rewrite_ability_rule_for_cuts(
         for ct in concrete_types:
             cuts_for_ct: set[str] = set()
             for spec in rule.abilities:
-                if spec.name == "settypeid":
+                if spec.name == "settypeid" and not spec.negated:
                     for arg in spec.args:
                         for tgt, _ in policy.expand_subject(arg, allow_default_rules=False):
                             if (ct, tgt) in cut_set:
@@ -570,7 +570,7 @@ def _strip_settypeid_targets(
 ) -> list[AbilitySpec]:
     new_specs: list[AbilitySpec] = []
     for spec in abilities:
-        if spec.name != "settypeid":
+        if spec.name != "settypeid" or spec.negated:
             new_specs.append(spec)
             continue
         remaining_args: list[str] = []
@@ -591,6 +591,7 @@ def _strip_settypeid_targets(
                     raw_arg=raw_arg,
                     span=spec.span,
                     raw=f"{spec.name}:{raw_arg}",
+                    negated=spec.negated,
                 )
             )
     return new_specs
@@ -637,7 +638,7 @@ def _prune_orphaned_gain_priv(
     held_ability_names: dict[str, set[str]] = {}
     for tname, spec_list in abilities_by_type.items():
         held_ability_names[tname] = {
-            spec.name for spec, _ in spec_list if spec.name != "gain_priv"
+            spec.name for spec, _ in spec_list if not spec.negated and spec.name != "gain_priv"
         }
     for crule in policy.connect_rules:
         for src in crule.sources:
@@ -651,7 +652,7 @@ def _prune_orphaned_gain_priv(
     pruned_records: list[PrunedGainPriv] = []
 
     for rule in policy.ability_rules:
-        if not any(spec.name == "gain_priv" for spec in rule.abilities):
+        if not any(spec.name == "gain_priv" and not spec.negated for spec in rule.abilities):
             continue
 
         rendered_rules: list[str] = []
@@ -666,7 +667,7 @@ def _prune_orphaned_gain_priv(
 
                 new_specs: list[AbilitySpec] = []
                 for spec in rule.abilities:
-                    if spec.name != "gain_priv":
+                    if spec.name != "gain_priv" or spec.negated:
                         new_specs.append(spec)
                         continue
 
@@ -700,6 +701,7 @@ def _prune_orphaned_gain_priv(
                                 raw_arg=raw_arg,
                                 span=spec.span,
                                 raw=f"{spec.name}:{raw_arg}",
+                                negated=spec.negated,
                             )
                         )
 
