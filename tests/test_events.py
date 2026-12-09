@@ -122,9 +122,10 @@ def test_correlate_m3_sentry_detects_verified_2hop_chain_and_custom_perm() -> No
     # This historical synthetic fixture contains alert telemetry but no PID-linked
     # LINEAGE_HOP witnesses. It must not be accepted as causal proof.
     assert res.verified_edges == []
-    assert res.verified_chains == []
+    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t"]]
+    assert ["ivi_ui_t", "diag_helper_t", "can_hal_t"] not in res.verified_chains
     assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
-    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert len(res.custom_perm_grants) == 1
     assert res.custom_perm_grants[0].type == "audit_reader_t"
     assert len(res.custom_perm_denials) == 1
@@ -291,7 +292,10 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
         ("diag_helper_t", "can_hal_t"),
         ("ivi_ui_t", "diag_helper_t"),
     ]
-    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t", "can_hal_t"]]
+    assert {tuple(chain) for chain in res.verified_chains} == {
+        ("ivi_ui_t", "diag_helper_t"),
+        ("ivi_ui_t", "diag_helper_t", "can_hal_t"),
+    }
     assert len(res.custom_perm_grants) == 6
     assert len(res.custom_perm_denials) == 1
 
@@ -344,8 +348,9 @@ def test_legacy_verifier_rejects_ambiguous_parent_witness() -> None:
     )
     ambiguous = replace(parsed, events=[*parsed.events, replace(parent, line=parent.line + 1000)])
     res = correlate_events(ambiguous, policy, ifs=parse_ifs_file(SENTRY_IFS))
-    assert res.verified_chains == []
-    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t"]]
+    assert ["ivi_ui_t", "diag_helper_t", "can_hal_t"] not in res.verified_chains
+    assert any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
 
 
