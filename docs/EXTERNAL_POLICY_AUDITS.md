@@ -104,7 +104,7 @@ These are policy semantics documented by QNX. This audit does not claim that the
 
 The parser now accepts the complete QNX-published SDP 8.0 Utilities Reference example, including:
 
-- Rule-level `nonroot`, retained on every ability in that `allow` statement.
+- Prefix `nonroot`, retained on the immediately following ability only.
 - Postfix `unlock` and `noinherit`, attached to the preceding ability (`fork unlock noinherit`, `spawn noinherit`).
 - The negative `-mem_phys` entry, represented explicitly as a negated/exclusion entry rather than a positive grant.
 
