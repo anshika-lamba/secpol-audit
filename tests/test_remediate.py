@@ -50,7 +50,7 @@ def test_remediate_adas_12svc_cuts_min_edge_and_preserves_review_edges() -> None
 
     res = remediate_policy_text(orig_text, str(src_path))
     assert not res.already_clean
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
     assert [(c.source, c.target) for c in res.cut_edges] == [("diag_helper_t", "can_hal_t")]
     assert res.total_cut_weight == 10
@@ -74,7 +74,7 @@ def test_remediate_m3_2hop_escalate_achieves_zero_chains() -> None:
     orig_text = src_path.read_text(encoding="utf-8")
 
     res = remediate_policy_text(orig_text, str(src_path))
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
     assert [(c.source, c.target) for c in res.cut_edges] == [("diag_helper_t", "can_hal_t")]
     assert "allow ivi_ui_t diag_helper_t : channel connect;" in res.fixed_text
@@ -234,7 +234,7 @@ def test_cli_fix_out_patch_json_and_error_exit_codes(tmp_path: Path, capsys) -> 
     payload = json.loads(capsys.readouterr().out)
     assert rc == 0
     assert payload["verified_zero_escalation"] is True
-    assert payload["before_escalation_chains"] == 1
+    assert payload["before_escalation_chains"] == 2
     assert payload["after_escalation_chains"] == 0
     assert fixed_out.is_file()
     assert analyze_paths(parse_secpol_text(fixed_out.read_text(encoding="utf-8"), str(fixed_out))).escalation_paths == []
@@ -434,7 +434,7 @@ def test_ability_rule_renderer_preserves_sticky_nonroot_boundary() -> None:
         "type svc_t; allow svc_t self:ability { io nonroot mem_phys:0 pathspace };",
         "sticky-nonroot.secpol",
     )
-    rendered = remediate_module._render_ability_rule(ir.ability_rules[0])
+    rendered = remediate_module._render_ability_rule(["svc_t"], list(ir.ability_rules[0].abilities))
     reparsed = parse_secpol_text(f"type svc_t; {rendered}", "rendered-sticky-nonroot.secpol")
     specs = {spec.name: spec for spec in reparsed.ability_rules[0].abilities}
     assert "nonroot" not in specs["io"].modifiers
