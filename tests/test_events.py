@@ -297,9 +297,11 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
     assert len(res.custom_perm_denials) == 1
 
     rule_ids = [f.rule_id for f in res.findings]
-    assert rule_ids == ["KERNEL_TRACE_ESCALATION_OBSERVED"]
-    assert res.findings[0].severity == Severity.CRITICAL
-    assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in res.findings[0].message
+    assert rule_ids == ["KERNEL_TRACE_ESCALATION_OBSERVED"] * 2
+    assert all(f.severity == Severity.CRITICAL for f in res.findings)
+    messages = "\\n".join(f.message for f in res.findings)
+    assert "ivi_ui_t -> diag_helper_t" in messages
+    assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in messages
 
     sarif_out = tmp_path / "m3_real.sarif"
     rc = main([
@@ -310,7 +312,8 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
     sarif_doc = json.loads(sarif_out.read_text(encoding="utf-8"))
     assert sarif_doc["version"] == "2.1.0"
     assert [r["ruleId"] for r in sarif_doc["runs"][0]["results"]] == [
-        "KERNEL_TRACE_ESCALATION_OBSERVED"
+        "KERNEL_TRACE_ESCALATION_OBSERVED",
+        "KERNEL_TRACE_ESCALATION_OBSERVED",
     ]
 
 
