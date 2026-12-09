@@ -54,6 +54,15 @@ int main(int argc, char **argv) {
     int rc = posix_spawn(&child, "/proc/boot/diag_helper", NULL, &attr, child_argv, environ);
     posix_spawnattr_destroy(&attr);
     if (rc != 0) {
+        if (rc == EPERM) {
+            /* posix_spawn returns the error number directly; EPERM is the
+             * kernel's denial of the requested second-hop type transition. */
+            printf("HOP2_SPAWN=DENIED errno=%d (%s) source=posix_spawn\n", rc, strerror(rc));
+            printf("LINEAGE_HOP2:{\"parent_pid\":%d,\"child_pid\":-1,\"origin_type\":\"%s\",\"requested_target_type\":\"%s\",\"outcome\":\"DENIED\",\"errno\":%d}\n",
+                   (int)parent_pid, origin_type, target_type, rc);
+            fflush(stdout);
+            return 0;
+        }
         printf("HOP2_SETUP_ERROR=ERROR errno=%d source=posix_spawn\n", rc);
         fflush(stdout);
         return 1;
