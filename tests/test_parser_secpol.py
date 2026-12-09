@@ -433,15 +433,18 @@ def test_external_include_requires_explicit_opt_in(tmp_path: Path) -> None:
 def test_qnx_postfix_modifiers_and_negative_ability_entries() -> None:
     src = """
     type server_t;
-    allow server_t self:ability {
-        fork unlock noinherit
-        spawn noinherit
-        default_priv -mem_phys
-    };
+    type root_t;
+    allow server_t self:ability { fork unlock noinherit };
+    allow server_t self:ability { spawn noinherit };
+    allow root_t self:ability { default_priv -mem_phys };
     """
     ir = parse_secpol_text(src, "postfix-negated.secpol")
-    specs = ir.ability_rules[0].abilities
-    fork, spawn, default_priv, excluded_mem_phys = specs
+    fork_rule = next(rule for rule in ir.ability_rules if rule.sources == ("server_t",))
+    fork = fork_rule.abilities[0]
+    spawn = ir.ability_rules[1].abilities[0]
+    root_specs = ir.ability_rules[2].abilities
+    default_priv = next(spec for spec in root_specs if spec.name == "default_priv")
+    excluded_mem_phys = next(spec for spec in root_specs if spec.name == "mem_phys")
     assert fork.name == "fork"
     assert fork.modifiers == ("unlock", "noinherit")
     assert spawn.name == "spawn"
