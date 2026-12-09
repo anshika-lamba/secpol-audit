@@ -220,7 +220,7 @@ def test_docs_index_html_offline_and_evidence_manifest_integrity() -> None:
     actual_index_sha = hashlib.sha256(index_path.read_bytes()).hexdigest()
     assert actual_index_sha == canonical["index_sha256"]
     index = json.loads(index_path.read_text(encoding="utf-8"))
-    assert index["capture_id"] == "run_48"
+    assert index["capture_id"] == canonical["capture_id"]
     assert index["source_commit"] == canonical["source_commit"]
     assert index["workflow"]["run_id"] == canonical["workflow_run_id"]
     assert len(index["evidence_logs_sha256"]) > 0
