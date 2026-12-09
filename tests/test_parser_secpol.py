@@ -449,3 +449,15 @@ def test_qnx_postfix_modifiers_and_negative_ability_entries() -> None:
     assert default_priv.name == "default_priv" and not default_priv.negated
     assert excluded_mem_phys.name == "mem_phys" and excluded_mem_phys.negated
     assert excluded_mem_phys.canonical() == "-mem_phys"
+
+
+def test_qnx_prefix_and_postfix_modifiers_are_attached_to_intended_abilities() -> None:
+    ir = parse_secpol_text(
+        "type server_t; allow server_t self:ability { noinherit able_create fork unlock noinherit };",
+        "modifier-order.secpol",
+    )
+    specs = ir.ability_rules[0].abilities
+    assert specs[0].name == "able_create"
+    assert specs[0].modifiers == ("noinherit",)
+    assert specs[1].name == "fork"
+    assert specs[1].modifiers == ("unlock", "noinherit")
