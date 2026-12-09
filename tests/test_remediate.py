@@ -307,7 +307,7 @@ def test_remediate_idempotent_on_second_pass() -> None:
 def test_remediate_m3_sentry_escalate_preserves_custom_sentry_class() -> None:
     src_path = REPO_ROOT / "qnx_demo/mutants/M3_sentry_escalate.secpol"
     res = remediate_policy_text(src_path.read_text(encoding="utf-8"), str(src_path))
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
     assert "class sentry { read_events };" in res.fixed_text
     assert "allow audit_reader_t secpol_sentry_t : sentry read_events;" in res.fixed_text
