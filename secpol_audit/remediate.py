@@ -777,10 +777,10 @@ def _transition_rule_replacements_for_cuts(
         kept = sorted(
             triple for triple in triples if (triple[0], triple[2]) not in cut_set
         )
-        line_start = text.rfind("\\n", 0, start) + 1
+        line_start = text.rfind("\n", 0, start) + 1
         indent = text[line_start:start] if not text[line_start:start].strip() else ""
         rendered = [f"derive_type {src} {name} {dst};" for src, name, dst in kept]
-        replacements.append((start, end, ("\\n" + indent).join(rendered)))
+        replacements.append((start, end, ("\n" + indent).join(rendered)))
 
     spawn_by_span: dict[tuple[int, int], set[tuple[str, str]]] = defaultdict(set)
     for rule in policy.default_spawn_rules:
@@ -795,10 +795,10 @@ def _transition_rule_replacements_for_cuts(
         if not any(pair in cut_set for pair in pairs):
             continue
         kept = sorted(pair for pair in pairs if pair not in cut_set)
-        line_start = text.rfind("\\n", 0, start) + 1
+        line_start = text.rfind("\n", 0, start) + 1
         indent = text[line_start:start] if not text[line_start:start].strip() else ""
         rendered = [f"default_spawn_type {src} {dst};" for src, dst in kept]
-        replacements.append((start, end, ("\\n" + indent).join(rendered)))
+        replacements.append((start, end, ("\n" + indent).join(rendered)))
 
     return replacements
 
