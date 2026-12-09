@@ -830,16 +830,26 @@ class SecpolParser:
                             f"Ability modifier '{cur.value}' cannot take a ':' parameter",
                             cur,
                         )
-                    modifier = self.advance().value
-                    if modifier == "nonroot":
+                    if cur.value == "nonroot":
                         # QNX documents nonroot as a rule-level modifier applying to
                         # every ability in this allow statement.
-                        block_modifiers.append(modifier)
-                    elif abilities and not pending_mods and modifier in postfix_modifiers:
-                        # QNX 8.0 also permits unlock/noinherit after the ability they modify.
-                        abilities[-1] = self._with_ability_modifiers(abilities[-1], [modifier])
-                    else:
+                        block_modifiers.append(self.advance().value)
+                        continue
+                    # Modifiers before the next ability are prefix modifiers. If a
+                    # modifier run is followed by '}', it is postfix syntax for the
+                    # preceding ability (e.g. 'fork unlock noinherit }').
+                    lookahead = 1
+                    while (
+                        self.peek(lookahead).kind == "WORD"
+                        and self.peek(lookahead).value in ABILITY_MODIFIERS
+                    ):
+                        lookahead += 1
+                    next_is_ability = self.peek(lookahead).kind == "WORD"
+                    modifier = self.advance().value
+                    if next_is_ability or not abilities or pending_mods:
                         pending_mods.append(modifier)
+                    else:
+                        abilities[-1] = self._with_ability_modifiers(abilities[-1], [modifier])
                     continue
 
                 spec = self._parse_single_ability(pending_mods)
