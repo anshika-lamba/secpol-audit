@@ -110,7 +110,7 @@ The parser now accepts the complete QNX-published SDP 8.0 Utilities Reference ex
 
 The host regression test parses the full committed example and checks the modifier/exclusion representation. The exact same fixture is included in the QNX live-oracle corpus. A path-filtered push trigger runs the QNX 8.0 `secpolcompile` oracle on `main` when the parser or this fixture changes.
 
-**Boundary:** host-parser acceptance and exclusion preservation are now tested. The parser records `default_priv` and `-mem_phys` but this change does not yet classify the broad `default_priv` pseudo-ability as a privilege sink; that is a separate ability-semantics audit. QNX compiler acceptance remains pending until the automatic QNX 8.0 workflow run completes. No compiler pass, `mkifs` result, runtime behavior, or production-policy approval is claimed here.
+**Boundary:** host-parser acceptance and exclusion preservation have regression coverage; the CI result is pending. The parser records `default_priv` and `-mem_phys` but this change does not yet classify the broad `default_priv` pseudo-ability as a privilege sink; that is a separate ability-semantics audit. QNX compiler acceptance remains pending until the automatic QNX 8.0 workflow run completes. No compiler pass, `mkifs` result, runtime behavior, or production-policy approval is claimed here.
 
 ## Validation record
 
@@ -121,7 +121,7 @@ The host regression test parses the full committed example and checks the modifi
 | Existing parser check for generated policy | CI-ENFORCED | Main CI checks this exact path and rejects parse exit code 2 |
 | Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
 | Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
-| Parser behavior | PASS (host tests) | Full QNX 8.0 documentation example parses; modifiers and negative exclusion are asserted in IR |
+| Parser behavior | TEST ADDED; CI PENDING | Full QNX 8.0 documentation example is parsed in a host regression test; modifiers and negative exclusion are asserted in IR |
 | `secpolcompile` for the documented example | PENDING | Included in the QNX live-oracle corpus; path-filtered main push will run the QNX 8.0 compiler after merge |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
