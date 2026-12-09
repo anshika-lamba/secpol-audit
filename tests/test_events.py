@@ -299,9 +299,11 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
     rule_ids = [f.rule_id for f in res.findings]
     assert rule_ids == ["KERNEL_TRACE_ESCALATION_OBSERVED"] * 2
     assert all(f.severity == Severity.CRITICAL for f in res.findings)
-    messages = "\\n".join(f.message for f in res.findings)
-    assert "ivi_ui_t -> diag_helper_t" in messages
-    assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in messages
+    assert any(
+        "ivi_ui_t -> diag_helper_t" in f.message and "can_hal_t" not in f.message
+        for f in res.findings
+    )
+    assert any("ivi_ui_t -> diag_helper_t -> can_hal_t" in f.message for f in res.findings)
 
     sarif_out = tmp_path / "m3_real.sarif"
     rc = main([
