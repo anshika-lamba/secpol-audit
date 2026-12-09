@@ -7,7 +7,7 @@ snapshot compiles with QNX secpolcompile or has been booted under enforcement.
 from pathlib import Path
 
 from secpol_audit.ir import GraphEdge
-from secpol_audit.parser_secpol import parse_secpol_file
+from secpol_audit.parser_secpol import parse_secpol_file, parse_secpol_text
 from secpol_audit.paths import analyze_paths
 from secpol_audit.remediate import remediate_policy_text
 
@@ -63,26 +63,12 @@ def _assert_external_policy_remediation_contract(policy_path: Path) -> None:
 
     remediation = remediate_policy_text(original_text, str(policy_path))
 
-    fixed_policy = parse_secpol_file(
-        _write_candidate_for_parser_only(remediation.fixed_text, policy_path.name)
-    )
+    fixed_policy = parse_secpol_text(remediation.fixed_text, str(policy_path))
     fixed_paths = analyze_paths(fixed_policy)
 
     assert remediation.after_chains == 0
     assert not fixed_paths.escalation_paths
     assert _edge_pairs(fixed_paths.review_edges) == original_review
-
-
-def _write_candidate_for_parser_only(text: str, name: str) -> Path:
-    # Keep the candidate in the fixture directory only for the duration of parsing.
-    # The caller removes it immediately; no generated policy is committed.
-    import tempfile
-
-    with tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", suffix=f"_{name}", dir=FIXTURES, delete=False
-    ) as candidate:
-        candidate.write(text)
-        return Path(candidate.name)
 
 
 def test_prudence_rover_remediation_removes_escalation_without_losing_review_edges() -> None:
