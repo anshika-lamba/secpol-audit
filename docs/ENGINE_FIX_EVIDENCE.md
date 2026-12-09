@@ -1,6 +1,12 @@
 # Remediation-engine QNX evidence
 
-## Latest target capture: Run 48
+## Latest target capture: Run 52
+
+The latest canonical QNX 8.0 capture is [Run 52](https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225), captured from source commit [a15c341](https://github.com/anshika-lamba/secpol-audit/commit/a15c341e74ffb9a783e099a11dcf7144f3642dbf). Run 52 booted the remediation engine's own `M3_engine_fixed` output and recorded the first transition allowed followed by the second transition denied with `EPERM`. Its artifact inventory and provenance are in the [Run 52 evidence index](../evidence/run_52/ARTIFACT_INDEX.json).
+
+The detailed hash-level verification below is retained as a **historical Run 48 record**. Its policy/image/log digests and attestation IDs belong only to Run 48; they are not reused as Run 52 provenance. Run 52's own subjects and attestations are recorded separately in its index. Run 52 also predates PRs #142–#146, so it does not attest to those later static-analysis/reporting changes.
+
+## Historical engine-fix verification: Run 48
 
 The latest canonical QNX 8.0 capture is [Run 48](https://github.com/anshika-lamba/secpol-audit/actions/runs/47307920248), captured on December 4, 2026 from source commit [6f0d982](https://github.com/anshika-lamba/secpol-audit/commit/6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2). The target is QNX Neutrino 8.0 under QEMU x86_64 TCG.
 
