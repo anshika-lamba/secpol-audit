@@ -117,7 +117,7 @@ def main() -> int:
     report = build_report()
     for item in report["policies"]:
         output = args.output_dir / f"{item['id']}.json"
-        output.write_text(json.dumps(item, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+        output.write_text(json.dumps(item, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(
             f"{item['id']}: types={item['before']['type_count']} "
             f"findings={item['before']['finding_count']} "
@@ -126,7 +126,7 @@ def main() -> int:
             f"review_preserved={item['invariants']['review_edges_preserved']}"
         )
     index = args.output_dir / "index.json"
-    index.write_text(json.dumps(report, indent=2, sort_keys=True) + "\\n", encoding="utf-8")
+    index.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if not all(
         all(item["invariants"].values()) for item in report["policies"]
     ):
