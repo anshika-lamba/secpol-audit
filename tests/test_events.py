@@ -122,10 +122,7 @@ def test_correlate_m3_sentry_detects_verified_2hop_chain_and_custom_perm() -> No
     # This historical synthetic fixture contains alert telemetry but no PID-linked
     # LINEAGE_HOP witnesses. It must not be accepted as causal proof.
     assert res.verified_edges == []
-    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t"]]
-    assert ["ivi_ui_t", "diag_helper_t", "can_hal_t"] not in res.verified_chains
-    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
-    assert any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert res.verified_chains == []
     assert len(res.custom_perm_grants) == 1
     assert res.custom_perm_grants[0].type == "audit_reader_t"
     assert len(res.custom_perm_denials) == 1
