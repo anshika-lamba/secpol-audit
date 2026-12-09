@@ -2,6 +2,14 @@ name: QNX 8.0 Live QEMU Sentry
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "secpol_audit/ir.py"
+      - "secpol_audit/parser_secpol.py"
+      - "qnx_demo/mutants/qnx8_secpol_utility_example.secpol"
+      - "secpol_audit/oracle_diff.py"
 
 permissions:
   contents: read
