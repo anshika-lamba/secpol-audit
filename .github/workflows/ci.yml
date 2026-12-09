@@ -279,6 +279,17 @@ jobs:
           print(f"Multi-scenario Blast Explorer generated and syntax-checked ({len(page)} bytes)")
           PY
 
+      - name: Generate reproducible reports for pinned external QNX policies
+        run: python scripts/audit_external_qnx_policies.py --output-dir artifacts/external-policy-audits
+
+      - name: Upload external QNX policy audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: external-qnx-policy-audits
+          path: artifacts/external-policy-audits/
+          if-no-files-found: warn
+
       - name: Lock real stock QNX 8.0 secpolgenerate policy into parser & check
         run: |
           set +e
