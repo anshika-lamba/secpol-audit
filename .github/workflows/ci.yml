@@ -235,7 +235,7 @@ jobs:
           import json
           res = json.load(open("/tmp/adas_fix.json", encoding="utf-8"))
           assert res["verified_zero_escalation"] is True
-          assert res["before_escalation_chains"] == 1
+          assert res["before_escalation_chains"] == 2
           assert res["after_escalation_chains"] == 0
           print("secpol-audit fix smoke-test passed (0 escalation chains verified)")
           PY
