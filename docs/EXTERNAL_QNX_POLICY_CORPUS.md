@@ -75,3 +75,10 @@ Do not conflate this corpus with the existing project-generated `secpolgenerate`
 ```bash
 python -m pytest -q tests/test_external_qnx_policy_corpus.py
 ```
+
+
+## Ability sink coverage
+
+The default sink model now explicitly covers QNX 8.0 `default_priv` and `xprocess_able`, plus root-level `spawn_setuid` / `spawn_setgid` ranges. The J24 policy's `1310-1316` spawn credential ranges are deliberately not labelled as root-level sinks; they remain privileged QNX abilities requiring deployment-specific review. See [QNX ability sink model](QNX_ABILITY_SINK_MODEL.md) for the exact scope and caveats.
+
+The official QNX SDP 8.0 ability probe is a separate compiler-conformance fixture, not a third-party policy snapshot.
