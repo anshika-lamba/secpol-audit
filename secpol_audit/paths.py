@@ -48,8 +48,11 @@ SENSITIVE_UNLOCK_ABILITIES = frozenset(
 )
 
 DEFAULT_PRIVILEGED_ATTACH_PATTERNS = (
-    # Generic system/device namespaces; application-specific paths belong in
-    # an explicit SinkConfig rather than the analyzer's global defaults.
+    # QNX demo and common resource-manager endpoints. These are heuristic
+    # defaults, not universal claims that every deployment treats them as privileged.
+    "/dev/can_ctrl",
+    "/dev/name/local/can_ctrl",
+    "/dev/name/global/can_ctrl",
     "/dev/mem",
     "/dev/io*",
     "/dev/shmem",
