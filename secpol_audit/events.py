@@ -740,9 +740,9 @@ def correlate_events(
                 if p in verified_edge_evidence
             ]
             range_ids = [
-                list(verified_edge_evidence[p].range)
+                list(evidence.range)
                 for p in ep_pairs
-                if p in verified_edge_evidence and verified_edge_evidence[p].range is not None
+                if (evidence := verified_edge_evidence.get(p)) is not None and evidence.range is not None
             ]
             findings.append(
                 Finding(
