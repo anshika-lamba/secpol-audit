@@ -282,8 +282,8 @@ def test_qnx_sdp_common_abilities_public_channel_pathspace_procmgr() -> None:
     assert [(s.name, s.modifiers, s.args) for s in specs] == [
         ("public_channel", ("nonroot",), ()),
         ("pathspace", ("nonroot", "noinherit"), ()),
-        ("procmgr_ability", (), ()),
-        ("procmgr_ability", (), ("custom_cap",)),
+        ("procmgr_ability", ("nonroot",), ()),
+        ("procmgr_ability", ("nonroot",), ("custom_cap",)),
     ]
 
 
