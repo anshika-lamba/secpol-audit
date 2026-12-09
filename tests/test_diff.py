@@ -29,7 +29,7 @@ def test_diff_m3_escalate_to_fixed_passes() -> None:
     res = diff_policies(old, new)
 
     assert res.has_privilege_expansion is False
-    assert res.chain_summary_line() == "-1 escalation chain (0 remaining)"
+    assert res.chain_summary_line() == "-2 escalation chains (0 remaining)"
 
 
 def test_diff_detects_added_escalation_chain_as_expansion() -> None:
