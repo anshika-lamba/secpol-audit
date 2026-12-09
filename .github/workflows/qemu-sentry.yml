@@ -8,7 +8,9 @@ on:
     paths:
       - "secpol_audit/ir.py"
       - "secpol_audit/parser_secpol.py"
+      - "secpol_audit/paths.py"
       - "qnx_demo/mutants/qnx8_secpol_utility_example.secpol"
+      - "qnx_demo/mutants/qnx8_privilege_ability_probe.secpol"
       - "secpol_audit/oracle_diff.py"
 
 permissions:
