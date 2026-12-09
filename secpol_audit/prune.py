@@ -178,7 +178,7 @@ def prune_policy(
         policy_span: SourceSpan | None = None
         in_policy = False
         for spec, _ in abilities_by_type.get(tname, []):
-            if spec.name == ab_name:
+            if not spec.negated and spec.name == ab_name:
                 if ab_arg is None or ab_arg in spec.args or (spec.raw_arg and ab_arg == spec.raw_arg):
                     policy_span = spec.span
                     in_policy = True
