@@ -23,7 +23,7 @@ The workflow created GitHub-signed build-provenance attestations for the provena
 
 ## Run 56: latest successful workflow validation
 
-[Run 56](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) completed successfully on December 11, 2026, from merge commit [e7ed7fb](https://github.com/anshika-lamba/secpol-audit/commit/e7ed7fbf22bb46edfe1d2142741d94d5d50dd759). This is the latest successful QNX workflow validation. Its downloadable Actions artifacts are temporary; they have not been committed as an `evidence/run_56` directory. **Run 54 remains the latest committed canonical evidence index** at [`evidence/run_54/ARTIFACT_INDEX.json`](../evidence/run_54/ARTIFACT_INDEX.json).
+[Run 56](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) completed successfully on December 11, 2026, from merge commit [e7ed7fb](https://github.com/anshika-lamba/secpol-audit/commit/e7ed7fbf22bb46edfe1d2142741d94d5d50dd759). This is the latest successful QNX workflow validation. Its durable metadata index is committed at [`evidence/run_56/`](../evidence/run_56/), including the seven Actions artifact IDs, archive digests and expiry dates. The ZIP payloads and extracted raw logs/images are not committed; the bundles remain Actions-hosted and temporary. **Run 54 remains the latest committed canonical raw evidence index** at [`evidence/run_54/ARTIFACT_INDEX.json`](../evidence/run_54/ARTIFACT_INDEX.json).
 
 The Run 56 job logs and verifier output establish the following:
 
