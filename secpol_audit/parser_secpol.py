@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import re
 
@@ -695,7 +695,9 @@ class SecpolParser:
                 f"Malformed ability token '{name_tok.value}'",
                 name_tok,
             )
-        if not ABILITY_NAME_RE.match(name_tok.value):
+        denied = name_tok.value.startswith("-")
+        ability_name = name_tok.value[1:] if denied else name_tok.value
+        if not ability_name or not ABILITY_NAME_RE.match(ability_name):
             raise self.error(
                 "PARSE_ERROR",
                 f"Invalid ability name '{name_tok.value}'",
@@ -726,7 +728,7 @@ class SecpolParser:
             last_tok = arg_tok
 
             # QNX 8.0 `gain_priv:class:perm:type` supports colon-separated segments inside each parameter
-            if name_tok.value == "gain_priv":
+            if ability_name == "gain_priv":
                 while self.peek().kind == "COLON":
                     seg_colon = self.advance()
                     seg_tok = self.peek()
@@ -768,12 +770,13 @@ class SecpolParser:
             raw_arg = ",".join(args)
 
         spec = AbilitySpec(
-            name=name_tok.value,
+            name=ability_name,
             args=tuple(args),
             raw_arg=raw_arg,
             modifiers=tuple(pending_modifiers),
             span=self.span_of(name_tok, end_tok),
-            raw=f"{' '.join(pending_modifiers)} {name_tok.value}{(':' + raw_arg) if raw_arg else ''}".strip(),
+            raw=f"{' '.join(pending_modifiers)} {'-' if denied else ''}{ability_name}{(':' + raw_arg) if raw_arg else ''}".strip(),
+            denied=denied,
         )
         return spec
 
@@ -807,7 +810,21 @@ class SecpolParser:
                             f"Ability modifier '{cur.value}' cannot take a ':' parameter",
                             cur,
                         )
-                    pending_mods.append(cur.value)
+                    if abilities:
+                        previous = abilities[-1]
+                        if cur.value in previous.modifiers:
+                            raise self.error(
+                                "PARSE_ERROR",
+                                f"Duplicate ability modifier '{cur.value}'",
+                                cur,
+                            )
+                        abilities[-1] = replace(
+                            previous,
+                            modifiers=previous.modifiers + (cur.value,),
+                            raw=f"{previous.raw} {cur.value}".strip(),
+                        )
+                    else:
+                        pending_mods.append(cur.value)
                     self.advance()
                     continue
 
