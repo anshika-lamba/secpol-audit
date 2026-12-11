@@ -573,7 +573,7 @@ def _strip_settypeid_targets(
 ) -> list[AbilitySpec]:
     new_specs: list[AbilitySpec] = []
     for spec in abilities:
-        if spec.denied or spec.name != "settypeid":
+        if spec.excluded or spec.name != "settypeid":
             new_specs.append(spec)
             continue
         remaining_args: list[str] = []
