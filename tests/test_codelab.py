@@ -57,7 +57,7 @@ def test_codelab_starter_policies_parse_and_validate() -> None:
 def test_qnx_claat_source_has_required_metadata_and_step_durations() -> None:
     path = Path(__file__).parents[1] / "codelab" / "secpol-audit-qnx8.md"
     source = path.read_text(encoding="utf-8")
-    metadata = source.split("\\n\\n", 1)[0]
+    metadata = source.split("\n\n", 1)[0]
     fields = {
         line.split(":", 1)[0].strip(): line.split(":", 1)[1].strip()
         for line in metadata.splitlines()
