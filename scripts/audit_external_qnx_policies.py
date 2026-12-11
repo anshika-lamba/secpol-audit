@@ -42,7 +42,7 @@ def build_policy_report(spec: dict[str, Any], output_dir: Path | None = None) ->
     """Run checks, graph analysis, and static remediation for one pinned snapshot."""
     path: Path = spec["path"]
     original_text = path.read_text(encoding="utf-8")
-    source_sha256 = hashlib.sha256(original_text.encode("utf-8")).hexdigest()
+    source_sha256 = hashlib.sha256(path.read_bytes()).hexdigest()
     policy = parse_secpol_file(path)
     findings, checked_paths = run_all_checks(policy, include_paths=True)
     remediation = remediate_policy_text(original_text, str(path))
