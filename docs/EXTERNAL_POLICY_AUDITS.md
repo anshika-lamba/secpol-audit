@@ -105,68 +105,15 @@ These are policy semantics documented by QNX. This audit does not claim that the
 
 ### Parser compatibility result
 
-The example also contains the following later `root_t` ability block:
+The parser accepts the full QNX-published SDP 8.0 Utilities Reference example.
 
-```secpol
-allow root_t self : ability {
-      default_priv
-      -mem_phys
-};
-```
+- Sticky `nonroot`: retained on each subsequent ability in the same `allow` statement.
+- Postfix `unlock` and `noinherit`: attached to the preceding ability (`fork unlock noinherit`, `spawn noinherit`).
+- Negative `-mem_phys`: represented as a statement-local exclusion, not a universal deny rule or a positive grant.
 
-The parser now attaches trailing `unlock` and `noinherit` modifiers to the preceding ability. The same modifiers remain accepted in the prefix form used elsewhere in QNX documentation.
+The host regression test checks the five abilities in the `iosock_t` rule and asserts that all retain `nonroot`, then checks postfix modifiers and negative-exclusion semantics.
 
-The example also contains `-mem_phys`. The parser now records this as a statement-local exclusion (`AbilitySpec.excluded = true`) while preserving the canonical spelling `-mem_phys`. QNX documents the minus sign as excluding an ability from the pseudo-ability set in that statement; it is not a universal deny rule. The analyzer therefore does not treat the exclusion token itself as a granted privilege or transition edge, while preserving any separate explicit grants.
-
-**Finding:** the parser accepts the documented postfix modifier sequence and the negative pseudo-ability exclusion. The IR preserves the distinction between a positive grant and a statement-local exclusion.
-
-**Severity:** resolved parser-compatibility gap. This is not a vulnerability finding and does not establish runtime enforcement.
-
-**Remaining validation:** the QNX workflow now compiles this exact documentation fixture with `secpolcompile`; that compiler result remains pending the next manually dispatched canonical QNX run.
-
-
-## Audit C — pinned third-party QNX policy snapshots
-
-Both snapshots are public upstream artifacts pinned to immutable commit URLs. Their repository context is recorded in [the external corpus provenance note](EXTERNAL_QNX_POLICY_CORPUS.md). Neither is represented as a production/customer policy, and upstream runtime claims have not been independently reproduced by this project.
-
-### C1 — Prudence Rover
-
-| Measure | Before remediation | After static remediation |
-|---|---:|---:|
-| Declared types | 6 | 6 |
-| Findings | 10 | 8 |
-| Escalation edges | 10 | 6 |
-| Review edges | 13 | 13 |
-| Escalation paths | 2 | 0 |
-
-The analyzer reports two CRITICAL one-hop paths from `prudence_supervisor_t`: to `prudence_motor_t` and `prudence_rover_io_t`, each associated with a `pathspace` privilege path. The minimum-cut remediation removes the two corresponding `derive_type` relationships and removes those targets from the supervisor's `settypeid` list (two cut edges; total cut weight 50). Re-analysis finds zero escalation paths and preserves all 13 review edges.
-
-The remediation is not a complete policy cleanup: eight findings remain, comprising seven dangling `channel_connect` target references and one child-ability inheritance finding on `prudence_supervisor_t` (`prot_exec`). The report does not establish whether those names are intentional aliases, omitted types, or deployment-specific context.
-
-### C2 — Ephemeral V2V J24
-
-| Measure | Before remediation | After static remediation |
-|---|---:|---:|
-| Declared types | 8 | 8 |
-| Findings | 1 | 1 |
-| Escalation edges | 7 | 7 |
-| Review edges | 12 | 12 |
-| Escalation paths | 0 | 0 |
-
-The analyzer finds no escalation path in this snapshot. It reports one HIGH child-ability inheritance finding on `j23b_test_t`, involving `prot_exec` and `setuid:1310-1316`. The remediation engine correctly leaves this already-zero-path policy unchanged: zero cut edges, zero cut weight, and all 12 review edges preserved. Do not describe this as a remediation that fixed an escalation chain.
-
-### Reproducible outputs and limits
-
-Run the audit from the repository root:
-
-```bash
-python scripts/audit_external_qnx_policies.py --output-dir /tmp/external-policy-audits
-```
-
-The command writes one JSON report and one `.remediated.secpol` output per snapshot, plus a combined `index.json`. Each report records the pinned source SHA-256 and the remediated policy SHA-256. CI re-parses each remediated output, re-runs checks and graph analysis, and fails unless there are zero escalation paths and the original review-edge set is preserved.
-
-**Validation boundary:** parser acceptance, static findings, graph analysis, and remediation invariants are host-side results. The two third-party snapshots have not been run through QNX `secpolcompile`, `mkifs`, or a QNX boot in this project. The remediation outputs are proposals for review, not certified replacements or proof of runtime enforcement.
-
+**Boundary:** this establishes parser behavior only. It does not establish QNX compiler acceptance, image construction, runtime enforcement, or production suitability. The exact vendor example is included in the live QNX workflow's `secpolcompile` step; compiler acceptance remains pending that workflow run.
 
 ## Validation record
 
