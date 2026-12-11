@@ -2,7 +2,7 @@
 
 Each step runs the real analyzer on files shipped in this repository and prints what it
 established **and what it did not**. Nothing here is mocked: replayed evidence is the
-committed historical Run 48 replay fixture, verified against its bundled manifest. The repository's
+committed historical Run 53 replay fixture, verified against its bundled manifest. The repository's
 current canonical capture pointer is maintained separately in the root ``evidence/MANIFEST.json``.
 """
 
@@ -40,7 +40,7 @@ _BUNDLE_FILES = (
     "qnx_demo/mutants/M3_blast_escalate.secpol", "qnx_demo/mutants/M0_blast_clean.secpol",
     "qnx_demo/build_blast.ifs.in", "qnx_demo/blast_expected_probes.json",
     "qnx_demo/build/M3_engine_fixed.secpol", "evidence/MANIFEST.json",
-    "evidence/run_48/ARTIFACT_INDEX.json", "evidence/run_48/indexed-logs.tar.xz",
+    "evidence/run_53/ARTIFACT_INDEX.json", "evidence/run_53/indexed-logs.tar.xz",
 )
 
 
@@ -205,7 +205,7 @@ def step_oracle(quick: bool) -> Step:
     return s
 
 
-def _run48_log_path(evidence: Path, rel: str) -> Path:
+def _run53_log_path(evidence: Path, rel: str) -> Path:
     # The canonical artifact index stores top-level QEMU serial logs by basename;
     # nested fixture logs retain their evidence-relative paths.
     if not isinstance(rel, str) or not rel:
@@ -217,8 +217,8 @@ def _run48_log_path(evidence: Path, rel: str) -> Path:
 
 
 def _read_indexed_log(evidence: Path, rel: str, expected_sha256: str) -> bytes:
-    """Return the exact indexed log bytes from a raw, gzip, or Run 48 archive copy."""
-    path = _run48_log_path(evidence, rel)
+    """Return the exact indexed log bytes from a raw, gzip, or Run 53 archive copy."""
+    path = _run53_log_path(evidence, rel)
 
     if path.is_file():
         raw = path.read_bytes()
@@ -236,12 +236,12 @@ def _read_indexed_log(evidence: Path, rel: str, expected_sha256: str) -> bytes:
         if hashlib.sha256(raw).hexdigest() == expected_sha256:
             return raw
 
-    archive_path = _safe_evidence_file(evidence, "run_48/indexed-logs.tar.xz")
+    archive_path = _safe_evidence_file(evidence, "run_53/indexed-logs.tar.xz")
     if archive_path.is_symlink() or not archive_path.is_file():
         raise ValueError(f"no canonical archived representation found for {rel}")
     archive_size = archive_path.stat().st_size
     if archive_size > 2 * 1024 * 1024:
-        raise ValueError("Run 48 indexed-log archive exceeds the 2 MiB safety limit")
+        raise ValueError("Run 53 indexed-log archive exceeds the 2 MiB safety limit")
     try:
         archive_rel = path.relative_to(evidence.resolve(strict=True)).as_posix()
         accepted_names = {rel, archive_rel}
@@ -251,7 +251,7 @@ def _read_indexed_log(evidence: Path, rel: str, expected_sha256: str) -> bytes:
             ]
             if len(matches) != 1 or not matches[0].isreg():
                 raise ValueError(
-                    "Run 48 archive must contain exactly one regular file for "
+                    "Run 53 archive must contain exactly one regular file for "
                     f"{rel} (accepted path: {archive_rel})"
                 )
             member = matches[0]
@@ -262,44 +262,44 @@ def _read_indexed_log(evidence: Path, rel: str, expected_sha256: str) -> bytes:
                 raise ValueError(f"could not read archived evidence member: {rel}")
             raw = stream.read(16 * 1024 * 1024 + 1)
     except (OSError, EOFError, lzma.LZMAError, tarfile.TarError) as exc:
-        raise ValueError(f"Run 48 indexed-log archive is invalid: {exc}") from exc
+        raise ValueError(f"Run 53 indexed-log archive is invalid: {exc}") from exc
     if len(raw) != member.size or hashlib.sha256(raw).hexdigest() != expected_sha256:
-        raise ValueError(f"Run 48 archived evidence digest mismatch: {rel}")
+        raise ValueError(f"Run 53 archived evidence digest mismatch: {rel}")
     return raw
 
 
 
 
-def _run48_fixture_root(root: Path, *, require_manifest: bool) -> Path:
-    """Locate the immutable Run 48 replay fixture without confusing it with root Run 52."""
+def _run53_fixture_root(root: Path, *, require_manifest: bool) -> Path:
+    """Locate the immutable Run 53 replay fixture without confusing it with root Run 53."""
     bundled = Path(__file__).resolve().parent / "assets" / "demo_bundle"
     for candidate in (root, bundled):
         evidence = candidate / "evidence"
-        index_path = evidence / "run_48" / "ARTIFACT_INDEX.json"
+        index_path = evidence / "run_53" / "ARTIFACT_INDEX.json"
         if not index_path.is_file():
             continue
         manifest_path = evidence / "MANIFEST.json"
         if manifest_path.is_file():
-            manifest = _load_json_object(manifest_path, "Run 48 replay manifest")
+            manifest = _load_json_object(manifest_path, "Run 53 replay manifest")
             canonical = manifest.get("canonical_capture")
-            if isinstance(canonical, dict) and canonical.get("capture_id") == "run_48":
+            if isinstance(canonical, dict) and canonical.get("capture_id") == "run_53":
                 return candidate
             continue
         if not require_manifest:
             return candidate
-    raise ValueError("historical Run 48 replay fixture and its indexed archive are unavailable")
+    raise ValueError("historical Run 53 replay fixture and its indexed archive are unavailable")
 
 
-def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
-    """Verify the schema-v3 pointer, canonical Run 48 index, and every indexed log."""
+def verify_run53_evidence(root: Path) -> tuple[int, list[str]]:
+    """Verify the schema-v3 pointer, canonical Run 53 index, and every indexed log."""
     evidence = root / "evidence"
     manifest_path = _safe_evidence_file(evidence, "MANIFEST.json")
     manifest = _load_json_object(manifest_path, "evidence/MANIFEST.json")
     if manifest.get("schema_version") != 3:
         raise ValueError("expected evidence/MANIFEST.json schema_version 3")
     canonical = manifest.get("canonical_capture")
-    if not isinstance(canonical, dict) or canonical.get("capture_id") != "run_48":
-        raise ValueError("root manifest does not identify canonical capture run_48")
+    if not isinstance(canonical, dict) or canonical.get("capture_id") != "run_53":
+        raise ValueError("root manifest does not identify canonical capture run_53")
     index_rel = canonical.get("index_path")
     index_digest = canonical.get("index_sha256")
     if not isinstance(index_rel, str) or not isinstance(index_digest, str):
@@ -308,12 +308,12 @@ def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
         raise ValueError("canonical index SHA-256 is malformed")
     index_path = _safe_evidence_file(evidence, index_rel)
     if not index_path.is_file() or _sha256(index_path) != index_digest:
-        raise ValueError("canonical Run 48 artifact index is missing or has a SHA-256 mismatch")
-    index = _load_json_object(index_path, "canonical Run 48 artifact index")
+        raise ValueError("canonical Run 53 artifact index is missing or has a SHA-256 mismatch")
+    index = _load_json_object(index_path, "canonical Run 53 artifact index")
     if index.get("schema_version") != 1:
-        raise ValueError("expected canonical Run 48 artifact index schema_version 1")
-    if index.get("capture_id") != "run_48":
-        raise ValueError("artifact index capture_id is not run_48")
+        raise ValueError("expected canonical Run 53 artifact index schema_version 1")
+    if index.get("capture_id") != "run_53":
+        raise ValueError("artifact index capture_id is not run_53")
     logs = index.get("evidence_logs_sha256")
     if not isinstance(logs, dict) or not logs:
         raise ValueError("canonical artifact index has no evidence_logs_sha256 entries")
@@ -339,17 +339,17 @@ def verify_run48_evidence(root: Path) -> tuple[int, list[str]]:
 def step_evidence(root: Path) -> Step:
     s = Step("5. Replay the packaged historical QNX 8.0 QEMU evidence (no SDK needed)")
     try:
-        fixture_root = _run48_fixture_root(root, require_manifest=True)
-        total, bad = verify_run48_evidence(fixture_root)
+        fixture_root = _run53_fixture_root(root, require_manifest=True)
+        total, bad = verify_run53_evidence(fixture_root)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
-        s.fail(f"historical Run 48 replay manifest validation failed: {exc}")
+        s.fail(f"historical Run 53 replay manifest validation failed: {exc}")
         return s
-    s.add(f"Run 48 manifest: {total - len(bad)}/{total} indexed log hashes match (SHA-256; historical replay fixture)")
+    s.add(f"Run 53 manifest: {total - len(bad)}/{total} indexed log hashes match (SHA-256; historical replay fixture)")
     if bad:
         s.fail("hash mismatch or missing: " + ", ".join(bad))
     evidence = fixture_root / "evidence"
-    index_path = _safe_evidence_file(evidence, "run_48/ARTIFACT_INDEX.json")
-    index = _load_json_object(index_path, "Run 48 replay artifact index")
+    index_path = _safe_evidence_file(evidence, "run_53/ARTIFACT_INDEX.json")
+    index = _load_json_object(index_path, "Run 53 replay artifact index")
     indexed_hashes = index.get("evidence_logs_sha256", {})
     cases = (
         ("M3 vulnerable (independent edge probes)", "M3_blast_escalate", "blast/M3_blast_escalate.log"),
@@ -363,7 +363,7 @@ def step_evidence(root: Path) -> Step:
         specs = load_expected_probes_manifest(manifest, policy=pol, ifs=ifs)
         digest = indexed_hashes.get(rel) if isinstance(indexed_hashes, dict) else None
         if not isinstance(digest, str):
-            s.fail(f"{rel} is not listed in the Run 48 replay index")
+            s.fail(f"{rel} is not listed in the Run 53 replay index")
             continue
         try:
             raw_log = _read_indexed_log(evidence, rel, digest)
@@ -387,7 +387,7 @@ def step_evidence(root: Path) -> Step:
 
 def step_boundary(root: Path) -> Step:
     s = Step("6. Evidence boundary: what has and has not been run on QNX")
-    fixture_root = _run48_fixture_root(root, require_manifest=False)
+    fixture_root = _run53_fixture_root(root, require_manifest=False)
     src = fixture_root / "qnx_demo/mutants/M3_2hop_escalate.secpol"
     engine = remediate_policy_text(src.read_text(encoding="utf-8"), str(src)).fixed_text
     hand = (fixture_root / "qnx_demo/mutants/M3_fixed.secpol").read_text(encoding="utf-8")
@@ -401,11 +401,11 @@ def step_boundary(root: Path) -> Step:
     built = fixture_root / "qnx_demo/build/M3_engine_fixed.secpol"
     evidence = fixture_root / "evidence"
     try:
-        index = _load_json_object(_safe_evidence_file(evidence, "run_48/ARTIFACT_INDEX.json"), "Run 48 replay artifact index")
+        index = _load_json_object(_safe_evidence_file(evidence, "run_53/ARTIFACT_INDEX.json"), "Run 53 replay artifact index")
         hashes = index.get("evidence_logs_sha256")
         digest = hashes.get("M3_engine_fixed.log") if isinstance(hashes, dict) else None
         if not isinstance(digest, str) or re.fullmatch(r"[0-9a-fA-F]{64}", digest) is None:
-            raise ValueError("M3_engine_fixed.log is not SHA-256 indexed in the Run 48 replay fixture")
+            raise ValueError("M3_engine_fixed.log is not SHA-256 indexed in the Run 53 replay fixture")
         raw_log = _read_indexed_log(evidence, "M3_engine_fixed.log", digest)
         try:
             from harness.verify_engine_fix import validate_engine_fix
@@ -447,7 +447,7 @@ def format_demo(steps: list[Step]) -> str:
 
 
 def register(sub: Any) -> None:
-    p = sub.add_parser("demo", help="One-command tour from a source checkout (or --root PATH): findings, chain, remediation, oracle check, and historical Run 48 replay fixture")
+    p = sub.add_parser("demo", help="One-command tour from a source checkout (or --root PATH): findings, chain, remediation, oracle check, and historical Run 53 replay fixture")
     p.add_argument("--root", help="Use demo files from this repository root (default: bundled package demo)")
     p.add_argument("--quick", action="store_true", help="Skip the oracle benchmark step")
     p.add_argument("--format", choices=("text", "json"), default="text")
