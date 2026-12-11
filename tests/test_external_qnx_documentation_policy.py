@@ -19,7 +19,7 @@ def test_qnx_documented_policy_example_parses_postfix_modifiers_and_negative_abi
     assert fork.modifiers == ("unlock", "noinherit")
     assert fork.denied is False
 
-    negative_mem_phys = next(spec for spec in specs if spec.name == "mem_phys")
+    negative_mem_phys = next(spec for spec in specs if spec.name == "mem_phys" and spec.denied)
     assert negative_mem_phys.denied is True
     assert negative_mem_phys.canonical() == "-mem_phys"
     assert is_privileged_ability(negative_mem_phys) == (False, None)
