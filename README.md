@@ -2,16 +2,17 @@
 
 [![CI](https://github.com/anshika-lamba/secpol-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/anshika-lamba/secpol-audit/actions/workflows/ci.yml)
 
-**A QNX security policy can block a direct connection and still permit an indirect path through another process type. Can you find that path, prove what the running system did, and verify the fix?**
+**secpol-audit finds multi-hop `.secpol`/`.ifs` privilege paths, proves kernel behavior on booted QNX 8.0 via `libsecpolev`, verifies its engine-generated minimal-cut fix on target, and exposes 13 confined read-only tools to AI agents over MCP.**
 
-secpol-audit helps answer that question. It analyzes QNX Neutrino 8.0 security-policy relationships, maps transitive privilege paths, checks selected operations on a QNX target, correlates probe results with kernel security events, and helps reviewers inspect a proposed policy change.
+## Start here
 
-You do not need to understand the parser to understand the product. Start with the two visual tools:
+- **[Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html)** — trace reachable security types and inspect each edge's evidence level.
+- **[Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html)** — inspect findings, vulnerable/fixed captures, evidence records and remediation proposals.
+- **[`secpol-audit-mcp` (13 Read-Only MCP Tools)](docs/MCP.md)** — zero-dependency JSON-RPC 2.0 `stdio` server (protocol revision `2025-06-18`) for Claude Desktop and VS Code Copilot; strict `--workspace` confinement rejects traversal and symlink escapes with `SECURITY_ERROR`; outputs are redacted and bounded to 64 KB. It exposes 3 resources and 5 prompts. Optional CLI narrative synthesis is available with `secpol-audit explain --provider anthropic`; the MCP server itself does not call a model.
+- **[External QNX Policy Audits](docs/EXTERNAL_POLICY_AUDITS.md)** — four audited inputs: QNX `secpolgenerate` output, a QNX SDP 8.0 vendor documentation fixture (passed `secpolcompile` in Run 53), and two pinned third-party QNX policies. Host-side static remediation removes two one-hop escalation paths in the pinned Prudence Rover snapshot while preserving all 13 review edges. Separately, Run 56 booted the pinned Prudence-Rover policy in the QNX 8.0 QEMU workflow; this does not mean the static-remediated third-party snapshot was compiled or booted.
+- **PyPI 10-second demo:** `python -m pip install secpol-audit && secpol-audit demo --quick`
 
-- **[Open the Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html)** — follow a path from a starting security type and inspect the evidence attached to its edges.
-- **[Open the Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html)** — inspect findings, vulnerable/fixed captures, evidence records and remediation.
-
-[Product overview](https://anshika-lamba.github.io/secpol-audit/) · [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) · [Architecture and code map](docs/ARCHITECTURE.md) · [For judges](docs/JUDGE_GUIDE.md) · [Submission and evidence notes](docs/SUBMISSION.md)
+[Product overview](https://anshika-lamba.github.io/secpol-audit/) · [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) · [Architecture and code map](docs/ARCHITECTURE.md) · [For judges](docs/JUDGE_GUIDE.md) · [Submission and evidence notes](docs/SUBMISSION.md) · [MCP server](docs/MCP.md) · [External audits](docs/EXTERNAL_POLICY_AUDITS.md)
 
 ---
 
@@ -63,6 +64,18 @@ Open the [Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-aud
 <summary><strong>3. Verify what happened on QNX</strong></summary>
 
 The target-side probes record selected syscall outcomes. A separate sentry consumes QNX security events through `libsecpolev`. The verifier correlates records under explicit PID and completeness rules. Inspect the [Run 54 artifact index](evidence/run_54/ARTIFACT_INDEX.json) and [raw QEMU captures](evidence/qemu_logs/).
+</details>
+
+<details>
+<summary><strong>4. Connect an AI coding agent</strong></summary>
+
+Install the package, then configure Claude Desktop or VS Code Copilot to launch the read-only MCP server with a confined workspace:
+
+```bash
+secpol-audit-mcp --workspace /path/to/repo
+```
+
+The server exposes 13 read-only tools, 3 resources and 5 prompts over JSON-RPC 2.0 `stdio`. Paths are confined to the selected workspace; see [MCP setup, inventory and security controls](docs/MCP.md).
 </details>
 
 ## What the evidence labels mean
@@ -125,14 +138,14 @@ make verify-offline
 
 | Directory | What lives there |
 |---|---|
-| `secpol_audit/` | Host parser, policy model, reachability, remediation, verification and service layer. |
+| `secpol_audit/` | Host parser, policy model, reachability, remediation, verification and service layer; `mcp_server/` provides the read-only MCP server. |
 | `qnx_demo/` | QNX-native probes, sentry, resource-manager exercise, policy variants and IFS templates. |
 | `harness/` | QEMU orchestration, capture verification, evidence manifests and UI generators. |
 | `evidence/` | Committed QEMU logs, completeness records, provenance receipts and checksums. |
 | `web-dashboard/` | Workbench source/template. |
 | `docs/` | Published product pages, Explorer, Workbench, codelab and reviewer documentation. |
 | `tests/` | Unit, adversarial, parser, CLI, browser and evidence-replay tests. |
-| `vscode-extension/` | Optional editor integration. |
+| `vscode-extension/` | VS Code integration for policy analysis, path exploration, Build Doctor, remediation review and MCP setup; built and checked in CI. |
 
 For the full data-flow diagram, file-level entry points, generator relationships and trust boundaries, see **[Architecture and code map](docs/ARCHITECTURE.md)** or the shorter **[reviewer map](docs/REVIEWER_MAP.md)**.
 
