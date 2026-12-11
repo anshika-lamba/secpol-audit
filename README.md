@@ -81,6 +81,8 @@ The canonical committed QNX capture is [Run 54](https://github.com/anshika-lamba
 
 Run 54 also exercised the engine-generated remediation candidate, resource-manager behaviour, independent blast probes and sentry lineage. Read the [evidence notes](docs/SUBMISSION.md) for the exact boundaries and provenance.
 
+The later [Run 56 validation](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) passed the full QNX-enabled workflow on merge commit `e7ed7fb`. It revalidated the engine-generated remediation output, booted the pinned Prudence-Rover third-party policy, exercised the codelab resource manager, ran independent blast and ADAS policy-model probes, captured `secpolgenerate` output, and verified the build-provenance receipt and GitHub-signed attestation. Run 56's Actions artifacts are downloadable from that workflow but are **not yet committed** as `evidence/run_56`; Run 54 therefore remains the latest committed canonical evidence index. The ADAS run completed its 16/16 scheduled probes, but some relationships remain `STATIC_ONLY` rather than runtime-probed. See [Run 56 evidence notes](docs/SUBMISSION.md#run-56-latest-successful-workflow-validation) for exact scope.
+
 Known limits:
 - Runtime demonstration: QEMU x86_64 TCG; AArch64 was cross-compiled, not booted.
 - The parser models supported QNX policy/build constructs; it does not replace `secpolcompile` or `mkifs`.
