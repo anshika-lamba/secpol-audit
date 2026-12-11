@@ -87,6 +87,37 @@ jobs:
             grep -F "DEMO: COMPLETE" demo-output.txt
           )
 
+      - name: Reject GitHub Pages links that escape docs root
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import posixpath
+
+          class Hrefs(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.values = []
+              def handle_starttag(self, tag, attrs):
+                  self.values.extend(value for key, value in attrs if key == "href" and value)
+
+          failures = []
+          for page in sorted(Path("docs").rglob("*.html")):
+              parser = Hrefs()
+              parser.feed(page.read_text(encoding="utf-8"))
+              for href in parser.values:
+                  parsed = urlsplit(href)
+                  if parsed.scheme or parsed.netloc or href.startswith(("#", "//")):
+                      continue
+                  target = posixpath.normpath(posixpath.join(page.parent.as_posix(), parsed.path))
+                  if target == ".." or target.startswith("../"):
+                      failures.append(f"{page}: {href} escapes docs/")
+          if failures:
+              raise SystemExit("\\n".join(failures))
+          print("All local HTML href targets remain within docs/")
+          PY
+
       - name: Syntax-check landing page JavaScript
         run: |
           python - <<'PY'
