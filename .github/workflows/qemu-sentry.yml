@@ -96,8 +96,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh attestation verify evidence/oracle/qnx8_oracle_receipt.json \\
-            --repo "$GITHUB_REPOSITORY" \\
+          gh attestation verify evidence/oracle/qnx8_oracle_receipt.json \
+            --repo "$GITHUB_REPOSITORY" \
             --source-digest "$GITHUB_SHA"
 
       - name: Upload live QNX 8.0 oracle receipt
