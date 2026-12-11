@@ -108,6 +108,16 @@ jobs:
           path: evidence/oracle/qnx8_oracle_receipt.json
           if-no-files-found: error
 
+      - name: Compile the official QNX 8.0 policy-language example
+        shell: bash
+        run: |
+          source /tmp/qnx800/qnxsdp-env.sh
+          secpolcompile -o /tmp/qnx8_secpol_utility_example.secpol.bin \
+            tests/fixtures/external/qnx8_secpol_utility_example.secpol
+          test -s /tmp/qnx8_secpol_utility_example.secpol.bin
+          sha256sum tests/fixtures/external/qnx8_secpol_utility_example.secpol \
+            /tmp/qnx8_secpol_utility_example.secpol.bin
+
       - name: Build secpol_sentry and boot QNX 8.0 QEMU TCG
         shell: bash
         run: |
