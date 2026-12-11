@@ -367,7 +367,8 @@ def run_ifs_checks(ifs: IfsIR, policy: PolicyIR | None = None) -> list[Finding]:
                 if (uid is None or uid == 0) and not daemon_drops_uid:
                     type_specs = [spec for spec, _ in abilities_by_type.get(cmd.on_type, [])]
                     requires_root = any(
-                        spec.name == "setuid"
+                        not spec.denied
+                        and spec.name == "setuid"
                         and ("nonroot" not in spec.modifiers)
                         and (not spec.args or any(a == "0" or a.startswith("0-") for a in spec.args))
                         for spec in type_specs
