@@ -477,7 +477,7 @@ def _span_offsets(text: str, span: SourceSpan) -> tuple[int, int]:
 
 def _format_ability_spec(spec: AbilitySpec, *, include_nonroot: bool = False) -> str:
     mods = [m for m in spec.modifiers if include_nonroot or m != "nonroot"]
-    core = spec.name
+    core = f"-{spec.name}" if spec.excluded else spec.name
     if spec.args:
         core = f"{core}:{','.join(spec.args)}"
     if mods:
@@ -655,7 +655,7 @@ def _prune_orphaned_gain_priv(
     pruned_records: list[PrunedGainPriv] = []
 
     for rule in policy.ability_rules:
-        if not any(spec.name == "gain_priv" for spec in rule.abilities):
+        if not any(spec.name == "gain_priv" and not spec.excluded for spec in rule.abilities):
             continue
 
         rendered_rules: list[str] = []
@@ -670,7 +670,7 @@ def _prune_orphaned_gain_priv(
 
                 new_specs: list[AbilitySpec] = []
                 for spec in rule.abilities:
-                    if spec.name != "gain_priv":
+                    if spec.name != "gain_priv" or spec.excluded:
                         new_specs.append(spec)
                         continue
 
