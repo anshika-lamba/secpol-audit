@@ -18,7 +18,7 @@ SENTRY_MUTANTS := M0_sentry_clean M3_sentry_escalate
 BLAST_MUTANTS  := M0_blast_clean M3_blast_escalate
 ADAS_BLAST_MUTANTS := ADAS_12svc_blast ADAS_12svc_fixed_blast
 
-.PHONY: all binaries images m3-fixed-image m3-engine-fixed-image sentry-binaries sentry-images blast-binaries blast-images adas-blast-images secpolgen-image clean check-sdp
+.PHONY: all binaries images m3-fixed-image m3-engine-fixed-image sentry-binaries sentry-images blast-binaries blast-images adas-blast-images secpolgen-image prudence-policy-image clean check-sdp
 
 all: binaries images
 
