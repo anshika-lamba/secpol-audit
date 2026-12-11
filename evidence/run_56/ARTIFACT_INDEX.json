@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "capture_id": "run_56",
+  "repository": "anshika-lamba/secpol-audit",
+  "workflow": {
+    "name": "QNX 8.0 Live QEMU Sentry",
+    "run_id": 48735800522,
+    "run_number": 56,
+    "event": "push",
+    "ref": "refs/heads/main",
+    "source_commit": "e7ed7fbf22bb46edfe1d2142741d94d5d50dd759",
+    "status": "completed",
+    "conclusion": "success",
+    "url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522",
+    "completed_at": "2026-12-11T07:37:45Z"
+  },
+  "provenance": {
+    "attestation_url": "https://github.com/anshika-lamba/secpol-audit/attestations/79704083",
+    "note": "The workflow created and verified GitHub-signed build-provenance attestations. Attestation provenance does not prove QEMU or QNX kernel correctness."
+  },
+  "evidence_scope": {
+    "runtime_target": "QNX Neutrino 8.0 on QEMU x86_64 TCG",
+    "aarch64": "cross-compiled, not boot-tested",
+    "engine_generated_remediation": "ENGINE-FIX VALIDATION: PASS; exact generated policy byte-identity, zero residual static escalation paths, direct denial, first-hop allow, second-hop EPERM denial with PID lineage",
+    "prudence_rover": "PRUDENCE_POLICY_RUNTIME_AUDIT: PASS; pinned policy booted in QNX 8.0 QEMU; documented allow and EPERM deny cases",
+    "codelab_resource_manager": "runtime exercise passed",
+    "independent_blast_verification": "passed",
+    "adas_policy_model": "16/16 scheduled probes; some edges remain STATIC_ONLY",
+    "secpolgenerate": "capture and log verification passed",
+    "provenance_receipt": "11 images, 10 compiled policies, 9 logs",
+    "limitations": "Not physical hardware, not production certification, not universal policy safety; static-remediated third-party snapshot was not itself compiled or booted."
+  },
+  "artifact_retention": {
+    "expires_at": "2027-03-11T07:22:33Z",
+    "note": "This committed index records GitHub Actions artifact identifiers, archive SHA-256 digests, sizes, and expiry. It does NOT contain the artifact ZIP payloads or their extracted raw logs/images. Download and archive the bundles separately before expiry if permanent raw evidence is required."
+  },
+  "artifacts": [
+    {
+      "name": "qnx8-adas-blast-qemu-logs-e7ed7fbf22bb46edfe1d2142741d94d5d50dd759",
+      "id": 16497892750,
+      "size_bytes": 38653,
+      "archive_sha256": "5f48e7221c79509d5bb0e21e53a3b18276e0e4b776690402ecaa138a6f264c45",
+      "expires_at": "2027-03-11T07:22:33Z"
+    },
+    {
+      "name": "qnx8-m3-fixed-qemu-e7ed7fbf22bb46edfe1d2142741d94d5d50dd759",
+      "id": 16497498768,
+      "size_bytes": 4330171,
+      "archive_sha256": "6304b59b75f78168adef3c4ae18c2f67b03bfd15c27f96e7f1db1169dccc2cea",
+      "expires_at": "2027-03-11T07:22:33Z"
+    },
+    {
+      "name": "qnx8-sentry-qemu-logs-e7ed7fbf22bb46edfe1d2142741d94d5d50dd759",
+      "id": 16497033091,
+      "size_bytes": 7906,
+      "archive_sha256": "f812ba6b110e7b12c9e8ee5e731c56beb4d80219c731ba8e015e77ac1056c9a3",
+      "expires_at": "2027-03-11T07:22:33Z"
+    },
+    {
+      "name": "qnx8-images-and-provenance-e7ed7fbf22bb46edfe1d2142741d94d5d50dd759",
+      "id": 16496768508,
+      "size_bytes": 12362033,
+      "archive_sha256": "1781a5c0c7100af411ece7242a1dff3242dda2a27efffc869c7c0d3a3da37952a",
+      "expires_at": "2027-03-11T07:22:33Z"
+    },
+    {
+      "name": "qnx8-secpolgen-capture-e7ed7fbf22bb46edfe1d2142741d94d5d50dd759",
+      "id": 16496743720,
+      "size_bytes": 2694,
+      "archive_sha256": "4cdcd34e3f0be1107af9cd262032b565e5f4bc6d8967f4b84cfad74f8d4d78a3",
+      "expires_at": "2027-03-11T07:22:33Z"
+    },
+    {
+      "name": "qnx8-blast-qemu-logs-e7ed7fbf22bb46edfe1d2142741d94d5d50dd759",
+      "id": 16496539381,
+      "size_bytes": 35828,
+      "archive_sha256": "3cb209ae51f402445402bd9094f1b5cd1baa0499151da6324bb7ae3292e3b6e9",
+      "expires_at": "2027-03-11T07:22:33Z"
+    },
+    {
+      "name": "qnx8-live-oracle-e7ed7fbf22bb46edfe1d2142741d94d5d50dd759",
+      "id": 16496139054,
+      "size_bytes": 5393,
+      "archive_sha256": "1980b4bb9c52bb9942b36a7c7eac8983e9f135516cfcc24c69891d46da4b62e4",
+      "expires_at": "2027-03-11T07:22:33Z"
+    }
+  ]
+}
