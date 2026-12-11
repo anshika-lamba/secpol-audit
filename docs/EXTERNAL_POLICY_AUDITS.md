@@ -111,9 +111,9 @@ allow root_t self : ability {
 };
 ```
 
-The current parser treats `unlock` and `noinherit` as modifiers that must precede an ability token. In the QNX-published example they appear after `fork`, so parsing stops with `PARSE_ERROR`: `Dangling ability modifier(s) 'unlock noinherit' without an ability`. The regression test asserts this observed diagnostic at line 30.
+The parser now attaches trailing `unlock` and `noinherit` modifiers to the preceding ability. The same modifiers remain accepted in the prefix form used elsewhere in QNX documentation.
 
-The example later contains `-mem_phys`. The parser's current ability-name identifier expression does not admit a leading minus sign, but this token is not reached in the current end-to-end parse because the earlier postfix-modifier error stops parsing first. That second incompatibility is a source-level observation, not a separately observed parser diagnostic in this test.
+The example also contains `-mem_phys`. The parser now records this as a denied ability (`AbilitySpec.denied = true`) while preserving the canonical spelling `-mem_phys`. Denied abilities are excluded from privilege-sink classification and transition-edge construction; they are not treated as granted privileges.
 
 **Finding:** the parser does not currently accept the documented postfix ability-modifier sequence used by the official QNX example.
 
@@ -132,7 +132,7 @@ The example later contains `-mem_phys`. The parser's current ability-name identi
 | Existing parser check for generated policy | CI-ENFORCED | Main CI checks this exact path and rejects parse exit code 2 |
 | Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
 | Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
-| Parser behavior | Regression test added | Test expects the observed fail-closed diagnostic for trailing `unlock noinherit`; CI result is pending PR checks |
+| Parser behavior | HOST TESTED (pending CI) | The fixture must parse; `fork` must retain `unlock` + `noinherit`; `-mem_phys` must remain denied and must not become a privilege sink |
 | `secpolcompile` for either audit input | NOT RUN IN THIS PR | No new QNX compiler invocation or output is included |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
