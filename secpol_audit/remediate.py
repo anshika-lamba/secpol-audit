@@ -573,7 +573,7 @@ def _strip_settypeid_targets(
 ) -> list[AbilitySpec]:
     new_specs: list[AbilitySpec] = []
     for spec in abilities:
-        if spec.name != "settypeid":
+        if spec.denied or spec.name != "settypeid":
             new_specs.append(spec)
             continue
         remaining_args: list[str] = []
@@ -594,6 +594,7 @@ def _strip_settypeid_targets(
                     raw_arg=raw_arg,
                     span=spec.span,
                     raw=f"{spec.name}:{raw_arg}",
+                    denied=spec.denied,
                 )
             )
     return new_specs
@@ -640,7 +641,7 @@ def _prune_orphaned_gain_priv(
     held_ability_names: dict[str, set[str]] = {}
     for tname, spec_list in abilities_by_type.items():
         held_ability_names[tname] = {
-            spec.name for spec, _ in spec_list if spec.name != "gain_priv"
+            spec.name for spec, _ in spec_list if not spec.denied and spec.name != "gain_priv"
         }
     for crule in policy.connect_rules:
         for src in crule.sources:
