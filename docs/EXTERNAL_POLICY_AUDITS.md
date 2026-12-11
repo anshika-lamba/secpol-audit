@@ -2,7 +2,7 @@
 
 **Status:** provenance-attributed audits of one QNX-generated policy, one vendor syntax example, and two pinned third-party policy snapshots  
 **Audit scope:** source provenance, parser compatibility, host-side findings, graph analysis, and static remediation invariants  
-**QNX compiler status:** the vendor documentation fixture passed QNX SDP 8.0 `secpolcompile` in Run 53; the two third-party snapshots have not been compiled or booted here
+**QNX compiler status:** the vendor documentation fixture passed QNX SDP 8.0 `secpolcompile` in Run 54; the two third-party snapshots have not been compiled or booted here
 
 ## Executive summary
 
@@ -113,7 +113,7 @@ The parser accepts the full QNX-published SDP 8.0 Utilities Reference example.
 
 The host regression test checks the five abilities in the `iosock_t` rule and asserts that all retain `nonroot`, then checks postfix modifiers and negative-exclusion semantics.
 
-**Boundary:** parser behavior is established by host CI, and the exact vendor example separately passed QNX SDP 8.0 `secpolcompile` in Run 53. This does not establish image construction, runtime enforcement, or production suitability.
+**Boundary:** parser behavior is established by host CI, and the exact vendor example separately passed QNX SDP 8.0 `secpolcompile` in Run 54. This does not establish image construction, runtime enforcement, or production suitability.
 
 ## Validation record
 
