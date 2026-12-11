@@ -662,7 +662,7 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
                 )
 
         for spec in ability_rule.abilities:
-            if spec.denied:
+            if spec.excluded:
                 continue
             if spec.has_unlock and spec.name in UNLOCK_PRIVILEGED_ABILITIES:
                 findings.append(
@@ -853,13 +853,13 @@ def run_policy_checks(policy: PolicyIR) -> list[Finding]:
         if tname in types_with_default_spawn:
             continue
         specs = [spec for spec, _ in abilities_by_type.get(tname, [])]
-        can_spawn = any(not spec.denied and spec.name in ("settypeid", "spawn") for spec in specs)
+        can_spawn = any(not spec.excluded and spec.name in ("settypeid", "spawn") for spec in specs)
         if not can_spawn:
             continue
         leaked_specs = [
             spec
             for spec in specs
-            if not spec.denied and spec.name in INHERITABLE_PRIV_ABILITIES and "noinherit" not in spec.modifiers
+            if not spec.excluded and spec.name in INHERITABLE_PRIV_ABILITIES and "noinherit" not in spec.modifiers
         ]
         if leaked_specs:
             leaked_names = sorted({spec.canonical() for spec in leaked_specs})
