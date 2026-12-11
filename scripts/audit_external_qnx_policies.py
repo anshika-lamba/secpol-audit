@@ -6,6 +6,7 @@ not claim QNX secpolcompile success or runtime enforcement of these snapshots.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -37,17 +38,26 @@ def _edge_dicts(edges: list[Any]) -> list[dict[str, Any]]:
     return [edge.to_dict() for edge in edges]
 
 
-def build_policy_report(spec: dict[str, Any]) -> dict[str, Any]:
+def build_policy_report(spec: dict[str, Any], output_dir: Path | None = None) -> dict[str, Any]:
     """Run checks, graph analysis, and static remediation for one pinned snapshot."""
     path: Path = spec["path"]
     original_text = path.read_text(encoding="utf-8")
+    source_sha256 = hashlib.sha256(original_text.encode("utf-8")).hexdigest()
     policy = parse_secpol_file(path)
     findings, checked_paths = run_all_checks(policy, include_paths=True)
     remediation = remediate_policy_text(original_text, str(path))
+    fixed_sha256 = hashlib.sha256(remediation.fixed_text.encode("utf-8")).hexdigest()
     fixed_policy = parse_secpol_text(remediation.fixed_text, str(path))
     fixed_findings, fixed_checked_paths = run_all_checks(fixed_policy, include_paths=True)
     before_graph = analyze_paths(policy)
     after_graph = analyze_paths(fixed_policy)
+
+    if output_dir is not None:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        output_name = f"{spec['id']}.remediated.secpol"
+        (output_dir / output_name).write_text(
+            remediation.fixed_text, encoding="utf-8"
+        )
 
     return {
         "id": spec["id"],
@@ -55,6 +65,7 @@ def build_policy_report(spec: dict[str, Any]) -> dict[str, Any]:
             "snapshot": path.relative_to(ROOT).as_posix(),
             "upstream_immutable_url": spec["upstream"],
             "classification": spec["classification"],
+            "sha256": source_sha256,
         },
         "scope": "host-side static analysis; no QNX compiler or runtime claim",
         "before": {
@@ -65,7 +76,12 @@ def build_policy_report(spec: dict[str, Any]) -> dict[str, Any]:
             "review_edges": _edge_dicts(before_graph.review_edges),
             "escalation_paths": [item.to_dict() for item in checked_paths.escalation_paths],
         },
-        "remediation": remediation.to_dict(),
+        "remediation": {
+            **remediation.to_dict(),
+            "policy": path.relative_to(ROOT).as_posix(),
+            "fixed_policy_file": f"{spec['id']}.remediated.secpol",
+            "fixed_policy_sha256": fixed_sha256,
+        },
         "after": {
             "type_count": len(fixed_policy.types),
             "finding_count": len(fixed_findings),
@@ -92,9 +108,9 @@ def build_policy_report(spec: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def build_report() -> dict[str, Any]:
-    """Build the deterministic corpus report for both pinned policies."""
-    reports = [build_policy_report(spec) for spec in POLICIES]
+def build_report(output_dir: Path | None = None) -> dict[str, Any]:
+    """Build reports and, optionally, write each validated remediation policy."""
+    reports = [build_policy_report(spec, output_dir) for spec in POLICIES]
     return {
         "schema_version": 1,
         "report_kind": "external-qnx-policy-static-audit",
@@ -114,7 +130,7 @@ def main() -> int:
     )
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    report = build_report()
+    report = build_report(args.output_dir)
     for item in report["policies"]:
         output = args.output_dir / f"{item['id']}.json"
         output.write_text(json.dumps(item, indent=2, sort_keys=True) + "\n", encoding="utf-8")
