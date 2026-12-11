@@ -99,7 +99,7 @@ Install and run the six-step fail-closed demo from any empty directory, without 
 python -m pip install secpol-audit && secpol-audit demo --quick
 ```
 
-The wheel bundles a historical Run 48 replay fixture (policy inputs, manifest, artifact index, and indexed-log archive). That packaged fixture is intentionally distinct from the latest live capture index, Run 52. Missing or mismatched evidence still fails closed.
+The wheel bundles a historical Run 48 replay fixture (policy inputs, manifest, artifact index, and indexed-log archive). That packaged fixture is intentionally distinct from the latest live capture index, Run 54. Missing or mismatched evidence still fails closed.
 
 For source-checkout development, use:
 
