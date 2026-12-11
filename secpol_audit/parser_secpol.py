@@ -780,6 +780,7 @@ class SecpolParser:
         )
         return spec
 
+    @staticmethod
     def _with_ability_modifiers(
         spec: AbilitySpec,
         modifiers: list[str],
