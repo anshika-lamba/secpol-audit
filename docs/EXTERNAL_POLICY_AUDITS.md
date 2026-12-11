@@ -181,6 +181,12 @@ The command writes one JSON report and one `.remediated.secpol` output per snaps
 | `secpolcompile` for the documentation fixture | PENDING FINAL QNX RUN | PR #155 adds an exact-fixture compiler step to `qemu-sentry.yml`; no result is claimed until that run completes |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
+| Pinned external snapshot parser/graph audit | HOST CI PASS | Prudence Rover: 6 types, 10 findings, 2 paths; J24: 8 types, 1 finding, 0 paths |
+| Prudence Rover static remediation | HOST CI PASS | Two escalation paths removed; 13/13 review edges preserved; 8 findings remain |
+| J24 static remediation | HOST CI PASS | Already had zero paths; unchanged policy; 12/12 review edges preserved |
+| Remediated policy output files | CI ARTIFACTS | JSON reports and hash-identified `.remediated.secpol` files emitted by the audit script |
+| `secpolcompile` for third-party snapshots | NOT RUN | No compiler acceptance is claimed for either pinned third-party policy |
+| QNX runtime for third-party snapshots | NOT RUN | Neither third-party policy has been booted or runtime-enforced here |
 | Remediation/min-cut | NOT RUN | No remediation is proposed for a vendor documentation example |
 
 Do not count the documentation example as an independent production policy, a stock-image policy, or a compiler-validated external policy. The QNX-generated policy is from this project's own QEMU exercise, not an unrelated external deployment.
@@ -226,4 +232,4 @@ The expected digest is:
 
 ---
 
-**Scope statement:** This PR documents one genuine QNX-generated policy from the project's own QNX runtime exercise and one vendor-published grammar example. It does not establish independent validation against an unrelated deployed QNX product. Obtaining such a policy with provenance and redistribution permission remains future work.
+**Scope statement:** This audit includes one QNX-generated policy from the project's own QNX runtime exercise, one vendor-published grammar example, and two pinned public third-party policy snapshots. The third-party snapshots provide external source material for host-side analysis, but do not establish validation against a customer or production deployment. Neither third-party snapshot has been independently compiled or booted with QNX here.
