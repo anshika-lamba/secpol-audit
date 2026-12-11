@@ -169,15 +169,23 @@ The public demo video and a clean-clone codelab rehearsal remain separate
 submission-readiness tasks.
 
 
-## v7 security-model and repository-hygiene pass (2026-12-09)
+## v7 security-model and repository-hygiene pass
 
-### In progress — do not mark complete until CI and runtime evidence are green
+Status reviewed against `main` on 2026-12-11. This record distinguishes merged fixes, implementation already present, and verification still outstanding.
 
-- [ ] Merge PR #146 only after every required check succeeds. It closes path-analysis false negatives involving broad attach globs, empty-argument `gain_priv` and `channel_connect`, `setgid`/privilege abilities, and configurable CAN-control demo sinks.
-- [ ] Fix the premature termination path in `compute_min_cut_edges`; add a regression that proves a degenerate/cyclic escalation graph is not abandoned while a legal cut remains.
-- [ ] Fix `remediate_policy_text` so cutting one expanded `derive_type` or `default_spawn_type` source/target pair preserves all unaffected expanded pairs. Cover both initial and iterative remediation passes.
-- [ ] Add adversarial tests for both remediation fixes and require full CI.
-- [ ] Audit all 139 current branches (including the open remediation PR branch). Preserve `main`, open-PR heads, active work and any branch that contains unmerged unique commits. Delete only branches proven merged, abandoned and no longer needed; do not bulk-delete by age or naming pattern.
-- [ ] Reduce the branch count to a small, intentional set and document the branch-retention rule.
+### Completed
 
-Branch hygiene is a repository-maintenance task, not a code-quality substitute. A branch is deletable only after its commits are verified to be reachable from `main` or intentionally archived elsewhere.
+- [x] **PR #146 merged.** The path-analysis false-negative fixes for broad attach globs, empty-argument `gain_priv`/`channel_connect`, setgid/privilege abilities, and configurable CAN-control demo sinks are on `main`. Merge commit: `587a73de88efde34dc2b2f0c35b31a9d0d920095`.
+
+### Implementation present; regression coverage still required
+
+- **Minimum-cut termination:** `secpol_audit/remediate.py` contains deterministic sink-tier fallback, a protected-only no-cut guard, and reverse-delete cleanup for redundant cuts on cyclic graphs. However, `tests/test_remediate.py` currently has no explicit degenerate/cyclic regression test proving that a legal cut is not abandoned. Add that test and run the full suite before marking this item complete.
+- **Expanded transition rewriting:** `_transition_rule_replacements_for_cuts` groups `derive_type` and `default_spawn_type` records by source span and preserves uncut expanded pairs. Existing tests cover unaffected concrete pairs in the initial remediation pass. A dedicated regression proving preservation through the iterative residual-chain pass is not present in the inspected test file. Add it before marking this item complete.
+
+### Remaining
+
+- [ ] Add adversarial regression tests for the degenerate/cyclic minimum-cut case and for expanded `derive_type`/`default_spawn_type` preservation during iterative remediation. Run full CI.
+- [ ] Audit every current branch against `main`, open-PR heads, tags/releases, and unique commits. The live branch listing returned 100 entries on page 1 and 67 on page 2 (167 total at this review); do not bulk-delete by age or naming pattern. Preserve any branch with unmerged unique work.
+- [ ] After the audit, delete only branches proven merged or abandoned, then document a branch-retention rule.
+
+Branch hygiene is repository maintenance, not a code-quality substitute. A branch is deletable only after its commits are verified reachable from `main` or intentionally archived elsewhere. The open checkboxes above are actual remaining verification/maintenance work; they are not a claim that the corresponding code paths are known to be broken.
