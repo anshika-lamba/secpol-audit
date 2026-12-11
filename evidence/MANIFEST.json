@@ -1,26 +1,26 @@
 {
   "schema_version": 3,
   "canonical_capture": {
-    "capture_id": "run_52",
-    "index_path": "run_52/ARTIFACT_INDEX.json",
-    "index_sha256": "9ca1ec640463b6e0cb9eb4c9231a419fe6ab3787d97eb4796f83664a27b88cf2",
-    "source_commit": "a15c341e74ffb9a783e099a11dcf7144f3642dbf",
-    "capture_date": "2026-12-09T13:31:00Z",
-    "workflow_run_id": "48310648225",
-    "workflow_run_url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225"
+    "capture_id": "run_54",
+    "index_path": "run_54/ARTIFACT_INDEX.json",
+    "index_sha256": "c3336f74bab7220fe826aa442bf9530935e0f1ca3f2571a7307b229003107a37",
+    "source_commit": "99f64f69874c69d0a936ece4524960cbefcbea3b",
+    "capture_date": "2026-12-11T02:57:23Z",
+    "workflow_run_id": "48700070161",
+    "workflow_run_url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161"
   },
-  "provenance_manifest_sha256": "044089aa4bdf82485c6f654fb98178d01c5baf1035d842f46f1c770b6edffe05",
-  "oracle_receipt_sha256": "5413df0139faf680a7d5a5c81851c168b2ac555949605be1e18a6664ef9d56df",
+  "provenance_manifest_sha256": "b76515e16d879c0c0390e1ae0b267e4620d8e907ce6406819c00a17a1a651283",
+  "oracle_receipt_sha256": "9b5ec74d393e6c3ccd3b05b81a59d587be3abe5370178ac8f4142564242947bb",
   "historical_archive": {
     "path": "archive/MANIFEST_2026-11-29.json",
     "source_commit": "a6b4f653b7693f01468e8c2328485a1f505021ea",
     "capture_date": "2026-11-29T02:34:00Z"
   },
   "notes": [
-    "Run 52 is the canonical latest QNX 8.0 evidence capture recorded by this repository.",
+    "Run 54 is the canonical latest QNX 8.0 evidence capture recorded by this repository.",
     "Run 48 remains available under evidence/run_48 as a previous capture; the November 29 manifest remains under evidence/archive as historical evidence.",
     "The original schema-v2 provenance manifest and oracle receipt remain in the Run 52 GitHub Actions artifacts; their subject hashes and archive digests are recorded in run_52/ARTIFACT_INDEX.json.",
-    "Run 52 was captured from source commit a15c341e74ffb9a783e099a11dcf7144f3642dbf before PRs #142–#146; it does not attest to those later static-analysis/reporting changes.",
+    "Run 52 was captured from source commit a15c341e74ffb9a783e099a11dcf7144f3642dbf before PRs #142\u2013#146; it does not attest to those later static-analysis/reporting changes.",
     "GitHub Actions artifacts expire on March 9, 2027; see run_52/README.md for retrieval and attestation verification."
   ]
 }
