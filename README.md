@@ -11,7 +11,7 @@ You do not need to understand the parser to understand the product. Start with t
 - **[Open the Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html)** — follow a path from a starting security type and inspect the evidence attached to its edges.
 - **[Open the Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html)** — inspect findings, vulnerable/fixed captures, evidence records and remediation.
 
-[Product overview](https://anshika-lamba.github.io/secpol-audit/) · [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) · [Architecture and code map](docs/ARCHITECTURE.md) · [Submission and evidence notes](docs/SUBMISSION.md)
+[Product overview](https://anshika-lamba.github.io/secpol-audit/) · [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) · [Architecture and code map](docs/ARCHITECTURE.md) · [For judges](docs/JUDGE_GUIDE.md) · [Submission and evidence notes](docs/SUBMISSION.md)
 
 ---
 
@@ -62,7 +62,7 @@ Open the [Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-aud
 <details>
 <summary><strong>3. Verify what happened on QNX</strong></summary>
 
-The target-side probes record selected syscall outcomes. A separate sentry consumes QNX security events through `libsecpolev`. The verifier correlates records under explicit PID and completeness rules. Inspect the [Run 52 evidence index](evidence/run_52/README.md) and [raw QEMU captures](evidence/qemu_logs/).
+The target-side probes record selected syscall outcomes. A separate sentry consumes QNX security events through `libsecpolev`. The verifier correlates records under explicit PID and completeness rules. Inspect the [Run 54 artifact index](evidence/run_54/ARTIFACT_INDEX.json) and [raw QEMU captures](evidence/qemu_logs/).
 </details>
 
 ## What the evidence labels mean
@@ -77,7 +77,7 @@ A missing event is not proof of denial. A complete capture means its declared ev
 
 ## What is actually validated
 
-The canonical committed QNX capture is [Run 52](https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225), captured from source commit `a15c341`. Its oracle exercise covered 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or `mkifs` execution errors. These are compiler/oracle cases, **not 59 production policies**. Run 52's QNX capture predates PRs #142–#146; it does not validate the later external-policy report generator or the subsequently merged path-analysis fixes.
+The canonical committed QNX capture is [Run 52](https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161), captured from source commit `99f64f6`. Its oracle exercise covered 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or `mkifs` execution errors. These are compiler/oracle cases, **not 59 production policies**. Run 54 also booted the engine-generated fixed policy: direct access was denied, the first transition succeeded, and the second transition was denied with `EPERM` from the first-hop child process.
 
 The Run 52 workflow also exercised the engine-generated remediation candidate, resource-manager behaviour, independent blast probes and sentry lineage. Read the [evidence notes](docs/SUBMISSION.md) for the exact boundaries and provenance.
 
