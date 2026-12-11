@@ -12,14 +12,14 @@ from pathlib import Path
 
 import pytest
 
-mcp = pytest.importorskip("mcp", reason="install secpol-audit[mcp-test] to run MCP SDK interoperability tests")
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
-
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_official_mcp_sdk_initializes_discovers_and_invokes_server() -> None:
+    pytest.importorskip("mcp", reason="install secpol-audit[mcp-test] to run MCP SDK interoperability tests")
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+
     async def exercise_client() -> None:
         env = os.environ.copy()
         env["PYTHONPATH"] = str(REPO_ROOT) + os.pathsep + env.get("PYTHONPATH", "")
