@@ -11,7 +11,7 @@ This audit records two different inputs and deliberately does not conflate them:
 1. **A QNX-generated policy captured from the project's QNX 8.0 QEMU exercise.** The policy text, raw console capture, and generator `unused` and `errors` outputs are committed under `evidence/secpolgenerate/`. This is actual `secpolgenerate` output from the demonstrated QNX environment, not a hand-authored synthetic policy. It is not an independently obtained customer or production-system policy.
 2. **A vendor-published QNX SDP 8.0 Utilities Reference example.** This is a documentation fixture used to check grammar compatibility. It is not a deployed policy and must not be described as one.
 
-The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example exposes a separate parser limitation: the parser fails closed on the documented postfix modifier sequence `unlock noinherit` following `fork`. The example also contains `-mem_phys`, but the parser stops earlier, so that later token is not reached by the regression test.
+The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example exercises three grammar details: `nonroot` persists across subsequent abilities in the same `allow` statement; `unlock` and `noinherit` may appear after `fork`; and `-mem_phys` is a statement-local pseudo-ability exclusion, not a universal deny rule. Host parser tests cover these forms.
 
 ## Audit A — QNX-generated runtime policy
 
@@ -102,25 +102,15 @@ These are policy semantics documented by QNX. This audit does not claim that the
 
 ### Parser compatibility result
 
-The example also contains the following later `root_t` ability block:
+The parser accepts the full QNX-published SDP 8.0 Utilities Reference example.
 
-```secpol
-allow root_t self : ability {
-      default_priv
-      -mem_phys
-};
-```
+- Sticky `nonroot`: retained on each subsequent ability in the same `allow` statement.
+- Postfix `unlock` and `noinherit`: attached to the preceding ability (`fork unlock noinherit`, `spawn noinherit`).
+- Negative `-mem_phys`: represented as a statement-local exclusion, not a universal deny rule or a positive grant.
 
-The parser now attaches trailing `unlock` and `noinherit` modifiers to the preceding ability. The same modifiers remain accepted in the prefix form used elsewhere in QNX documentation.
+The host regression test checks the five abilities in the `iosock_t` rule and asserts that all retain `nonroot`, then checks postfix modifiers and negative-exclusion semantics.
 
-The example also contains `-mem_phys`. The parser now records this as a statement-local exclusion (`AbilitySpec.excluded = true`) while preserving the canonical spelling `-mem_phys`. QNX documents the minus sign as excluding an ability from the pseudo-ability set in that statement; it is not a universal deny rule. The analyzer therefore does not treat the exclusion token itself as a granted privilege or transition edge, while preserving any separate explicit grants.
-
-**Finding:** the parser accepts the documented postfix modifier sequence and the negative pseudo-ability exclusion. The IR preserves the distinction between a positive grant and a statement-local exclusion.
-
-**Severity:** resolved parser-compatibility gap. This is not a vulnerability finding and does not establish runtime enforcement.
-
-**Remaining validation:** the QNX workflow now compiles this exact documentation fixture with `secpolcompile`; that compiler result remains pending the next manually dispatched canonical QNX run.
-
+**Boundary:** this establishes parser behavior only. It does not establish QNX compiler acceptance, image construction, runtime enforcement, or production suitability. The exact vendor example will be compiled separately by the live QNX 8.0 workflow when that step is added and run.
 
 ## Validation record
 
