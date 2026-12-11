@@ -105,7 +105,8 @@ static int spawn_as(const char *target_type, const char *mode,
         fflush(stdout);
         return 1;
     }
-    return 0;
+    /* A successful transition is a failure when the caller expected denial. */
+    return expect_allow ? 0 : 1;
 }
 
 int main(int argc, char **argv) {
