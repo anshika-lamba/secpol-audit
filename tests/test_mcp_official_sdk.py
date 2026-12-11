@@ -10,6 +10,9 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
+mcp = pytest.importorskip("mcp", reason="install secpol-audit[mcp-test] to run MCP SDK interoperability tests")
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
