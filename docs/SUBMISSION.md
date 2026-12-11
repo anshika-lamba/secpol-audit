@@ -6,22 +6,20 @@ A deterministic QNX Neutrino 8.0 security-policy auditor that traces transitive 
 
 **The demonstrated result:** the separate M3 sentry lineage capture ([`M3_sentry_escalate.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M3_sentry_escalate.log)) records a successful process chain `16388 → 20485 → 20486` across two `settypeid` transitions, followed by `HOP2_RESULT=GRANTED`. The separate M0 sentry capture ([`M0_sentry_clean.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M0_sentry_clean.log)) records the first transition denied with `EPERM` and no child process. The 12-probe completeness results below belong to the separate M3/M0 Blast capture set; they are not counts for the sentry lineage logs. All target captures are QNX Neutrino 8.0 QEMU x86_64 TCG results, not physical-hardware measurements.
 
-## Latest canonical QNX evidence: Run 52
+## Latest canonical QNX evidence: Run 54
 
-The latest canonical target capture is [Run 52](https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225), captured on December 9, 2026 at 13:31:00 UTC from source commit [a15c341](https://github.com/anshika-lamba/secpol-audit/commit/a15c341e74ffb9a783e099a11dcf7144f3642dbf). The root [evidence manifest](../evidence/MANIFEST.json) points to the [Run 52 artifact index](../evidence/run_52/ARTIFACT_INDEX.json). Run 48 remains preserved as a previous capture; the November 29 manifest remains in the archive.
+The latest canonical target capture is [Run 54](https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161), captured on December 11, 2026 from source commit [99f64f6](https://github.com/anshika-lamba/secpol-audit/commit/99f64f69874c69d0a936ece4524960cbefcbea3b). The root [evidence manifest](../evidence/MANIFEST.json) points to the [Run 54 artifact index](../evidence/run_54/ARTIFACT_INDEX.json).
 
-Run 52 completed the QNX-enabled workflow successfully. Its checks included:
+Run 54 completed the QNX-enabled workflow successfully. Its committed artifact index records:
+- A live QNX 8.0 oracle comparison covering 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or `mkifs` execution errors.
+- The engine-generated remediation policy compiled and booted. `ENGINE-FIX VALIDATION: PASS`: direct access denied, first hop allowed, and second hop denied with `EPERM`; the second-hop attempt came from the first-hop child process.
+- Independent M0/M3 blast probe schedules and vulnerable/fixed ADAS 12-type policy-model captures.
+- A QNX resource-manager codelab exercise and a stock `secpolgenerate` capture.
+- SHA-256 digests for source policies, compiled policy binaries, boot images, logs, and the artifact archives.
 
-- A live QNX 8.0 oracle comparison covering 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or unexpected `mkifs` execution errors.
-- The remediation engine's generated M3 policy compiled and booted; the workflow checked the engine-generated output and its runtime result.
-- A persistent resource-manager exercise covering allowed attachment, a separate client open, and policy-denied attachment.
-- Independent M0/M3 Blast probe schedules, each completing 12/12 probes with zero mismatches or dropped events.
-- Vulnerable/fixed ADAS 12-type policy-model probes, with 16 scheduled probes per scenario.
-- Sentry lineage logs and a stock QNX `secpolgenerate` capture.
+The workflow created GitHub-signed build-provenance attestations for the provenance manifest and QNX oracle receipt; Run 54's log records successful `gh attestation verify` checks. See the [Run 54 workflow](https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161) and [artifact index](../evidence/run_54/ARTIFACT_INDEX.json) for the exact subjects, hashes and downloadable artifacts.
 
-The workflow created GitHub build-provenance attestations for both the schema-v2 provenance manifest and oracle receipt. The manifest subject (`044089aa…`) has attestation [78670244](https://github.com/anshika-lamba/secpol-audit/attestations/78670244); the workflow ran `gh attestation verify` successfully for this subject. The oracle receipt subject (`5413df01…`) has attestation [78665457](https://github.com/anshika-lamba/secpol-audit/attestations/78665457); the receipt attestation was created and uploaded, but the workflow log does not show a separate verify invocation for it. The exact subject hashes, seven artifact IDs, and archive SHA-256 digests are recorded in [the Run 52 artifact index](../evidence/run_52/ARTIFACT_INDEX.json).
-
-**Scope remains narrow:** Run 52 is QNX Neutrino 8.0 under QEMU x86_64 TCG, not a physical-hardware run. AArch64 was cross-compiled only, not booted. The ADAS fixture is a 12-type policy model, not twelve independent production services. Crucially, the capture source commit predates PRs #142–#146; it does not attest to the later external-policy report generation or the path-analysis fixes merged after the capture. GitHub Actions artifacts expire on March 9, 2027; [the Run 52 evidence README](../evidence/run_52/README.md) documents retrieval and verification.
+**Scope remains narrow:** Run 54 is QNX Neutrino 8.0 under QEMU x86_64 TCG, not a physical-hardware run. AArch64 was cross-compiled only, not booted. The ADAS fixture is a 12-type policy model, not twelve independent production services. `COMPLETE` applies only to each declared probe schedule and correlation contract; it does not mean the vulnerable policy is secure. GitHub Actions artifacts are temporary and expire March 11, 2027.
 
 ## The problem
 
@@ -67,7 +65,7 @@ ivi_ui_t  --settypeid-->  diag_helper_t  --settypeid-->  can_hal_t
 
 In the vulnerable M3 QNX 8.0 QEMU run, the committed lineage records report both spawns as successful. The second process reaches `can_hal_t` and the log records `HOP2_RESULT=GRANTED` for `can_ctrl`.
 
-The hardened M0 policy removes the transition needed at the first hop. In the corresponding capture, the `ivi_ui_t` to `diag_helper_t` spawn is denied with `EPERM`; the second hop is not reached. The dashboard lets a reviewer switch between these captures and inspect the individual receipts instead of relying on a single success/failure badge.
+Two distinct hardened captures matter here. The M0 sentry-clean capture denies the first transition with `EPERM`; separately, Run 54's engine-generated remediation boots and allows the first hop but denies the second hop with `EPERM` from the child process. Do not conflate the M0 sentry capture with the engine-generated fixed-policy validation. The dashboard lets a reviewer inspect each evidence source rather than relying on a single success/failure badge.
 
 ## Measured capture results
 
