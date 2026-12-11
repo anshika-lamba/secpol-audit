@@ -8,7 +8,7 @@ This is the live-demo script for the QNX Global Hackathon submission. It is deli
 2. Have the [engineering workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html) open in a second tab.
 3. In the workbench, select **M3 · Vulnerable** first. Describe the graph as a policy path and the R-010/R-011 records as independent per-edge probes.
 4. Keep [`M3_sentry_escalate.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M3_sentry_escalate.log) open in a second tab for the actual parent/child lineage proof, and [`M0_sentry_clean.log`](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/qemu_logs/M0_sentry_clean.log) for the blocked first-hop proof.
-5. Keep the [QEMU evidence workflow](https://github.com/anshika-lamba/secpol-audit/actions/workflows/qemu-sentry.yml) and [Run 52 manifest attestation](https://github.com/anshika-lamba/secpol-audit/attestations/78670244) and [oracle receipt attestation](https://github.com/anshika-lamba/secpol-audit/attestations/78665457) available as backup verification links.
+5. Keep the [latest successful QNX validation, Run 56](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) and its [build-provenance attestation](https://github.com/anshika-lamba/secpol-audit/attestations/79704083) available as backup verification links. Use the [Run 54 committed artifact index](https://github.com/anshika-lamba/secpol-audit/blob/main/evidence/run_54/ARTIFACT_INDEX.json) when a permanent repository artifact is needed; Run 56's downloadable Actions artifacts are temporary and are not committed as `evidence/run_56`.
 
 If the live site or network fails, use the committed evidence in the repository and the successful QEMU workflow run. Say explicitly that this is an offline replay of previously captured QEMU evidence, not a fresh target boot.
 
@@ -57,8 +57,9 @@ If given more time, use this order:
 
 - [Repository and source](https://github.com/anshika-lamba/secpol-audit)
 - [QEMU sentry workflow](https://github.com/anshika-lamba/secpol-audit/actions/workflows/qemu-sentry.yml)
-- [Fresh live QNX 8.0 QEMU Run 52](https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225) — completed on commit `a15c341` (before PRs #142–#146) with M3-FIX and remediation-engine output boot validation, codelab resource-manager checks, independent Blast probes (12/12 per policy, zero mismatches or dropped events), 12-type ADAS policy-model probes, stock `secpolgenerate` capture, real `libsecpolev` logs, and GitHub-signed provenance artifacts. Raw sentry, Blast, and `secpolgenerate` artifacts were inspected. This is QEMU x86_64 TCG evidence, not physical-hardware validation.
-- [Run 52 manifest attestation](https://github.com/anshika-lamba/secpol-audit/attestations/78670244) and [Run 52 oracle receipt attestation](https://github.com/anshika-lamba/secpol-audit/attestations/78665457)
+- [Latest successful QNX 8.0 QEMU validation: Run 56](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) — completed on December 11, 2026. The workflow logs establish the engine-generated remediation validation, pinned Prudence-Rover runtime audit, codelab resource-manager exercise, independent Blast verification, ADAS policy-model schedule (16/16 probes; some relationships remain STATIC_ONLY), stock `secpolgenerate` capture, `libsecpolev` verification, and provenance receipt/attestation checks. Runtime scope is QEMU x86_64 TCG, not physical hardware. Downloadable artifacts belong to the Actions run and are not committed in the repository.
+- [Run 56 build-provenance attestation](https://github.com/anshika-lamba/secpol-audit/attestations/79704083)
+- [Latest committed canonical evidence index: Run 54](../evidence/run_54/ARTIFACT_INDEX.json). Run 54 is the permanent repository evidence package; do not describe Run 56 Actions downloads as committed artifacts.
 - [Submission narrative](SUBMISSION.md)
 - [Product overview](https://anshika-lamba.github.io/secpol-audit/)
 - [Engineering workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html)
