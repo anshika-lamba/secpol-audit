@@ -15,6 +15,12 @@ def test_qnx_documented_policy_example_parses_postfix_modifiers_and_negative_abi
     policy = parse_secpol_file(fixture)
     specs = [spec for rule in policy.ability_rules for spec in rule.abilities]
 
+    iosock_rule = next(rule for rule in policy.ability_rules if rule.sources == ("iosock_t",))
+    assert {spec.name for spec in iosock_rule.abilities} == {
+        "able_create", "mem_phys", "priority", "interrupt", "iofunc/dup"
+    }
+    assert all("nonroot" in spec.modifiers for spec in iosock_rule.abilities)
+
     fork = next(spec for spec in specs if spec.name == "fork")
     assert fork.modifiers == ("unlock", "noinherit")
     assert fork.excluded is False
