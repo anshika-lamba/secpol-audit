@@ -776,7 +776,7 @@ class SecpolParser:
             modifiers=tuple(pending_modifiers),
             span=self.span_of(name_tok, end_tok),
             raw=f"{' '.join(pending_modifiers)} {'-' if denied else ''}{ability_name}{(':' + raw_arg) if raw_arg else ''}".strip(),
-            denied=denied,
+            excluded=denied,
         )
         return spec
 
