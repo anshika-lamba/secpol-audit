@@ -21,6 +21,24 @@ The workflow created GitHub-signed build-provenance attestations for the provena
 
 **Scope remains narrow:** Run 54 is QNX Neutrino 8.0 under QEMU x86_64 TCG, not a physical-hardware run. AArch64 was cross-compiled only, not booted. The ADAS fixture is a 12-type policy model, not twelve independent production services. `COMPLETE` applies only to each declared probe schedule and correlation contract; it does not mean the vulnerable policy is secure. GitHub Actions artifacts are temporary and expire March 11, 2027.
 
+## Run 56: latest successful workflow validation
+
+[Run 56](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) completed successfully on December 11, 2026, from merge commit [e7ed7fb](https://github.com/anshika-lamba/secpol-audit/commit/e7ed7fbf22bb46edfe1d2142741d94d5d50dd759). This is the latest successful QNX workflow validation. Its downloadable Actions artifacts are temporary; they have not been committed as an `evidence/run_56` directory. **Run 54 remains the latest committed canonical evidence index** at [`evidence/run_54/ARTIFACT_INDEX.json`](../evidence/run_54/ARTIFACT_INDEX.json).
+
+The Run 56 job logs and verifier output establish the following:
+
+- **Engine-generated remediation:** `ENGINE-FIX VALIDATION: PASS`. The verifier checks that the booted policy is byte-identical to fresh remediation-engine output, that static analysis finds zero residual escalation paths, and that the live QEMU log records direct denial, an allowed first hop, a second-hop `EPERM` denial, and PID lineage tying the second-hop attempt to the first-hop child.
+- **Pinned Prudence-Rover policy:** `PRUDENCE_POLICY_RUNTIME_AUDIT: PASS`. Supervisor-to-motor and supervisor-to-rover-I/O paths were allowed; AI-to-motor type transition and motor resource-manager attach were denied with `EPERM`.
+- **Codelab resource manager:** runtime exercise passed.
+- **Independent blast verification:** passed.
+- **ADAS policy model:** 16/16 scheduled probes completed and completeness/`kernel_policy_id` checks passed. Some relationships are explicitly `STATIC_ONLY`; they were not runtime-probed. This is a 12-type policy model, not twelve production services.
+- **Stock `secpolgenerate` and `libsecpolev`:** capture and log verification passed.
+- **Provenance:** receipt verified for 11 images, 10 compiled policies and 9 logs. GitHub-signed provenance attestation: [Run 56 provenance attestation](https://github.com/anshika-lamba/secpol-audit/attestations/79704083). The workflow also created and verified an attestation for the live oracle receipt.
+
+The run's target scope is QNX Neutrino 8.0 under QEMU x86_64 TCG. AArch64 was cross-compiled, not boot-tested. These results do not establish physical-hardware behaviour, universal policy safety, or compromise of a real vehicle. The browser graph remains a visualization of policy analysis and captured evidence, not a live kernel graph. Remediation remains a reviewable proposal, not automatic production deployment.
+
+For reproducibility, use the [Run 56 workflow page](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) to download the run-specific artifact bundles. GitHub Actions artifacts are temporary and should not be treated as permanent repository evidence.
+
 ## The problem
 
 QNX security policy is distributed across security types, abilities, type-transition rules, boot-image configuration, and resource-manager attachment permissions. Reviewing one declaration at a time can miss the effect of composing those declarations across multiple processes. A UI-facing domain may be allowed to spawn an intermediate helper, which can then transition into a type with hardware-facing abilities or a privileged resource-manager path.
