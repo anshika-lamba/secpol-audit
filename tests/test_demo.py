@@ -26,7 +26,7 @@ def _boundary_root(tmp_path: Path, *, include_log: bool = True) -> Path:
         log = evidence / "qemu_logs" / "M3_engine_fixed.log"
         log.parent.mkdir(parents=True)
         log.write_bytes(log_bytes)
-    index = evidence / "run_48" / "ARTIFACT_INDEX.json"
+    index = evidence / "run_53" / "ARTIFACT_INDEX.json"
     index.parent.mkdir(parents=True)
     index.write_text(json.dumps({"evidence_logs_sha256": {"M3_engine_fixed.log": hashlib.sha256(log_bytes).hexdigest()}}), encoding="utf-8")
     return tmp_path
