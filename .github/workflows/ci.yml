@@ -87,6 +87,47 @@ jobs:
             grep -F "DEMO: COMPLETE" demo-output.txt
           )
 
+      - name: Check published HTML links stay inside docs and resolve
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          import posixpath
+
+          root = Path("docs").resolve()
+
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.hrefs = []
+              def handle_starttag(self, tag, attrs):
+                  self.hrefs.extend(value for key, value in attrs if key == "href" and value)
+
+          failures = []
+          for html_path in sorted(Path("docs").rglob("*.html")):
+              parser = Links()
+              parser.feed(html_path.read_text(encoding="utf-8"))
+              for href in parser.hrefs:
+                  parsed = urlsplit(href)
+                  if parsed.scheme or parsed.netloc or href.startswith("#"):
+                      continue
+                  target = posixpath.normpath(posixpath.join(html_path.parent.as_posix(), parsed.path))
+                  if target == ".." or target.startswith("../") or not (Path(target).resolve() == root or root in Path(target).resolve().parents):
+                      failures.append(f"{html_path}: href escapes docs/: {href}")
+                      continue
+                  if not parsed.path:
+                      continue
+                  target_path = Path(target)
+                  if target_path.is_dir():
+                      target_path = target_path / "index.html"
+                  if not target_path.exists():
+                      failures.append(f"{html_path}: missing local target: {href} -> {target_path}")
+          if failures:
+              raise SystemExit("\\n".join(failures))
+          print("Published HTML links stay within docs/ and local targets resolve")
+          PY
+
       - name: Syntax-check landing page JavaScript
         run: |
           python - <<'PY'

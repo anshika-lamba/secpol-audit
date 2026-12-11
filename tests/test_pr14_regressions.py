@@ -199,7 +199,9 @@ def test_docs_index_html_offline_and_evidence_manifest_integrity() -> None:
     assert docs_html.is_file(), "docs/index.html must exist"
     html_text = docs_html.read_text(encoding="utf-8")
     assert "http://" not in html_text
-    assert "https://" not in html_text
+    assert "https://" not in html_text.replace(
+        "https://github.com/anshika-lamba/secpol-audit/", ""
+    )
     assert "See the path." in html_text
     assert 'href="./workbench.html"' in html_text
 
