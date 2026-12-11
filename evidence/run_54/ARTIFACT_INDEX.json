@@ -9,7 +9,7 @@
     "name": "QNX 8.0 Live QEMU Sentry",
     "run_id": "48700070161",
     "run_attempt": "1",
-    "event": "workflow_dispatch",
+    "event": "push",
     "ref": "refs/heads/main",
     "url": "https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161",
     "job": "qemu-sentry",
@@ -166,7 +166,7 @@
     "physical_hardware": "not tested by this run",
     "adas_fixture": "12-type policy model, not twelve independent production services",
     "capture_completeness": "COMPLETE applies only to each declared probe schedule and correlation contract; it does not mean the vulnerable policy is secure",
-    "source_revision_boundary": "Capture source is a15c341e74ffb9a783e099a11dcf7144f3642dbf, before PRs #142\u2013#146. It does not attest to the later external-policy report generation or path-analysis fixes merged after the capture.",
+    "source_revision_boundary": "Capture source is a15c341e74ffb9a783e099a11dcf7144f3642dbf, before PRs #142–#146. It does not attest to the later external-policy report generation or path-analysis fixes merged after the capture.",
     "attestation": "GitHub build-provenance attestations bind the receipt files to workflow/source context; they do not prove QEMU or QNX kernel correctness."
   }
 }
