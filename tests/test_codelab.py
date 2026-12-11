@@ -78,3 +78,20 @@ def test_qnx_claat_source_has_required_metadata_and_step_durations() -> None:
         start = source.index(step) + len(step)
         following = source[start:].splitlines()
         assert any(line.startswith("Duration: ") for line in following[:3]), step
+
+
+def test_reference_challenge_solution_passes_public_cli_grader() -> None:
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "codelab/grade_challenge.py",
+            "codelab/starter/challenge_solution.secpol",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
