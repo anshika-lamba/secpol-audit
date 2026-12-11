@@ -94,7 +94,7 @@ def _range_may_include_zero(value: str) -> bool:
 def is_privileged_ability(spec: AbilitySpec, config: SinkConfig | None = None) -> tuple[bool, str | None]:
     """Return (is_priv, reason) if an ability grants high-privilege capability."""
     cfg = config or SinkConfig()
-    if spec.denied:
+    if spec.excluded:
         return False, None
     if spec.name in cfg.privileged_abilities:
         return True, f"ability:{spec.canonical()}"
@@ -282,7 +282,7 @@ def analyze_paths(
                 if concrete_src not in policy.types:
                     continue
                 for spec in rule.abilities:
-                    if spec.denied:
+                    if spec.excluded:
                         continue
                     if spec.name == "settypeid":
                         if not spec.args:

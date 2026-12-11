@@ -113,15 +113,14 @@ allow root_t self : ability {
 
 The parser now attaches trailing `unlock` and `noinherit` modifiers to the preceding ability. The same modifiers remain accepted in the prefix form used elsewhere in QNX documentation.
 
-The example also contains `-mem_phys`. The parser now records this as a denied ability (`AbilitySpec.denied = true`) while preserving the canonical spelling `-mem_phys`. Denied abilities are excluded from privilege-sink classification and transition-edge construction; they are not treated as granted privileges.
+The example also contains `-mem_phys`. The parser now records this as a statement-local exclusion (`AbilitySpec.excluded = true`) while preserving the canonical spelling `-mem_phys`. QNX documents the minus sign as excluding an ability from the pseudo-ability set in that statement; it is not a universal deny rule. The analyzer therefore does not treat the exclusion token itself as a granted privilege or transition edge, while preserving any separate explicit grants.
 
-**Finding:** the parser does not currently accept the documented postfix ability-modifier sequence used by the official QNX example.
+**Finding:** the parser accepts the documented postfix modifier sequence and the negative pseudo-ability exclusion. The IR preserves the distinction between a positive grant and a statement-local exclusion.
 
-**Secondary compatibility concern:** the documented `-mem_phys` token also falls outside the current ability-name token pattern; its precise semantics and IR representation require a separate QNX compiler-backed follow-up.
+**Severity:** resolved parser-compatibility gap. This is not a vulnerability finding and does not establish runtime enforcement.
 
-**Severity:** parser compatibility gap; not a vulnerability finding and not evidence of a QNX compiler disagreement.
+**Remaining validation:** the QNX workflow now compiles this exact documentation fixture with `secpolcompile`; that compiler result remains pending the next manually dispatched canonical QNX run.
 
-**Recommended follow-up:** verify QNX's exact modifier ordering and negative-ability semantics against the QNX 8.0 compiler before extending the parser. Until then, retain fail-closed behavior and disclose the unsupported syntax.
 
 ## Validation record
 
@@ -132,8 +131,8 @@ The example also contains `-mem_phys`. The parser now records this as a denied a
 | Existing parser check for generated policy | CI-ENFORCED | Main CI checks this exact path and rejects parse exit code 2 |
 | Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
 | Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
-| Parser behavior | HOST TESTED (pending CI) | The fixture must parse; `fork` must retain `unlock` + `noinherit`; `-mem_phys` must remain denied and must not become a privilege sink |
-| `secpolcompile` for either audit input | NOT RUN IN THIS PR | No new QNX compiler invocation or output is included |
+| Parser behavior | HOST CI PASS | The fixture parses; `fork` retains `unlock` + `noinherit`; `-mem_phys` is represented as a statement-local exclusion, not a grant |
+| `secpolcompile` for the documentation fixture | PENDING FINAL QNX RUN | PR #155 adds an exact-fixture compiler step to `qemu-sentry.yml`; no result is claimed until that run completes |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
 | Remediation/min-cut | NOT RUN | No remediation is proposed for a vendor documentation example |

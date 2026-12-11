@@ -695,8 +695,8 @@ class SecpolParser:
                 f"Malformed ability token '{name_tok.value}'",
                 name_tok,
             )
-        denied = name_tok.value.startswith("-")
-        ability_name = name_tok.value[1:] if denied else name_tok.value
+        excluded = name_tok.value.startswith("-")
+        ability_name = name_tok.value[1:] if excluded else name_tok.value
         if not ability_name or not ABILITY_NAME_RE.match(ability_name):
             raise self.error(
                 "PARSE_ERROR",
@@ -775,8 +775,8 @@ class SecpolParser:
             raw_arg=raw_arg,
             modifiers=tuple(pending_modifiers),
             span=self.span_of(name_tok, end_tok),
-            raw=f"{' '.join(pending_modifiers)} {'-' if denied else ''}{ability_name}{(':' + raw_arg) if raw_arg else ''}".strip(),
-            denied=denied,
+            raw=f"{' '.join(pending_modifiers)} {'-' if excluded else ''}{ability_name}{(':' + raw_arg) if raw_arg else ''}".strip(),
+            excluded=excluded,
         )
         return spec
 
