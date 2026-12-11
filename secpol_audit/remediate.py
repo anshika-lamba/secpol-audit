@@ -524,7 +524,7 @@ def _rewrite_ability_rule_for_cuts(
         for ct in concrete_types:
             cuts_for_ct: set[str] = set()
             for spec in rule.abilities:
-                if spec.name == "settypeid":
+                if spec.name == "settypeid" and not spec.excluded:
                     for arg in spec.args:
                         for tgt, _ in policy.expand_subject(arg, allow_default_rules=False):
                             if (ct, tgt) in cut_set:

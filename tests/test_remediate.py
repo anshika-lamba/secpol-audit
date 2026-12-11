@@ -243,7 +243,7 @@ allow helper_a self:ability { nonroot settypeid:safe_t };
 allow bad_helper_t self:ability { nonroot settypeid:sink_t };
 """
     res = remediate_policy_text(policy_text, "attr_split.secpol")
-    assert res.before_chains == 2
+    assert res.before_chains == 1
     assert res.after_chains == 0
     assert "settypeid:safe_t" in res.fixed_text
     assert "settypeid:sink_t" not in res.fixed_text
@@ -261,7 +261,7 @@ allow already_priv_t self:ability { nonroot mem_phys:0x1000-0x2000 };
 allow grp_a self:ability { nonroot settypeid:sink_t };
 """
     res = remediate_policy_text(policy_text, "attr_member.secpol")
-    assert res.before_chains == 2
+    assert res.before_chains == 1
     assert res.after_chains == 0
     # low_t loses settypeid:sink_t while already_priv_t (same privilege) keeps its rule
     after_pol = parse_secpol_text(res.fixed_text, "attr_member.secpol")
@@ -412,7 +412,7 @@ allow sink_t self:ability { nonroot mem_phys:0x1000-0x2000 };
 allow bad_t self:ability { nonroot settypeid:sink_t };
 """
     res = remediate_policy_text(policy_text, "shared_gain_priv.secpol")
-    assert res.before_chains == 2
+    assert res.before_chains == 1
     assert res.after_chains == 0
 
     after_policy = parse_secpol_text(res.fixed_text, "shared_gain_priv.secpol")

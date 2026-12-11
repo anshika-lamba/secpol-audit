@@ -7,6 +7,9 @@ on:
       - main
     paths:
       - "secpol_audit/parser_secpol.py"
+      - "secpol_audit/remediate.py"
+      - "secpol_audit/paths.py"
+      - "secpol_audit/checks.py"
       - "secpol_audit/ir.py"
       - "tests/fixtures/external/qnx8_secpol_utility_example.secpol"
 
