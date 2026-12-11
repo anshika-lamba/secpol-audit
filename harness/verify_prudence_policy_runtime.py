@@ -21,7 +21,7 @@ def main() -> int:
         r"PRUDENCE_ROVER_IO_ATTACH=ALLOW path=/dev/rover/status pid=\d+",
         r"PRUDENCE_AI_TRANSITION=ALLOW parent_pid=\d+ child_pid=\d+",
         r"PRUDENCE_AI_TO_MOTOR_TRANSITION=DENY stage=(?:settypeid|spawn) errno=\d+",
-        r"PRUDENCE_AI_MOTOR_ATTACH=DENY path=/dev/rover/motor errno=\d+ pid=\d+",
+        r"PRUDENCE_AI_MOTOR_ATTACH=DENY (?:stage=dispatch_create |path=/dev/rover/motor )errno=(?:1|13) pid=\d+",
         r"PRUDENCE_AI_DONE failures=0",
         r"PRUDENCE_SUPERVISOR_DONE failures=0",
         r"PRUDENCE_POLICY_RUNTIME_AUDIT_DONE",
