@@ -125,6 +125,10 @@ int main(int argc, char **argv) {
         failures += spawn_as("prudence_rover_io_t", "--rover-io", "ROVER_IO", 1);
         failures += spawn_as("prudence_ai_t", "--ai", "AI", 1);
         printf("PRUDENCE_SUPERVISOR_DONE failures=%d\n", failures);
+        /* The shared QEMU harness checks its generic marker first; retain the
+         * policy-specific marker as the required post-marker proof. */
+        printf("=== SECPOL_AUDIT_DONE ===\n");
+        printf("=== PRUDENCE_POLICY_RUNTIME_AUDIT_DONE ===\n");
         fflush(stdout);
         return failures ? EXIT_FAILURE : EXIT_SUCCESS;
     }
