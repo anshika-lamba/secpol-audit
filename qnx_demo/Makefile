@@ -18,7 +18,7 @@ SENTRY_MUTANTS := M0_sentry_clean M3_sentry_escalate
 BLAST_MUTANTS  := M0_blast_clean M3_blast_escalate
 ADAS_BLAST_MUTANTS := ADAS_12svc_blast ADAS_12svc_fixed_blast
 
-.PHONY: all binaries images m3-fixed-image m3-engine-fixed-image sentry-binaries sentry-images blast-binaries blast-images adas-blast-images secpolgen-image clean check-sdp
+.PHONY: all binaries images m3-fixed-image m3-engine-fixed-image sentry-binaries sentry-images blast-binaries blast-images adas-blast-images secpolgen-image prudence-policy-image clean check-sdp
 
 all: binaries images
 
@@ -180,3 +180,18 @@ secpolgen-image: check-sdp $(BUILD_DIR)/secpolgen_capture.ifs
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+# Pinned third-party PRUDENCE policy runtime audit. This compiles the exact
+# upstream merged policy snapshot, then boots a minimal QNX image that probes
+# only the declared type transitions and resource-manager attach permissions.
+$(BUILD_DIR)/prudence_policy_probe: prudence_policy_probe.c | $(BUILD_DIR)
+	$(CC) $(TARGET_FLAGS) $(CFLAGS) -o $@ $< $(LDFLAGS)
+
+$(BUILD_DIR)/prudence_rover_merged.secpol.bin: ../tests/fixtures/external/prudence_rover_qnx8_merged_policy.secpol | $(BUILD_DIR)
+	$(SECPOLCOMPILE) -o $@ $<
+
+$(BUILD_DIR)/prudence_policy_runtime.ifs: build_prudence_policy.ifs.in $(BUILD_DIR)/prudence_rover_merged.secpol.bin $(BUILD_DIR)/prudence_policy_probe
+	sed -e 's|@SECPOL_BIN@|$(BUILD_DIR)/prudence_rover_merged.secpol.bin|g' $< > $(BUILD_DIR)/prudence_policy_runtime.build
+	$(MKIFS) $(BUILD_DIR)/prudence_policy_runtime.build $@
+
+prudence-policy-image: check-sdp $(BUILD_DIR)/prudence_policy_runtime.ifs

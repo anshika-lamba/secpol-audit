@@ -1,0 +1,29 @@
+[virtual=x86_64,multiboot] boot = {
+    startup-x86 -D 8250
+    PATH=/proc/boot:/bin:/usr/bin LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib procnto-smp-instr
+}
+
+[+script] startup-script = {
+    PATH=/proc/boot:/bin:/usr/bin
+    LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
+    reopen /dev/text
+
+    display_msg "=== PRUDENCE_POLICY_RUNTIME_AUDIT_BEGIN ==="
+    secpolpush /proc/boot/secpol.bin
+
+    # user_root_t is allowed to enter only the PRUDENCE supervisor type.
+    # The supervisor then exercises the exact upstream type transitions.
+    on -T prudence_supervisor_t /proc/boot/prudence_policy_probe --supervisor
+
+    display_msg "=== PRUDENCE_POLICY_RUNTIME_AUDIT_DONE ==="
+}
+
+/proc/boot/secpol.bin=@SECPOL_BIN@
+
+[autoso=add]
+/usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
+libc.so.6
+libsecpol.so
+/proc/boot/secpolpush=secpolpush
+/proc/boot/on=on
+/proc/boot/prudence_policy_probe=build/prudence_policy_probe
