@@ -329,11 +329,15 @@ jobs:
           cp evidence/qemu_logs/M3_fixed.log qnx_demo/build/M3_fixed.log
           cp evidence/qemu_logs/M3_engine_fixed.log qnx_demo/build/M3_engine_fixed.log
           cp evidence/qemu_logs/codelab_resmgr.log qnx_demo/build/codelab_resmgr.log
+          cp evidence/qemu_logs/PRUDENCE_policy_runtime.log qnx_demo/build/PRUDENCE_policy_runtime.log
           cp codelab/starter/build/resmgr_demo.ifs qnx_demo/build/codelab_resmgr.ifs
           cp codelab/starter/build/resmgr_demo.secpol.bin qnx_demo/build/codelab_resmgr.secpol.bin
           test -s qnx_demo/build/M3_fixed.log
           test -s qnx_demo/build/M3_engine_fixed.log
           test -s qnx_demo/build/codelab_resmgr.log
+          test -s qnx_demo/build/PRUDENCE_policy_runtime.log
+          test -s qnx_demo/build/prudence_policy_runtime.ifs
+          test -s qnx_demo/build/prudence_rover_merged.secpol.bin
           test -s qnx_demo/build/codelab_resmgr.ifs
           test -s qnx_demo/build/codelab_resmgr.secpol.bin
           test -s qnx_demo/build/M3_engine_fixed.secpol
@@ -342,7 +346,7 @@ jobs:
             --evidence-dir qnx_demo/build \
             --policies-dir qnx_demo/mutants \
             --images-dir qnx_demo/build \
-            --build-command "make qemu-sentry qemu-m3-fixed qemu-m3-engine-fixed qemu-codelab-resmgr qemu-blast qemu-adas-blast secpolgen-image"
+            --build-command "make qemu-sentry qemu-m3-fixed qemu-m3-engine-fixed qemu-prudence-policy qemu-codelab-resmgr qemu-blast qemu-adas-blast secpolgen-image"
           python3 - <<'PY'
           import json
           import os
@@ -374,6 +378,9 @@ jobs:
           assert "codelab_resmgr.ifs" in doc["images_sha256"], "Codelab resource-manager IFS missing from provenance receipt"
           assert "codelab_resmgr.secpol.bin" in doc["compiled_policies_sha256"], "Codelab resource-manager compiled policy missing from provenance receipt"
           assert "codelab_resmgr.log" in doc["evidence_logs_sha256"], "Live codelab resource-manager log missing from provenance receipt"
+          assert "PRUDENCE_policy_runtime.log" in doc["evidence_logs_sha256"], "Pinned Prudence runtime log missing from provenance receipt"
+          assert "prudence_policy_runtime.ifs" in doc["images_sha256"], "Pinned Prudence runtime IFS missing from provenance receipt"
+          assert "prudence_rover_merged.secpol.bin" in doc["compiled_policies_sha256"], "Pinned Prudence compiled policy missing from provenance receipt"
           print(
               "Provenance receipt verified: "
               f"{len(doc['images_sha256'])} images, "
@@ -422,6 +429,10 @@ jobs:
             qnx_demo/build/codelab_resmgr.ifs
             qnx_demo/build/codelab_resmgr.secpol.bin
             qnx_demo/build/codelab_resmgr.log
+            evidence/qemu_logs/PRUDENCE_policy_runtime.log
+            qnx_demo/build/PRUDENCE_policy_runtime.log
+            qnx_demo/build/prudence_policy_runtime.ifs
+            qnx_demo/build/prudence_rover_merged.secpol.bin
             qnx_demo/build/M3_engine_fixed.secpol
             qnx_demo/build/M3_engine_fixed.secpol.bin
             qnx_demo/build/M3_engine_fixed.fix.txt
