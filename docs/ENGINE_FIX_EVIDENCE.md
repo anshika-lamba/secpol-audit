@@ -8,7 +8,7 @@ The detailed hash-level verification below is retained as a **historical Run 48 
 
 ## Historical engine-fix verification: Run 48
 
-The latest canonical QNX 8.0 capture is [Run 48](https://github.com/anshika-lamba/secpol-audit/actions/runs/47307920248), captured on December 4, 2026 from source commit [6f0d982](https://github.com/anshika-lamba/secpol-audit/commit/6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2). The target is QNX Neutrino 8.0 under QEMU x86_64 TCG.
+Run 48 is a **historical QNX 8.0 capture**, not the latest canonical capture. It was captured on December 4, 2026 from source commit [6f0d982](https://github.com/anshika-lamba/secpol-audit/commit/6f0d98274ae1cf0875ba796adfd7a23d2d2be7f2). The target is QNX Neutrino 8.0 under QEMU x86_64 TCG.
 
 Run 48 built and booted the remediation engine's own M3 output. Its verify_engine_fix.py gate checks three distinct properties:
 
@@ -16,7 +16,7 @@ Run 48 built and booted the remediation engine's own M3 output. Its verify_engin
 2. **Static result:** the generated policy has zero residual escalation paths under the supported static model.
 3. **Live behavior and lineage:** the direct connection is denied; hop 1 remains permitted; hop 2 is denied with EPERM; no second-hop operation occurs; and the process attempting hop 2 is the child created at hop 1, checked using the serial PID markers and pidin snapshot.
 
-The QEMU job completed successfully. The original generated policy, compiled policy, IFS image and serial log are retained in the qnx8-images-and-provenance and qnx8-m3-fixed-qemu workflow artifacts. Their digests are indexed in [the canonical Run 48 artifact index](../evidence/run_48/ARTIFACT_INDEX.json).
+The QEMU job completed successfully. The original generated policy, compiled policy, IFS image and serial log are retained in the qnx8-images-and-provenance and qnx8-m3-fixed-qemu workflow artifacts. Their digests are indexed in [the Run 48 artifact index](../evidence/run_48/ARTIFACT_INDEX.json).
 
 ## Provenance and attestation
 
@@ -49,7 +49,7 @@ The artifacts expire on March 4, 2027. The artifact index records their IDs, arc
 
 ## Earlier capture
 
-Run 46839434768 produced an earlier engine-fixed capture. It predates the expanded provenance coverage above and is not the canonical latest evidence source. It remains part of the historical workflow record; use Run 48 for the current reviewer walkthrough.
+Run 46839434768 produced an earlier engine-fixed capture. It predates the expanded provenance coverage above and is not the canonical latest evidence source. It remains part of the historical workflow record; use Run 48 for the historical engine-fix walkthrough.
 
 ## Reproduce the target demonstration
 
