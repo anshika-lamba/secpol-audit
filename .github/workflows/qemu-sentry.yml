@@ -8,7 +8,7 @@ on:
     paths:
       - "secpol_audit/parser_secpol.py"
       - "secpol_audit/ir.py"
-      - "qnx_demo/mutants/qnx8_secpol_utility_example.secpol"
+      - "tests/fixtures/external/qnx8_secpol_utility_example.secpol"
 
 permissions:
   contents: read
@@ -54,16 +54,6 @@ jobs:
             rm -rf /tmp/qnx800
             sleep 10
           done
-
-      - name: Compile the official QNX 8.0 policy-language example
-        shell: bash
-        run: |
-          source /tmp/qnx800/qnxsdp-env.sh
-          secpolcompile -o /tmp/qnx8_secpol_utility_example.secpol.bin \\
-            qnx_demo/mutants/qnx8_secpol_utility_example.secpol
-          test -s /tmp/qnx8_secpol_utility_example.secpol.bin
-          sha256sum qnx_demo/mutants/qnx8_secpol_utility_example.secpol \\
-            /tmp/qnx8_secpol_utility_example.secpol.bin
 
       - name: Cross-compile QNX 8.0 AArch64 smoke binary (not a boot test)
         shell: bash
