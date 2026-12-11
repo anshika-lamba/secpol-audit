@@ -25,7 +25,14 @@ extern char **environ;
 static int attach_path(const char *path, const char *label, int expect_allow) {
     dispatch_t *dpp = dispatch_create();
     if (dpp == NULL) {
-        printf("PRUDENCE_%s_ATTACH=HARNESS_ERROR stage=dispatch_create errno=%d\n", label, errno);
+        int saved = errno;
+        if (!expect_allow && (saved == EPERM || saved == EACCES)) {
+            printf("PRUDENCE_%s_ATTACH=DENY stage=dispatch_create errno=%d pid=%d\n",
+                   label, saved, (int)getpid());
+            fflush(stdout);
+            return 0;
+        }
+        printf("PRUDENCE_%s_ATTACH=HARNESS_ERROR stage=dispatch_create errno=%d\n", label, saved);
         fflush(stdout);
         return 1;
     }
@@ -58,7 +65,7 @@ static int attach_path(const char *path, const char *label, int expect_allow) {
     printf("PRUDENCE_%s_ATTACH=DENY path=%s errno=%d pid=%d\n",
            label, path, saved, (int)getpid());
     fflush(stdout);
-    return expect_allow ? 1 : 0;
+    return expect_allow || (saved != EPERM && saved != EACCES) ? 1 : 0;
 }
 
 static int spawn_as(const char *target_type, const char *mode,
@@ -78,7 +85,7 @@ static int spawn_as(const char *target_type, const char *mode,
         printf("PRUDENCE_%s_TRANSITION=DENY stage=settypeid errno=%d parent_pid=%d\n",
                label, saved, (int)getpid());
         fflush(stdout);
-        return expect_allow ? 1 : 0;
+        return expect_allow || (saved != EPERM && saved != EACCES) ? 1 : 0;
     }
 
     char *argv[] = {(char *)"prudence_policy_probe", (char *)mode, NULL};
@@ -89,7 +96,7 @@ static int spawn_as(const char *target_type, const char *mode,
         printf("PRUDENCE_%s_TRANSITION=DENY stage=spawn errno=%d parent_pid=%d\n",
                label, rc, (int)getpid());
         fflush(stdout);
-        return expect_allow ? 1 : 0;
+        return expect_allow || (rc != EPERM && rc != EACCES) ? 1 : 0;
     }
 
     printf("PRUDENCE_%s_TRANSITION=ALLOW parent_pid=%d child_pid=%d\n",
