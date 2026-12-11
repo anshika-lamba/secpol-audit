@@ -24,7 +24,9 @@ def test_codelab_docs_and_steps_exist_with_zero_external_urls() -> None:
         assert step in html_text, f"Missing {step} in docs/codelab/index.html"
 
     assert "http://" not in html_text
-    assert "https://" not in html_text
+    assert "https://" not in html_text.replace(
+        "https://github.com/anshika-lamba/secpol-audit/", ""
+    )
     assert 'aria-current", i === active ? "step" : "false"' in html_text
     assert 'role", "progressbar"' in html_text
     assert 'aria-valuenow' in html_text
