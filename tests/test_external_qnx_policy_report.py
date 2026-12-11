@@ -1,6 +1,8 @@
 """Tests for the reproducible external-policy audit report."""
 from __future__ import annotations
 
+import hashlib
+
 from scripts.audit_external_qnx_policies import build_report
 
 
@@ -22,3 +24,16 @@ def test_external_policy_report_contains_findings_and_verified_static_deltas() -
         assert item["invariants"]["review_edges_preserved"] is True
         assert item["after"]["escalation_paths"] == []
         assert "QNX secpolcompile" in " ".join(item["limitations"])
+
+
+
+def test_external_policy_report_writes_hashed_remediation_outputs(tmp_path) -> None:
+    report = build_report(tmp_path)
+
+    for item in report["policies"]:
+        output = tmp_path / item["remediation"]["fixed_policy_file"]
+        assert output.is_file()
+        digest = hashlib.sha256(output.read_bytes()).hexdigest()
+        assert digest == item["remediation"]["fixed_policy_sha256"]
+        assert item["after"]["escalation_paths"] == []
+        assert item["invariants"]["review_edges_preserved"] is True
