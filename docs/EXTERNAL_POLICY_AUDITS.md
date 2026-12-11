@@ -124,7 +124,7 @@ The host regression test checks the five abilities in the `iosock_t` rule and as
 | Existing parser check for generated policy | CI-ENFORCED | Main CI checks this exact path and rejects parse exit code 2 |
 | Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
 | Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
-| Parser behavior | HOST CI PASS | The fixture parses; `fork` retains `unlock` + `noinherit`; `-mem_phys` is represented as a statement-local exclusion, not a grant |
+| Parser behavior | HOST CI PENDING PR #160 | The fixture parses; all five `iosock_t` abilities retain sticky `nonroot`; `fork` retains postfix `unlock` + `noinherit`; `-mem_phys` remains a statement-local exclusion |
 | `secpolcompile` for the documentation fixture | PENDING FINAL QNX RUN | PR #155 adds an exact-fixture compiler step to `qemu-sentry.yml`; no result is claimed until that run completes |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
