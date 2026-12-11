@@ -52,3 +52,46 @@ def test_codelab_starter_policies_parse_and_validate() -> None:
     sol_findings, sol_paths = run_all_checks(sol, include_paths=True)
     assert len(sol_paths.escalation_paths) == 0
     assert not any(f.rule_id == "ESCALATION_CHAIN" for f in sol_findings)
+
+
+def test_qnx_claat_source_has_required_metadata_and_step_durations() -> None:
+    path = Path(__file__).parents[1] / "codelab" / "secpol-audit-qnx8.md"
+    source = path.read_text(encoding="utf-8")
+    metadata = source.split("\n\n", 1)[0]
+    fields = {
+        line.split(":", 1)[0].strip(): line.split(":", 1)[1].strip()
+        for line in metadata.splitlines()
+        if ":" in line
+    }
+
+    assert fields["id"] == path.stem
+    assert fields["title"]
+    assert fields["summary"]
+    assert len([item for item in fields["categories"].split(",") if item.strip()]) in (1, 2)
+    assert fields["tags"] in {"beginner", "intermediate", "advanced"}
+    assert fields["status"] == "draft"
+    assert fields["published"].count("-") == 2
+
+    steps = [line for line in source.splitlines() if line.startswith("## Step ")]
+    assert len(steps) == 8
+    for step in steps:
+        start = source.index(step) + len(step)
+        following = source[start:].splitlines()
+        assert any(line.startswith("Duration: ") for line in following[:3]), step
+
+
+def test_reference_challenge_solution_passes_public_cli_grader() -> None:
+    import subprocess
+    import sys
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "codelab/grade_challenge.py",
+            "codelab/starter/challenge_solution.secpol",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
