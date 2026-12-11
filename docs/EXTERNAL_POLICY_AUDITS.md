@@ -1,17 +1,20 @@
-# QNX 8.0 policy audit: runtime-generated capture and documentation fixture
+# QNX 8.0 policy audit: generated, vendor-documentation, and pinned external policies
 
-**Status:** source-attributed audit of one QNX-generated runtime policy plus one official documentation syntax fixture  
-**Audit scope:** source provenance, supported-syntax review, and fail-closed parser behavior  
-**QNX compiler status:** no new compiler invocation is claimed by this PR
+**Status:** provenance-attributed audits of one QNX-generated policy, one vendor syntax example, and two pinned third-party policy snapshots  
+**Audit scope:** source provenance, parser compatibility, host-side findings, graph analysis, and static remediation invariants  
+**QNX compiler status:** the vendor documentation fixture has a dedicated `secpolcompile` step in the next canonical QEMU workflow; the two third-party snapshots have not been compiled or booted here
 
 ## Executive summary
 
-This audit records two different inputs and deliberately does not conflate them:
+This audit records four distinct inputs and does not conflate their provenance or validation level:
 
-1. **A QNX-generated policy captured from the project's QNX 8.0 QEMU exercise.** The policy text, raw console capture, and generator `unused` and `errors` outputs are committed under `evidence/secpolgenerate/`. This is actual `secpolgenerate` output from the demonstrated QNX environment, not a hand-authored synthetic policy. It is not an independently obtained customer or production-system policy.
-2. **A vendor-published QNX SDP 8.0 Utilities Reference example.** This is a documentation fixture used to check grammar compatibility. It is not a deployed policy and must not be described as one.
+1. **QNX-generated runtime policy:** output from this project's QNX 8.0 QEMU exercise, not an unrelated customer deployment.
+2. **Vendor documentation syntax fixture:** a limited transcription of a QNX SDP 8.0 Utilities Reference example, not a deployed policy.
+3. **Prudence Rover policy:** a public hackathon-project snapshot pinned to an immutable upstream commit; not a production deployment.
+4. **Ephemeral V2V J24 policy:** a public draft/candidate snapshot pinned to an immutable upstream commit; not certified.
 
-The runtime-generated policy contains relationships involving `settypeid`, `derive_type`, `channel_connect`, and resource-manager attachments. The parser already checks this committed policy in CI. The documentation example exposes a separate parser limitation: the parser fails closed on the documented postfix modifier sequence `unlock noinherit` following `fork`. The example also contains `-mem_phys`, but the parser stops earlier, so that later token is not reached by the regression test.
+The two third-party snapshots are now exercised through parser, graph analysis, checks, and static remediation in CI. The Prudence snapshot has two one-hop escalation paths that the remediation engine removes while preserving all 13 review edges. The J24 snapshot has no escalation paths before or after remediation; the engine leaves it unchanged and preserves all 12 review edges. These are host-side static results only, not QNX compiler or runtime evidence.
+
 
 ## Audit A — QNX-generated runtime policy
 
@@ -120,6 +123,49 @@ The example also contains `-mem_phys`. The parser now records this as a statemen
 **Severity:** resolved parser-compatibility gap. This is not a vulnerability finding and does not establish runtime enforcement.
 
 **Remaining validation:** the QNX workflow now compiles this exact documentation fixture with `secpolcompile`; that compiler result remains pending the next manually dispatched canonical QNX run.
+
+
+## Audit C — pinned third-party QNX policy snapshots
+
+Both snapshots are public upstream artifacts pinned to immutable commit URLs. Their repository context is recorded in [the external corpus provenance note](EXTERNAL_QNX_POLICY_CORPUS.md). Neither is represented as a production/customer policy, and upstream runtime claims have not been independently reproduced by this project.
+
+### C1 — Prudence Rover
+
+| Measure | Before remediation | After static remediation |
+|---|---:|---:|
+| Declared types | 6 | 6 |
+| Findings | 10 | 8 |
+| Escalation edges | 10 | 6 |
+| Review edges | 13 | 13 |
+| Escalation paths | 2 | 0 |
+
+The analyzer reports two CRITICAL one-hop paths from `prudence_supervisor_t`: to `prudence_motor_t` and `prudence_rover_io_t`, each associated with a `pathspace` privilege path. The minimum-cut remediation removes the two corresponding `derive_type` relationships and removes those targets from the supervisor's `settypeid` list (two cut edges; total cut weight 50). Re-analysis finds zero escalation paths and preserves all 13 review edges.
+
+The remediation is not a complete policy cleanup: eight findings remain, comprising seven dangling `channel_connect` target references and one child-ability inheritance finding on `prudence_supervisor_t` (`prot_exec`). The report does not establish whether those names are intentional aliases, omitted types, or deployment-specific context.
+
+### C2 — Ephemeral V2V J24
+
+| Measure | Before remediation | After static remediation |
+|---|---:|---:|
+| Declared types | 8 | 8 |
+| Findings | 1 | 1 |
+| Escalation edges | 7 | 7 |
+| Review edges | 12 | 12 |
+| Escalation paths | 0 | 0 |
+
+The analyzer finds no escalation path in this snapshot. It reports one HIGH child-ability inheritance finding on `j23b_test_t`, involving `prot_exec` and `setuid:1310-1316`. The remediation engine correctly leaves this already-zero-path policy unchanged: zero cut edges, zero cut weight, and all 12 review edges preserved. Do not describe this as a remediation that fixed an escalation chain.
+
+### Reproducible outputs and limits
+
+Run the audit from the repository root:
+
+```bash
+python scripts/audit_external_qnx_policies.py --output-dir /tmp/external-policy-audits
+```
+
+The command writes one JSON report and one `.remediated.secpol` output per snapshot, plus a combined `index.json`. Each report records the pinned source SHA-256 and the remediated policy SHA-256. CI re-parses each remediated output, re-runs checks and graph analysis, and fails unless there are zero escalation paths and the original review-edge set is preserved.
+
+**Validation boundary:** parser acceptance, static findings, graph analysis, and remediation invariants are host-side results. The two third-party snapshots have not been run through QNX `secpolcompile`, `mkifs`, or a QNX boot in this project. The remediation outputs are proposals for review, not certified replacements or proof of runtime enforcement.
 
 
 ## Validation record
