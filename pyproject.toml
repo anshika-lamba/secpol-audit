@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "secpol-audit"
-version = "1.0.1"
+version = "1.0.2"
 description = "Deterministic, fail-closed static and runtime security-policy auditor for QNX Neutrino 8.0"
 readme = "README_PYPI.md"
 license = "MIT"

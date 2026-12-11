@@ -18,7 +18,7 @@ secpol-audit --help
 
 ## Quick Start
 
-The `analyze`, `blast`, `fix`, and `equiv` commands work standalone on local `.secpol` files; `secpol-audit demo` verifies the committed Run 48 QNX 8.0 evidence archive and requires a repository checkout (or `--root PATH`).
+The `analyze`, `blast`, `fix`, and `equiv` commands work standalone on local `.secpol` files. `secpol-audit demo` replays the packaged historical Run 48 QNX 8.0 evidence archive and requires a repository checkout (or `--root PATH`). If the current remediation output differs from the historical booted policy, the demo reports `NOT YET BOOTED` rather than treating old runtime evidence as proof of the new output.
 
 
 Point the CLI at a QNX `.secpol` file that you already have:
