@@ -2,7 +2,7 @@
 
 **Status:** provenance-attributed audits of one QNX-generated policy, one vendor syntax example, and two pinned third-party policy snapshots  
 **Audit scope:** source provenance, parser compatibility, host-side findings, graph analysis, and static remediation invariants  
-**QNX compiler status:** the vendor documentation fixture has a dedicated `secpolcompile` step in the next canonical QEMU workflow; the two third-party snapshots have not been compiled or booted here
+**QNX compiler status:** the vendor documentation fixture compiled successfully with QNX SDP 8.0 `secpolcompile` in Run 54; the two third-party snapshots have not been compiled or booted here
 
 ## Executive summary
 
@@ -113,7 +113,7 @@ The parser accepts the full QNX-published SDP 8.0 Utilities Reference example.
 
 The host regression test checks the five abilities in the `iosock_t` rule and asserts that all retain `nonroot`, then checks postfix modifiers and negative-exclusion semantics.
 
-**Boundary:** this establishes parser behavior only. It does not establish QNX compiler acceptance, image construction, runtime enforcement, or production suitability. The exact vendor example is included in the live QNX workflow's `secpolcompile` step; compiler acceptance remains pending that workflow run.
+**Boundary:** parser acceptance alone does not establish image construction, runtime enforcement, or production suitability. The exact vendor example also compiled successfully with QNX SDP 8.0 `secpolcompile` in Run 54. This is compiler acceptance only; the fixture was not booted and no runtime-enforcement claim is made.
 
 ## Validation record
 
@@ -125,7 +125,7 @@ The host regression test checks the five abilities in the `iosock_t` rule and as
 | Source attribution | PASS | Official QNX SDP 8.0 Utilities Reference page and named section |
 | Fixture hash | RECORDED | SHA-256 above, computed over the committed 842-byte fixture |
 | Parser behavior | HOST CI PASS — main CI `48700070077` | The fixture parses; all five `iosock_t` abilities retain sticky `nonroot`; `fork` retains postfix `unlock` + `noinherit`; `-mem_phys` remains a statement-local exclusion |
-| `secpolcompile` for the documentation fixture | QNX COMPILER PASS — [Run `48699358432`](https://github.com/anshika-lamba/secpol-audit/actions/runs/48699358432) | The exact vendor Utilities Reference fixture compiled successfully with QNX SDP 8.0 `secpolcompile`. This is compiler acceptance, not a boot or runtime-enforcement claim. |
+| `secpolcompile` for the documentation fixture | QNX COMPILER PASS — [Run `48700070161`](https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161) | The exact vendor Utilities Reference fixture compiled successfully with QNX SDP 8.0 `secpolcompile`. This is compiler acceptance, not a boot or runtime-enforcement claim. |
 | `mkifs` | NOT RUN | No image build was performed |
 | QNX runtime | NOT RUN | No target or QEMU boot of this documentation fixture was performed |
 | Pinned external snapshot parser/graph audit | HOST CI PASS | Prudence Rover: 6 types, 10 findings, 2 paths; J24: 8 types, 1 finding, 0 paths |
