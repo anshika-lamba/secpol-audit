@@ -282,7 +282,7 @@ def analyze_paths(
                 if concrete_src not in policy.types:
                     continue
                 for spec in rule.abilities:
-                    if spec.denied:
+                    if spec.excluded:
                         continue
                     if spec.name == "settypeid":
                         if not spec.args:
