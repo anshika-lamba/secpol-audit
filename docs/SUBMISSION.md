@@ -83,7 +83,7 @@ ivi_ui_t  --settypeid-->  diag_helper_t  --settypeid-->  can_hal_t
 
 In the vulnerable M3 QNX 8.0 QEMU run, the committed lineage records report both spawns as successful. The second process reaches `can_hal_t` and the log records `HOP2_RESULT=GRANTED` for `can_ctrl`.
 
-Two distinct hardened captures matter here. The M0 sentry-clean capture denies the first transition with `EPERM`; separately, Run 54's engine-generated remediation boots and allows the first hop but denies the second hop with `EPERM` from the child process. Do not conflate the M0 sentry capture with the engine-generated fixed-policy validation. The dashboard lets a reviewer inspect each evidence source rather than relying on a single success/failure badge.
+Two distinct hardened captures matter here. The M0 sentry-clean capture denies the first transition with `EPERM`; separately, Run 56's engine-generated remediation validation boots and allows the first hop but denies the second hop with `EPERM` from the child process. Do not conflate the M0 sentry capture with the engine-generated fixed-policy validation. The dashboard lets a reviewer inspect each evidence source rather than relying on a single success/failure badge.
 
 ## Measured capture results
 
