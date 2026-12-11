@@ -12,6 +12,12 @@ on:
       - "secpol_audit/checks.py"
       - "secpol_audit/ir.py"
       - "tests/fixtures/external/qnx8_secpol_utility_example.secpol"
+      - "tests/fixtures/external/prudence_rover_qnx8_merged_policy.secpol"
+      - "qnx_demo/prudence_policy_probe.c"
+      - "qnx_demo/build_prudence_policy.ifs.in"
+      - "qnx_demo/Makefile"
+      - "harness/verify_prudence_policy_runtime.py"
+      - "Makefile"
 
 permissions:
   contents: read
@@ -156,6 +162,17 @@ jobs:
           make qemu-m3-engine-fixed
           test -s evidence/qemu_logs/M3_engine_fixed.log
           sha256sum qnx_demo/build/M3_engine_fixed.secpol qnx_demo/build/M3_engine_fixed.secpol.bin
+
+      - name: Boot pinned third-party PRUDENCE merged policy and verify declared type boundaries
+        shell: bash
+        run: |
+          source /tmp/qnx800/qnxsdp-env.sh
+          make qemu-prudence-policy
+          sha256sum \
+            tests/fixtures/external/prudence_rover_qnx8_merged_policy.secpol \
+            qnx_demo/build/prudence_rover_merged.secpol.bin \
+            qnx_demo/build/prudence_policy_runtime.ifs \
+            evidence/qemu_logs/PRUDENCE_policy_runtime.log
 
       - name: Boot the actual codelab resource manager; verify allow, client open, and policy deny
         shell: bash
