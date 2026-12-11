@@ -5,7 +5,7 @@ SENTRY_MUTANTS := M0_sentry_clean M3_sentry_escalate
 BLAST_MUTANTS := M0_blast_clean M3_blast_escalate
 ADAS_BLAST_MUTANTS := ADAS_12svc_blast ADAS_12svc_fixed_blast
 
-.PHONY: test dashboard demo-report verify-evidence verify-run46-checksums verify-offline verify-fixtures qemu-mutants qemu-m3-fixed qemu-m3-engine-fixed qemu-codelab-resmgr bench sentry-binaries sentry-images qemu-sentry blast-binaries blast-images qemu-blast adas-blast-images qemu-adas-blast secpolgen-image qemu-secpolgen clean
+.PHONY: test dashboard demo-report qemu-prudence-policy verify-evidence verify-run46-checksums verify-offline verify-fixtures qemu-mutants qemu-m3-fixed qemu-m3-engine-fixed qemu-codelab-resmgr bench sentry-binaries sentry-images qemu-sentry blast-binaries blast-images qemu-blast adas-blast-images qemu-adas-blast secpolgen-image qemu-secpolgen clean
 
 test:
 	$(PYTEST) -v
@@ -114,3 +114,10 @@ qemu-secpolgen:
 clean:
 	$(MAKE) -C qnx_demo clean
 	rm -rf /tmp/secpol-audit-demo
+
+# Runtime-audit the immutable merged policy snapshot from the public PRUDENCE project.
+qemu-prudence-policy:
+	$(MAKE) -C qnx_demo prudence-policy-image
+	@mkdir -p evidence/qemu_logs
+	bash harness/run_qemu.sh --require-post-marker "PRUDENCE_POLICY_RUNTIME_AUDIT_DONE" qnx_demo/build/prudence_policy_runtime.ifs evidence/qemu_logs/PRUDENCE_policy_runtime.log 60
+	$(PYTHON) harness/verify_prudence_policy_runtime.py evidence/qemu_logs/PRUDENCE_policy_runtime.log
