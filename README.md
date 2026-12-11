@@ -90,7 +90,7 @@ A missing event is not proof of denial. A complete capture means its declared ev
 
 ## What is actually validated
 
-The canonical committed QNX capture is [Run 54](https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161), captured from source commit `99f64f6`. Its oracle exercise covered 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or `mkifs` execution errors. These are compiler/oracle cases, **not 59 production policies**. Run 54 also booted the engine-generated fixed policy: direct access was denied, the first transition succeeded, and the second transition was denied with `EPERM` from the first-hop child process.
+The canonical committed QNX capture is [Run 54](https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161), captured from source commit `99f64f6` by a path-filtered push to `main` (the workflow also supports manual dispatch). Its oracle exercise covered 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or `mkifs` execution errors. These are compiler/oracle cases, **not 59 production policies**. Run 54 also booted the engine-generated fixed policy: direct access was denied, the first transition succeeded, and the second transition was denied with `EPERM` from the first-hop child process.
 
 Run 54 also exercised the engine-generated remediation candidate, resource-manager behaviour, independent blast probes and sentry lineage. Read the [evidence notes](docs/SUBMISSION.md) for the exact boundaries and provenance.
 
