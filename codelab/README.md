@@ -33,6 +33,10 @@ command -v qcc secpolcompile mkifs qemu-system-x86_64
 
 Do not proceed to a live step if a required tool is missing. Complete the offline route first if you only want to inspect the committed evidence.
 
+## CLaaT source
+
+A QNX Codelabs/CLaaT-compatible draft is maintained in [`secpol-audit-qnx8.md`](secpol-audit-qnx8.md). It uses the QNX repository metadata fields and per-step `Duration:` headers. It is marked `draft` until a non-author learner test and upstream review are complete.
+
 ## Learner journey
 
 1. **Preflight** — establish whether you are running host replay or live QNX/QEMU.
