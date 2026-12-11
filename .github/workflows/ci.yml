@@ -92,10 +92,15 @@ jobs:
           python - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
-          from urllib.parse import urlsplit
+          from urllib.error import HTTPError, URLError
+          from urllib.parse import urlsplit, urlunsplit
+          from urllib.request import Request, urlopen
           import posixpath
 
           root = Path("docs").resolve()
+          first_party_hosts = {"anshika-lamba.github.io"}
+          first_party_repo_prefix = "/anshika-lamba/secpol-audit"
+          checked_remote = set()
 
           class Links(HTMLParser):
               def __init__(self):
@@ -104,13 +109,43 @@ jobs:
               def handle_starttag(self, tag, attrs):
                   self.hrefs.extend(value for key, value in attrs if key == "href" and value)
 
+          def check_first_party_url(url):
+              request = Request(url, headers={"User-Agent": "secpol-audit-ci-link-check"}, method="HEAD")
+              try:
+                  with urlopen(request, timeout=15) as response:
+                      if not 200 <= response.status < 400:
+                          raise RuntimeError(f"HTTP {response.status}")
+              except HTTPError as exc:
+                  if exc.code not in (405, 501):
+                      raise
+                  request = Request(url, headers={"User-Agent": "secpol-audit-ci-link-check"}, method="GET")
+                  with urlopen(request, timeout=15) as response:
+                      response.read(1)
+                      if not 200 <= response.status < 400:
+                          raise RuntimeError(f"HTTP {response.status}")
+
           failures = []
           for html_path in sorted(Path("docs").rglob("*.html")):
               parser = Links()
               parser.feed(html_path.read_text(encoding="utf-8"))
               for href in parser.hrefs:
                   parsed = urlsplit(href)
-                  if parsed.scheme or parsed.netloc or href.startswith("#"):
+                  if href.startswith("#"):
+                      continue
+                  if parsed.scheme in ("http", "https") and parsed.hostname:
+                      own_repo = parsed.hostname == "github.com" and (
+                          parsed.path == first_party_repo_prefix or parsed.path.startswith(first_party_repo_prefix + "/")
+                      )
+                      if parsed.hostname in first_party_hosts or own_repo:
+                          normalized = urlunsplit((parsed.scheme, parsed.netloc, parsed.path, parsed.query, ""))
+                          if normalized not in checked_remote:
+                              checked_remote.add(normalized)
+                              try:
+                                  check_first_party_url(normalized)
+                              except (HTTPError, URLError, TimeoutError, RuntimeError) as exc:
+                                  failures.append(f"{html_path}: first-party URL failed ({exc}): {normalized}")
+                      continue
+                  if parsed.netloc:
                       continue
                   target = posixpath.normpath(posixpath.join(html_path.parent.as_posix(), parsed.path))
                   if target == ".." or target.startswith("../") or not (Path(target).resolve() == root or root in Path(target).resolve().parents):
@@ -125,7 +160,7 @@ jobs:
                       failures.append(f"{html_path}: missing local target: {href} -> {target_path}")
           if failures:
               raise SystemExit("\\n".join(failures))
-          print("Published HTML links stay within docs/ and local targets resolve")
+          print(f"Published HTML links: local targets resolve; checked {len(checked_remote)} first-party absolute URLs")
           PY
 
       - name: Syntax-check landing page JavaScript
