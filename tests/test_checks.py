@@ -119,8 +119,10 @@ def test_adas_12svc_vulnerable_vs_fixed_examples() -> None:
         "UNTYPED_IFS_SERVICE",
         "UNDEFINED_IFS_TYPE",
     }.issubset(vuln_rules)
-    assert len(vuln_paths.escalation_paths) == 1
-    assert vuln_paths.escalation_paths[0].chain_str() == "ivi_ui_t -> diag_helper_t -> can_hal_t"
+    assert [path.chain_str() for path in vuln_paths.escalation_paths] == [
+        "ivi_ui_t -> diag_helper_t",
+        "ivi_ui_t -> diag_helper_t -> can_hal_t",
+    ]
 
     fixed_pol = parse_secpol_file(REPO_ROOT / "examples/adas_12svc_fixed.secpol")
     fixed_ifs = parse_ifs_file(REPO_ROOT / "examples/adas_12svc_fixed.ifs")
@@ -160,8 +162,10 @@ def test_all_qnx_demo_mutants_static_predictions() -> None:
     assert any(f.rule_id == "UNTYPED_IFS_SERVICE" and f.metadata.get("executable") == "can_server" for f in m2_f)
 
     m3_f, m3_p = run_all_checks(parse_secpol_file(REPO_ROOT / "qnx_demo/mutants/M3_2hop_escalate.secpol"))
-    assert len(m3_p.escalation_paths) == 1
-    assert m3_p.escalation_paths[0].chain_str() == "ivi_ui_t -> diag_helper_t -> can_hal_t"
+    assert [path.chain_str() for path in m3_p.escalation_paths] == [
+        "ivi_ui_t -> diag_helper_t",
+        "ivi_ui_t -> diag_helper_t -> can_hal_t",
+    ]
 
     m3_fixed_f, m3_fixed_p = run_all_checks(parse_secpol_file(REPO_ROOT / "qnx_demo/mutants/M3_fixed.secpol"))
     assert m3_fixed_f == []

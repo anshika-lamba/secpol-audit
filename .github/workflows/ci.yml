@@ -257,8 +257,10 @@ jobs:
           doc = json.load(open("/tmp/real_sentry_m3.sarif.json", encoding="utf-8"))
           assert doc["version"] == "2.1.0"
           results = doc["runs"][0]["results"]
-          assert [r["ruleId"] for r in results] == ["KERNEL_TRACE_ESCALATION_OBSERVED"]
-          assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in results[0]["message"]["text"]
+          assert [r["ruleId"] for r in results] == ["KERNEL_TRACE_ESCALATION_OBSERVED"] * 2
+          messages = [r["message"]["text"] for r in results]
+          assert any("ivi_ui_t -> diag_helper_t" in message and "can_hal_t" not in message for message in messages)
+          assert any("ivi_ui_t -> diag_helper_t -> can_hal_t" in message for message in messages)
           print("Real QNX 8.0 libsecpolev verification passed (M0 exit 0, M3 exit 1)")
           PY
 
@@ -274,7 +276,7 @@ jobs:
           import json
           res = json.load(open("/tmp/adas_fix.json", encoding="utf-8"))
           assert res["verified_zero_escalation"] is True
-          assert res["before_escalation_chains"] == 1
+          assert res["before_escalation_chains"] == 2
           assert res["after_escalation_chains"] == 0
           print("secpol-audit fix smoke-test passed (0 escalation chains verified)")
           PY

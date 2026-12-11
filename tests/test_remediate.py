@@ -74,7 +74,7 @@ def test_remediate_adas_12svc_cuts_min_edge_and_preserves_review_edges() -> None
 
     res = remediate_policy_text(orig_text, str(src_path))
     assert not res.already_clean
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
     assert [(c.source, c.target) for c in res.cut_edges] == [("diag_helper_t", "can_hal_t")]
     assert res.total_cut_weight == 10
@@ -98,7 +98,7 @@ def test_remediate_m3_2hop_escalate_achieves_zero_chains() -> None:
     orig_text = src_path.read_text(encoding="utf-8")
 
     res = remediate_policy_text(orig_text, str(src_path))
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
     assert [(c.source, c.target) for c in res.cut_edges] == [("diag_helper_t", "can_hal_t")]
     assert "allow ivi_ui_t diag_helper_t : channel connect;" in res.fixed_text
@@ -243,7 +243,7 @@ allow helper_a self:ability { nonroot settypeid:safe_t };
 allow bad_helper_t self:ability { nonroot settypeid:sink_t };
 """
     res = remediate_policy_text(policy_text, "attr_split.secpol")
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
     assert "settypeid:safe_t" in res.fixed_text
     assert "settypeid:sink_t" not in res.fixed_text
@@ -261,7 +261,7 @@ allow already_priv_t self:ability { nonroot mem_phys:0x1000-0x2000 };
 allow grp_a self:ability { nonroot settypeid:sink_t };
 """
     res = remediate_policy_text(policy_text, "attr_member.secpol")
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
     # low_t loses settypeid:sink_t while already_priv_t (same privilege) keeps its rule
     after_pol = parse_secpol_text(res.fixed_text, "attr_member.secpol")
@@ -301,7 +301,7 @@ def test_cli_fix_out_patch_json_and_error_exit_codes(tmp_path: Path, capsys) -> 
     payload = json.loads(capsys.readouterr().out)
     assert rc == 0
     assert payload["verified_zero_escalation"] is True
-    assert payload["before_escalation_chains"] == 1
+    assert payload["before_escalation_chains"] == 2
     assert payload["after_escalation_chains"] == 0
     assert fixed_out.is_file()
     assert analyze_paths(parse_secpol_text(fixed_out.read_text(encoding="utf-8"), str(fixed_out))).escalation_paths == []
@@ -374,7 +374,7 @@ def test_remediate_idempotent_on_second_pass() -> None:
 def test_remediate_m3_sentry_escalate_preserves_custom_sentry_class() -> None:
     src_path = REPO_ROOT / "qnx_demo/mutants/M3_sentry_escalate.secpol"
     res = remediate_policy_text(src_path.read_text(encoding="utf-8"), str(src_path))
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
     assert "class sentry { read_events };" in res.fixed_text
     assert "allow audit_reader_t secpol_sentry_t : sentry read_events;" in res.fixed_text
@@ -412,7 +412,7 @@ allow sink_t self:ability { nonroot mem_phys:0x1000-0x2000 };
 allow bad_t self:ability { nonroot settypeid:sink_t };
 """
     res = remediate_policy_text(policy_text, "shared_gain_priv.secpol")
-    assert res.before_chains == 1
+    assert res.before_chains == 2
     assert res.after_chains == 0
 
     after_policy = parse_secpol_text(res.fixed_text, "shared_gain_priv.secpol")
@@ -485,3 +485,29 @@ def test_cli_fix_compile_pass_allows_verified_candidate_output(
     assert payload["compile_verification"]["status"] == "pass"
     assert destination.read_text(encoding="utf-8") == seen["candidate"]
     assert "settypeid:can_hal_t" not in seen["candidate"]
+
+
+def test_ability_formatter_preserves_qnx_negative_exclusion() -> None:
+    ir = parse_secpol_text(
+        "type root_t; allow root_t self:ability { default_priv -mem_phys };",
+        "negative-ability.secpol",
+    )
+    excluded = next(spec for spec in ir.ability_rules[0].abilities if spec.excluded)
+    assert remediate_module._format_ability_spec(excluded) == "-mem_phys"
+
+
+def test_ability_rule_renderer_preserves_sticky_nonroot_boundary() -> None:
+    ir = parse_secpol_text(
+        "type svc_t; allow svc_t self:ability { io nonroot mem_phys:0 pathspace };",
+        "sticky-nonroot.secpol",
+    )
+    rendered = remediate_module._render_ability_rule(
+        ["svc_t"], list(ir.ability_rules[0].abilities)
+    )
+    reparsed = parse_secpol_text(
+        f"type svc_t; {rendered}", "rendered-sticky-nonroot.secpol"
+    )
+    specs = {spec.name: spec for spec in reparsed.ability_rules[0].abilities}
+    assert "nonroot" not in specs["io"].modifiers
+    assert "nonroot" in specs["mem_phys"].modifiers
+    assert "nonroot" in specs["pathspace"].modifiers

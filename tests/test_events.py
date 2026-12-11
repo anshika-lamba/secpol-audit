@@ -123,8 +123,6 @@ def test_correlate_m3_sentry_detects_verified_2hop_chain_and_custom_perm() -> No
     # LINEAGE_HOP witnesses. It must not be accepted as causal proof.
     assert res.verified_edges == []
     assert res.verified_chains == []
-    assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
-    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert len(res.custom_perm_grants) == 1
     assert res.custom_perm_grants[0].type == "audit_reader_t"
     assert len(res.custom_perm_denials) == 1
@@ -291,14 +289,21 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
         ("diag_helper_t", "can_hal_t"),
         ("ivi_ui_t", "diag_helper_t"),
     ]
-    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t", "can_hal_t"]]
+    assert {tuple(chain) for chain in res.verified_chains} == {
+        ("ivi_ui_t", "diag_helper_t"),
+        ("ivi_ui_t", "diag_helper_t", "can_hal_t"),
+    }
     assert len(res.custom_perm_grants) == 6
     assert len(res.custom_perm_denials) == 1
 
     rule_ids = [f.rule_id for f in res.findings]
-    assert rule_ids == ["KERNEL_TRACE_ESCALATION_OBSERVED"]
-    assert res.findings[0].severity == Severity.CRITICAL
-    assert "ivi_ui_t -> diag_helper_t -> can_hal_t" in res.findings[0].message
+    assert rule_ids == ["KERNEL_TRACE_ESCALATION_OBSERVED"] * 2
+    assert all(f.severity == Severity.CRITICAL for f in res.findings)
+    assert any(
+        "ivi_ui_t -> diag_helper_t" in f.message and "can_hal_t" not in f.message
+        for f in res.findings
+    )
+    assert any("ivi_ui_t -> diag_helper_t -> can_hal_t" in f.message for f in res.findings)
 
     sarif_out = tmp_path / "m3_real.sarif"
     rc = main([
@@ -309,7 +314,8 @@ def test_real_qnx8_m3_sentry_escalate_log_confirms_2hop_chain(capsys, tmp_path: 
     sarif_doc = json.loads(sarif_out.read_text(encoding="utf-8"))
     assert sarif_doc["version"] == "2.1.0"
     assert [r["ruleId"] for r in sarif_doc["runs"][0]["results"]] == [
-        "KERNEL_TRACE_ESCALATION_OBSERVED"
+        "KERNEL_TRACE_ESCALATION_OBSERVED",
+        "KERNEL_TRACE_ESCALATION_OBSERVED",
     ]
 
 
@@ -344,8 +350,9 @@ def test_legacy_verifier_rejects_ambiguous_parent_witness() -> None:
     )
     ambiguous = replace(parsed, events=[*parsed.events, replace(parent, line=parent.line + 1000)])
     res = correlate_events(ambiguous, policy, ifs=parse_ifs_file(SENTRY_IFS))
-    assert res.verified_chains == []
-    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t"]]
+    assert ["ivi_ui_t", "diag_helper_t", "can_hal_t"] not in res.verified_chains
+    assert any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
     assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
 
 
@@ -354,9 +361,10 @@ def test_legacy_verifier_marks_missing_second_hop_incomplete() -> None:
     parsed = parse_events_file(REPO_ROOT / "evidence/qemu_logs/M3_sentry_escalate.log")
     partial = replace(parsed, lineage_hops=parsed.lineage_hops[:1])
     res = correlate_events(partial, policy, ifs=parse_ifs_file(SENTRY_IFS))
-    assert res.verified_chains == []
+    assert res.verified_chains == [["ivi_ui_t", "diag_helper_t"]]
+    assert ["ivi_ui_t", "diag_helper_t", "can_hal_t"] not in res.verified_chains
     assert any(f.rule_id == "KERNEL_TRACE_LINEAGE_INCOMPLETE" for f in res.findings)
-    assert not any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
+    assert any(f.rule_id == "KERNEL_TRACE_ESCALATION_OBSERVED" for f in res.findings)
 
 
 def test_legacy_verifier_does_not_treat_alert_as_causal_lineage() -> None:

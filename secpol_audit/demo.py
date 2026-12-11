@@ -164,8 +164,16 @@ def step_path(root: Path) -> Step:
     s.add("Established: a transitive path exists in the policy graph (static).")
     s.add("Not established: that a process traversed it (that is the QEMU evidence in step 5).")
     s.data = {"chains": [p.chain_str() for p in res.escalation_paths]}
-    if len(res.escalation_paths) != 1:
-        s.fail(f"expected exactly one chain, found {len(res.escalation_paths)}")
+    expected_paths = {
+        ("ivi_ui_t", "diag_helper_t"),
+        ("ivi_ui_t", "diag_helper_t", "can_hal_t"),
+    }
+    actual_paths = {tuple(path.nodes) for path in res.escalation_paths}
+    if actual_paths != expected_paths:
+        s.fail(
+            "expected the documented one-hop helper reach and two-hop CAN-HAL path; "
+            f"found {[path.chain_str() for path in res.escalation_paths]}"
+        )
     return s
 
 

@@ -1220,8 +1220,8 @@ def render_svg_preview(
 
     # Top-right escalation banner pill
     if path_result.escalation_paths:
-        hero = path_result.escalation_paths[0].chain_str()
-        ep0 = path_result.escalation_paths[0]
+        ep0 = max(path_result.escalation_paths, key=lambda path: path.hops)
+        hero = ep0.chain_str()
         ep0_pairs = [(ep0.nodes[i], ep0.nodes[i + 1]) for i in range(len(ep0.nodes) - 1)]
         ep0_verified = bool(ep0_pairs) and all(p in verified_set for p in ep0_pairs)
         pill_prefix = "KERNEL TRACE VERIFIED · " if ep0_verified else f"CRITICAL {ep0.hops}-HOP: "
