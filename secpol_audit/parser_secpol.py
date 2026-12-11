@@ -810,8 +810,14 @@ class SecpolParser:
                             f"Ability modifier '{cur.value}' cannot take a ':' parameter",
                             cur,
                         )
-                    if abilities:
-                        previous = abilities[-1]
+                    next_token = self.peek(1)
+                    previous = abilities[-1] if abilities else None
+                    same_line_prefix = (
+                        next_token.kind == "WORD"
+                        and next_token.line == cur.line
+                        and (previous is None or cur.line != previous.span.end_line)
+                    )
+                    if previous is not None and not same_line_prefix:
                         if cur.value in previous.modifiers:
                             raise self.error(
                                 "PARSE_ERROR",
