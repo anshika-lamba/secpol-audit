@@ -17,7 +17,7 @@ The command runs the six-step, fail-closed walkthrough against bundled, hash-che
 
 1. [Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html): inspect the modeled reachability path and evidence labels.
 2. [Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html): inspect findings, captures and remediation.
-3. [Run 54 artifact index](../evidence/run_54/README.md): trace the UI claims to committed evidence and workflow artifacts.
+3. [Run 54 artifact index](../evidence/run_54/ARTIFACT_INDEX.json): trace the UI claims to committed evidence and workflow artifacts.
 4. [Codelab](https://anshika-lamba.github.io/secpol-audit/codelab/): follow the guided QNX resource-manager exercise.
 
 ## One finding through the system
