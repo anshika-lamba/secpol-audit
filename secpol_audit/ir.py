@@ -132,6 +132,7 @@ class AbilitySpec:
     modifiers: tuple[str, ...]
     span: SourceSpan
     raw: str
+    denied: bool = False
 
     @property
     def has_unlock(self) -> bool:
@@ -139,7 +140,8 @@ class AbilitySpec:
 
     def canonical(self) -> str:
         mod_prefix = " ".join(self.modifiers)
-        base = f"{self.name}:{','.join(self.args)}" if self.args else self.name
+        name = f"-{self.name}" if self.denied else self.name
+        base = f"{name}:{','.join(self.args)}" if self.args else name
         return f"{mod_prefix} {base}".strip()
 
 
