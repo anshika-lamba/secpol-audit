@@ -91,6 +91,15 @@ jobs:
         with:
           subject-path: evidence/oracle/qnx8_oracle_receipt.json
 
+      - name: Verify GitHub-signed oracle receipt attestation
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh attestation verify evidence/oracle/qnx8_oracle_receipt.json \
+            --repo "$GITHUB_REPOSITORY" \
+            --source-digest "$GITHUB_SHA"
+
       - name: Upload live QNX 8.0 oracle receipt
         if: always()
         uses: actions/upload-artifact@v4
