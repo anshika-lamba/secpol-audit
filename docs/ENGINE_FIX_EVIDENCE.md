@@ -1,10 +1,10 @@
 # Remediation-engine QNX evidence
 
-## Latest target capture: Run 52
+## Engine-generated remediation: canonical artifacts and latest validation
 
-The latest canonical QNX 8.0 capture is [Run 52](https://github.com/anshika-lamba/secpol-audit/actions/runs/48310648225), captured from source commit [a15c341](https://github.com/anshika-lamba/secpol-audit/commit/a15c341e74ffb9a783e099a11dcf7144f3642dbf). Run 52 booted the remediation engine's own `M3_engine_fixed` output and recorded the first transition allowed followed by the second transition denied with `EPERM`. Its artifact inventory and provenance are in the [Run 52 evidence index](../evidence/run_52/ARTIFACT_INDEX.json).
+The engine-generated fixed-policy evidence is preserved in the committed [Run 54 artifact index](../evidence/run_54/ARTIFACT_INDEX.json), captured from source commit [99f64f6](https://github.com/anshika-lamba/secpol-audit/commit/99f64f69874c69d0a936ece4524960cbefcbea3b). The later [Run 56 QNX 8.0 workflow](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522), on merge commit [e7ed7fb](https://github.com/anshika-lamba/secpol-audit/commit/e7ed7fbf22bb46edfe1d2142741d94d5d50dd759), independently reran the engine-generated remediation validation successfully. Run 56 artifacts are downloadable from Actions but are not committed as `evidence/run_56`; Run 54 remains the latest committed canonical evidence index.
 
-The detailed hash-level verification below is retained as a **historical Run 48 record**. Its policy/image/log digests and attestation IDs belong only to Run 48; they are not reused as Run 52 provenance. Run 52's own subjects and attestations are recorded separately in its index. Run 52 also predates PRs #142–#146, so it does not attest to those later static-analysis/reporting changes.
+The detailed hash-level verification below is retained as a **historical Run 48 record**. Its policy/image/log digests and attestation IDs belong only to Run 48; they are not reused as Run 54 or Run 56 provenance. Run 54's committed subjects and artifact hashes are recorded in its index. Run 56's latest workflow validation is linked above; its downloadable artifacts and attestation belong to that workflow run.
 
 ## Historical engine-fix verification: Run 48
 
