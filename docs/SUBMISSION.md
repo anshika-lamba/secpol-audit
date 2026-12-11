@@ -8,7 +8,7 @@ A deterministic QNX Neutrino 8.0 security-policy auditor that traces transitive 
 
 ## Latest canonical QNX evidence: Run 54
 
-The latest canonical target capture is [Run 54](https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161), captured on December 11, 2026 from source commit [99f64f6](https://github.com/anshika-lamba/secpol-audit/commit/99f64f69874c69d0a936ece4524960cbefcbea3b). The root [evidence manifest](../evidence/MANIFEST.json) points to the [Run 54 artifact index](../evidence/run_54/ARTIFACT_INDEX.json).
+The latest canonical target capture is [Run 54](https://github.com/anshika-lamba/secpol-audit/actions/runs/48700070161), captured on December 11, 2026 from source commit [99f64f6](https://github.com/anshika-lamba/secpol-audit/commit/99f64f69874c69d0a936ece4524960cbefcbea3b). The root [evidence manifest](../evidence/MANIFEST.json) points to the [Run 54 artifact index](../evidence/run_54/ARTIFACT_INDEX.json). GitHub Actions records Run 54 as a `push` event on `main`, matching the workflow's configured path filters; the same workflow also supports manual dispatch.
 
 Run 54 completed the QNX-enabled workflow successfully. Its committed artifact index records:
 - A live QNX 8.0 oracle comparison covering 10 `secpolcompile` cases and 49 `mkifs` cases, with 14 conservative rejections and zero silent disagreements, parser crashes or `mkifs` execution errors.
