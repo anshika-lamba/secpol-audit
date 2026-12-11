@@ -1,7 +1,5 @@
 from pathlib import Path
 
-import pytest
-
 from secpol_audit.parser_secpol import parse_secpol_file
 from secpol_audit.paths import is_privileged_ability
 
