@@ -157,7 +157,7 @@ const STEPS = [
       what: "Route A — HOST / OFFLINE: do not run the QNX environment setup or make target above. The committed historical capture already records the allow → separate client open → deny sequence.",
       cmd: "python3 harness/verify_codelab_resmgr.py evidence/qemu_logs/codelab_resmgr.log",
       expected: "CODELAB_RESMGR: PASS",
-      boundary: "This verifies a HISTORICAL QNX 8.0 QEMU log on your host. It does not start QNX, launch a resource manager, or create a fresh target observation. The optional GCC stub is only a compile smoke test and is not required for Route A."
+      boundary: "This verifies a HISTORICAL QNX 8.0 QEMU log on your host. For Route A, this command prints only CODELAB_RESMGR: PASS; the Expected Output panel below shows the target-side records inside that historical log, not fresh output from your machine. It does not start QNX, launch a resource manager, or create a fresh target observation. The optional GCC stub is only a compile smoke test and is not required for Route A."
     },
     cmd: "source ~/qnx800/qnxsdp-env.sh\nmake qemu-codelab-resmgr",
     expected: "ATTACH=ALLOW path=/dev/codelab_allow ...\nCLIENT_OPEN=ALLOW path=/dev/codelab_allow ...\nATTACH=DENIED path=/dev/codelab_deny ... errno=13 (...)\nCODELAB_RESMGR: PASS",
