@@ -8,13 +8,15 @@
 
 ## Choose your execution route
 
+**Both routes require a local terminal.** “Host / offline” does not mean browser-only or click-through: Route A runs Python commands on your computer, but does not need a QNX SDK, QNX VM, or QEMU.
+
 | Route | What you need | What it proves |
 |---|---|---|
-| **Host / offline** | Python 3.10+ and the project dependencies | Replays committed evidence and runs static analysis. It does not boot QNX. |
-| **Live QNX 8.0 QEMU** | QNX SDP 8.0 tools (`qcc`, `secpolcompile`, `mkifs`) and `qemu-system-x86_64` | Builds and boots the documented QNX images; produces fresh run-specific output. |
-| **Host C stub** | GCC or compatible host compiler | Syntax-checks the non-QNX stub only. It is not a resource-manager runtime test. |
+| **Route A — Host / offline (local terminal)** | Git, Python 3.10+ and the project dependencies | Replays committed evidence, verifies the historical resource-manager capture, and runs static analysis/grading. It does not boot QNX. |
+| **Route B — Live QNX 8.0 QEMU** | QNX SDP 8.0 and a valid license, plus `qcc`, `secpolcompile`, `mkifs` and `qemu-system-x86_64` | Builds and boots the documented QNX images; produces fresh run-specific output. |
+| **Optional host C stub** | GCC or compatible host compiler | Compiles a non-QNX stub only. It is not a resource-manager runtime test and is not needed to complete Route A. |
 
-For a host-only start:
+For Route A, clone the repository and run these commands in your local terminal:
 
 ```bash
 python3 --version
@@ -31,7 +33,7 @@ source ~/qnx800/qnxsdp-env.sh
 command -v qcc secpolcompile mkifs qemu-system-x86_64
 ```
 
-Do not proceed to a live step if a required tool is missing. Complete the offline route first if you only want to inspect the committed evidence.
+Route A is a complete host-side learning route for the static analysis, replay, remediation preview, and challenge. At steps that require a fresh QNX boot, use the clearly labeled historical capture or host-only preview and record the live step as **not run**. Do not treat replay or a host stub as a fresh target observation.
 
 ## CLaaT source
 
@@ -67,26 +69,32 @@ Evidence states used by the analyzer:
 ---
 ## Step 0 — Preflight
 
-Check that QNX SDP 8.0 (`qcc`, `secpolcompile`, `mkifs`) and QEMU `x86_64` are available:
+### Route A — HOST / OFFLINE
+
+Run from the repository root in your local terminal:
+
+```bash
+python3 harness/verify_offline.py
+```
+
+This replays committed QNX 8.0 evidence on your host. It does not launch QNX or collect new target telemetry.
+
+### Route B — LIVE QNX 8.0 QEMU
+
+Only use this route when the QNX SDK and QEMU are installed and configured:
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh
 command -v qcc secpolcompile mkifs qemu-system-x86_64
 ```
 
-You can also run a 5-minute offline replay on committed QNX 8.0 logs:
-
-```bash
-python3 harness/verify_offline.py
-```
-
-> **Note:** Offline replay verifies committed artifacts in `evidence/qemu_logs/` and does **not** replace running QNX 8.0 yourself.
+Do not run the live commands below on Route A. At a live-only step, use its explicit host alternative or inspect the linked historical capture, and mark the fresh target run **not run**.
 
 ---
 
-## Step 1 — Build and Launch the Actual Resource Manager (live QNX 8.0 QEMU)
+## Step 1 — Build and Launch the Actual Resource Manager (Route B: live QNX 8.0 QEMU)
 
-This target is separate from the later `kprobe` harness. It packages and launches `minimal_resmgr` as a long-running service in its own QNX 8.0 x86_64 IFS image:
+This target is separate from the later `kprobe` harness. It packages and launches `minimal_resmgr` as a long-running service in its own QNX 8.0 x86_64 IFS image. Run this command only on Route B:
 
 ```bash
 # Requires QNX SDP 8.0 and qemu-system-x86_64.
@@ -102,11 +110,17 @@ The image pushes `codelab/starter/resmgr_demo.secpol`, then performs three disti
 
 The run is accepted only when `harness/verify_codelab_resmgr.py` sees the exact allow → client-open → deny sequence. The QNX workflow runs the same target and verifier. Inspect `evidence/qemu_logs/codelab_resmgr.log`, the compiled policy, and the IFS hashes after a local run.
 
-For a host without QNX SDP, this command only compiles and runs the non-QNX stub; it is not a substitute for the live target exercise:
+### Route A — HOST / OFFLINE alternative
+
+Do not run `source ~/qnx800/qnxsdp-env.sh` or `make qemu-codelab-resmgr` on the host route. Instead, validate the committed historical resource-manager capture:
 
 ```bash
-gcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/minimal_resmgr && /tmp/minimal_resmgr
+python3 harness/verify_codelab_resmgr.py evidence/qemu_logs/codelab_resmgr.log
 ```
+
+Expected output: `CODELAB_RESMGR: PASS`. Then inspect [`evidence/qemu_logs/codelab_resmgr.log`](../evidence/qemu_logs/codelab_resmgr.log) and identify the allowed attach, separate client open, and denied attach. This is verification of a **historical QNX 8.0 QEMU capture**, not a fresh boot or runtime observation on your machine.
+
+The optional GCC stub can be compiled as a host smoke test, but it is not required for Route A and does not test QNX resource-manager behavior.
 
 ---
 
