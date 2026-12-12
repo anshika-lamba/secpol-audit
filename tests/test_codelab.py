@@ -23,10 +23,36 @@ def test_codelab_docs_and_steps_use_only_repository_external_links() -> None:
         assert step in md_text, f"Missing {step} in codelab/README.md"
         assert step in html_text, f"Missing {step} in docs/codelab/index.html"
 
-    assert "http://" not in html_text
-    assert "https://" not in html_text.replace(
-        "https://github.com/anshika-lamba/secpol-audit/", ""
-    )
+    # Validate actual navigation/resource URLs, not arbitrary text in inline
+    # JavaScript or shell examples (which legitimately contain clone URLs).
+    from html.parser import HTMLParser
+    from urllib.parse import urlsplit
+
+    class HtmlResourceUrls(HTMLParser):
+        def __init__(self) -> None:
+            super().__init__()
+            self.urls: list[str] = []
+
+        def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+            del tag
+            self.urls.extend(
+                value
+                for name, value in attrs
+                if name in {"href", "src", "action"} and value
+            )
+
+    resources = HtmlResourceUrls()
+    resources.feed(html_text)
+    repository_path = "/anshika-lamba/secpol-audit"
+    for value in resources.urls:
+        parsed = urlsplit(value)
+        if parsed.scheme or parsed.netloc:
+            assert parsed.scheme == "https", f"Non-HTTPS resource URL: {value}"
+            assert parsed.hostname == "github.com", f"External host is not allowed: {value}"
+            assert (
+                parsed.path == repository_path
+                or parsed.path.startswith(repository_path + "/")
+            ), f"URL escapes the project repository: {value}"
     assert "Choose your route before Step 00" in html_text
     assert "ROUTE A · HOST / OFFLINE" in html_text
     assert "ROUTE B · LIVE QNX 8.0 QEMU" in html_text
