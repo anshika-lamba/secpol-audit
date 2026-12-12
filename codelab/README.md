@@ -93,6 +93,14 @@ Evidence states used by the analyzer:
 
 **Important:** no event is not proof of denial. Missing, dropped, mismatched, or unobservable events must remain incomplete/unknown—not be upgraded to a denial verdict.
 
+### How to read the three evidence levels
+
+1. **Static prediction:** run `secpol-audit paths qnx_demo/mutants/M3_2hop_escalate.secpol --from ivi_ui_t --max-depth 3`. This reports graph reachability inferred from the policy model. It does not say the path was executed.
+2. **Syscall/probe result:** inspect the `KPROBE_JSON` / lineage records in the QEMU serial log and the `SYSCALL_ONLY_UNOBSERVABLE` classification. A probe result without a matching kernel-event witness remains uncorrelated; do not upgrade it to kernel-confirmed evidence.
+3. **Kernel-correlated result:** run `secpol-audit verify-events qnx_demo/mutants/M3_2hop_escalate.secpol --log evidence/qemu_logs/M3_sentry_escalate.log`. Inspect the matched PID, policy identity and completeness counters. Only a matched event that passes the verifier's correlation rules is `OBSERVED_AND_CORRELATED`.
+
+Use the same policy and corresponding run log when comparing levels. A missing event is not a deny; a syscall return code by itself is not a kernel-event witness; and a static path is a prediction, not proof of execution.
+
 ---
 ## Step 0 — Preflight
 
@@ -323,10 +331,16 @@ The vulnerable starter should return exit code 1; the reference solution should 
 
 The grader reports actionable reasons for rejection. This is a focused exercise rubric, not a general policy-equivalence proof, QNX compiler acceptance test, or live-runtime proof. It does not require byte identity with the reference solution.
 
-### Hands-On Challenge
-1. Run `secpol-audit check codelab/starter/challenge.secpol` to find the indirect escalation chain.
-2. Fix `codelab/starter/challenge.secpol` and re-run `secpol-audit check` until it exits `0`.
-3. Compare your fix against `codelab/starter/challenge_solution.secpol`.
+### Final Hands-On Challenge
+
+This is the final graded exercise—not an optional example. The starter is `codelab/starter/challenge.secpol`; the grader is `codelab/grade_challenge.py`; the reference answer is `codelab/starter/challenge_solution.secpol`.
+
+1. Copy the starter to a new working file, for example `cp codelab/starter/challenge.secpol /tmp/my-repaired.secpol`.
+2. Run `python3 codelab/grade_challenge.py codelab/starter/challenge.secpol` once. It should report `NOT ACCEPTED`; this confirms that you are starting with the intentionally vulnerable exercise.
+3. Inspect the policy and remove the unsafe `web_ui_t -> logger_helper_t -> sensor_hal_t` privilege-transition chain.
+4. Preserve all three types, `sensor_hal_t` attachment to `/dev/sensor_hal`, its declared `nonroot`, `mem_phys` and `pathspace` abilities, and the `web_ui_t -> logger_helper_t` channel-connect rule.
+5. Grade your candidate: `python3 codelab/grade_challenge.py /tmp/my-repaired.secpol`. A successful result exits `0` and prints `CHALLENGE GRADE: ACCEPTED`.
+6. Only after attempting the repair, inspect `codelab/starter/challenge_solution.secpol`. The grader checks the exercise invariants and static paths; it is not a general policy-equivalence proof or QNX compiler/runtime validation.
 
 ---
 
