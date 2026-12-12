@@ -26,12 +26,39 @@ pip install -e ".[dev]"
 python3 harness/verify_offline.py
 ```
 
-For a live QNX start:
+### Installing the optional live-QNX prerequisites (Linux Mint / Ubuntu)
+
+Route A does **not** need any of these packages or a QNX licence. Install these only if you intend to perform a fresh QEMU boot.
+
+1. Install QEMU from the Linux distribution repositories:
+
+```bash
+sudo apt update
+sudo apt install qemu-system-x86
+qemu-system-x86_64 --version
+```
+
+2. Obtain QNX SDP 8.0 through the [official QNX developer portal](https://www.qnx.com/developers/) and QNX Software Center. Sign in, download/install the SDP 8.0 host package supported by your Linux environment, accept the applicable licence terms, and activate the licence required for your use. QNX SDP is proprietary and is **not** installed by pip or apt. Installation and licence access are subject to QNX's current eligibility and terms.
+
+3. Open a new terminal and source the environment script from the directory where you actually installed the SDK. This example assumes the installation is under `~/qnx800`; change the path if yours differs:
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh
-command -v qcc secpolcompile mkifs qemu-system-x86_64
+command -v qcc
+command -v secpolcompile
+command -v mkifs
+command -v qemu-system-x86_64
 ```
+
+If any QNX command is missing, stop here: the SDK environment is not configured. Do not continue to a live target step. Complete Route A instead, or resolve the SDK installation/licence with QNX documentation/support.
+
+For a live QNX start, after all four commands resolve:
+
+```bash
+make qemu-codelab-resmgr
+```
+
+The QEMU package is a host emulator; installing it does not install QNX SDP or provide a QNX licence.
 
 Route A is a complete host-side learning route for the static analysis, replay, remediation preview, and challenge. At steps that require a fresh QNX boot, use the clearly labeled historical capture or host-only preview and record the live step as **not run**. Do not treat replay or a host stub as a fresh target observation.
 
@@ -65,6 +92,14 @@ Evidence states used by the analyzer:
 - `OBSERVED_AND_CORRELATED`: the probe and kernel event were matched under the documented PID-correlation rules.
 
 **Important:** no event is not proof of denial. Missing, dropped, mismatched, or unobservable events must remain incomplete/unknown—not be upgraded to a denial verdict.
+
+### How to read the three evidence levels
+
+1. **Static prediction:** run `secpol-audit paths qnx_demo/mutants/M3_2hop_escalate.secpol --from ivi_ui_t --max-depth 3`. This reports graph reachability inferred from the policy model. It does not say the path was executed.
+2. **Syscall/probe result:** inspect the `KPROBE_JSON` / lineage records in the QEMU serial log and the `SYSCALL_ONLY_UNOBSERVABLE` classification. A probe result without a matching kernel-event witness remains uncorrelated; do not upgrade it to kernel-confirmed evidence.
+3. **Kernel-correlated result:** run `secpol-audit verify-events qnx_demo/mutants/M3_2hop_escalate.secpol --log evidence/qemu_logs/M3_sentry_escalate.log`. Inspect the matched PID, policy identity and completeness counters. Only a matched event that passes the verifier's correlation rules is `OBSERVED_AND_CORRELATED`.
+
+Use the same policy and corresponding run log when comparing levels. A missing event is not a deny; a syscall return code by itself is not a kernel-event witness; and a static path is a prediction, not proof of execution.
 
 ---
 ## Step 0 — Preflight
@@ -178,6 +213,17 @@ SECPOLEV_STATS: ok=327 denied=2 dropped=0
 
 ---
 
+### Build Doctor and remediation preview (host-only)
+
+From the repository root, run:
+
+```bash
+python3 -c "import json; from secpol_audit.service import SecpolPlatformService; s=SecpolPlatformService('.'); print(json.dumps(s.run_build_doctor('qnx_demo/build_blast.ifs.in', secpol_path='qnx_demo/mutants/M3_blast_escalate.secpol')['summary'], indent=2))"
+secpol-audit fix qnx_demo/mutants/M3_blast_escalate.secpol --patch
+```
+
+The service method requires `secpol_path` as a keyword-only argument. The CLI command is `fix` (there is no `remediate` subcommand). The remediation result is a weighted cut preview; do not describe it as a globally proven fewest-edge cut or as proof that all application traffic remains functional.
+
 ## Step 5 — Audit
 
 Run `secpol-audit check` and `secpol-audit blast` on the vulnerable policy + serial log:
@@ -220,7 +266,7 @@ The focused runtime target uses `qnx_demo/mutants/M3_2hop_escalate.secpol` as it
 ```bash
 secpol-audit fix qnx_demo/mutants/M3_2hop_escalate.secpol \
   --out /tmp/M3_engine_fixed.preview.secpol --patch
-secpol-audit check /tmp/M3_engine_fixed.preview.secpol
+secpol-audit check /tmp/M3_engine_fixed.preview.secpol --no-secpolcompile
 ```
 
 This produces a preview and checks the static graph. It is not target evidence.
@@ -281,14 +327,20 @@ python3 codelab/grade_challenge.py /path/to/my-repaired.secpol
 python3 codelab/grade_challenge.py codelab/starter/challenge_solution.secpol
 ```
 
-The vulnerable starter should return exit code 1; the reference solution should return 0. A candidate is accepted only when it removes the unsafe challenge `settypeid` transitions, has zero static escalation paths, retains all three challenge types, preserves `sensor_hal_t` attachment to `/dev/sensor_hal` and its `nonroot`, `mem_phys` and `pathspace` abilities, and preserves `web_ui_t -> logger_helper_t` channel-connect functionality.
+The vulnerable starter should return exit code 1; the reference solution should return 0. Run the first command on the untouched starter, then copy it to a new file and grade that candidate. Do not edit the only copy of the starter. A candidate is accepted only when it removes the unsafe challenge `settypeid` transitions, has zero static escalation paths, retains all three challenge types, preserves `sensor_hal_t` attachment to `/dev/sensor_hal` and its `nonroot`, `mem_phys` and `pathspace` abilities, and preserves `web_ui_t -> logger_helper_t` channel-connect functionality.
 
 The grader reports actionable reasons for rejection. This is a focused exercise rubric, not a general policy-equivalence proof, QNX compiler acceptance test, or live-runtime proof. It does not require byte identity with the reference solution.
 
-### Hands-On Challenge
-1. Run `secpol-audit check codelab/starter/challenge.secpol` to find the indirect escalation chain.
-2. Fix `codelab/starter/challenge.secpol` and re-run `secpol-audit check` until it exits `0`.
-3. Compare your fix against `codelab/starter/challenge_solution.secpol`.
+### Final Hands-On Challenge
+
+This is the final graded exercise—not an optional example. The starter is `codelab/starter/challenge.secpol`; the grader is `codelab/grade_challenge.py`; the reference answer is `codelab/starter/challenge_solution.secpol`.
+
+1. Copy the starter to a new working file, for example `cp codelab/starter/challenge.secpol /tmp/my-repaired.secpol`.
+2. Run `python3 codelab/grade_challenge.py codelab/starter/challenge.secpol` once. It should report `NOT ACCEPTED`; this confirms that you are starting with the intentionally vulnerable exercise.
+3. Inspect the policy and remove the unsafe `web_ui_t -> logger_helper_t -> sensor_hal_t` privilege-transition chain.
+4. Preserve all three types, `sensor_hal_t` attachment to `/dev/sensor_hal`, its declared `nonroot`, `mem_phys` and `pathspace` abilities, and the `web_ui_t -> logger_helper_t` channel-connect rule.
+5. Grade your candidate: `python3 codelab/grade_challenge.py /tmp/my-repaired.secpol`. A successful result exits `0` and prints `CHALLENGE GRADE: ACCEPTED`.
+6. Only after attempting the repair, inspect `codelab/starter/challenge_solution.secpol`. The grader checks the exercise invariants and static paths; it is not a general policy-equivalence proof or QNX compiler/runtime validation.
 
 ---
 

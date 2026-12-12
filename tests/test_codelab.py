@@ -48,11 +48,12 @@ def test_codelab_docs_and_steps_use_only_repository_external_links() -> None:
         parsed = urlsplit(value)
         if parsed.scheme or parsed.netloc:
             assert parsed.scheme == "https", f"Non-HTTPS resource URL: {value}"
-            assert parsed.hostname == "github.com", f"External host is not allowed: {value}"
-            assert (
-                parsed.path == repository_path
-                or parsed.path.startswith(repository_path + "/")
-            ), f"URL escapes the project repository: {value}"
+            assert parsed.hostname in {"github.com", "www.qnx.com"}, f"External host is not allowed: {value}"
+            if parsed.hostname == "github.com":
+                assert (
+                    parsed.path == repository_path
+                    or parsed.path.startswith(repository_path + "/")
+                ), f"URL escapes the project repository: {value}"
     assert "Choose your route before Step 00" in html_text
     assert "ROUTE A · HOST / OFFLINE" in html_text
     assert "ROUTE B · LIVE QNX 8.0 QEMU" in html_text
@@ -129,3 +130,45 @@ def test_reference_challenge_solution_passes_public_cli_grader() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_codelab_commands_routes_and_final_challenge_match_public_interfaces() -> None:
+    html = (REPO_ROOT / "docs" / "codelab" / "index.html").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "codelab" / "README.md").read_text(encoding="utf-8")
+
+    # Build Doctor's secpol_path parameter is keyword-only; the public CLI
+    # subcommand is "fix", not the nonexistent "remediate".
+    import inspect
+    from secpol_audit.service import SecpolPlatformService
+
+    parameter = inspect.signature(SecpolPlatformService.run_build_doctor).parameters["secpol_path"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert "secpol_path='qnx_demo/mutants/M3_blast_escalate.secpol'" in html
+    assert "secpol-audit fix qnx_demo/mutants/M3_blast_escalate.secpol --patch" in html
+    assert "secpol-audit remediate" not in html
+
+    # The challenge's copied command must contain real line breaks at runtime,
+    # not literal backslash-n text in the rendered <pre>.
+    step7 = html.split('title: "Step 7 — Graded Hands-On Challenge"', 1)[1].split(
+        "    expected:", 1
+    )[0]
+    assert "\\\\n" not in step7
+    assert 'challenge: true' in step7
+    assert "Final challenge files" in html
+    assert "../../codelab/starter/challenge.secpol" in html
+    assert "../../codelab/grade_challenge.py" in html
+    assert "challenge_solution.secpol" in html
+
+    # Host route is usable without QNX; live route lists actual prerequisites.
+    assert "ROUTE A — HOST ONLY" in html
+    assert "qnx_demo/build/M3_engine_fixed.preview.secpol" not in html
+    assert "sudo apt install qemu-system-x86" in html
+    assert "QNX SDK is separately licensed" not in html  # wording is intentionally concise
+    assert "QNX Software Center" in html
+    assert "secpol-audit check /tmp/M3_engine_fixed.preview.secpol --no-secpolcompile" in html
+
+    assert "secpol_path='qnx_demo/mutants/M3_blast_escalate.secpol'" in readme
+    assert "secpol-audit remediate" not in readme
+    assert "Final Hands-On Challenge" in readme
+    assert "sudo apt install qemu-system-x86" in readme
+    assert "SYSCALL_ONLY_UNOBSERVABLE" in readme
