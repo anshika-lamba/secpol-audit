@@ -60,3 +60,27 @@ Overall result: PASS / PARTIAL / FAIL
 ## Interpretation
 
 One successful tester is useful formative evidence, not broad usability validation. Report the exact route and environment tested. If the tester needed hints, say so. If only offline replay was tested, do not claim the QNX boot path was independently reproduced.
+
+
+## Round 1 and Round 2 — independent Linux Mint learner validation (2026-12-12)
+
+**Tester:** Independent learner (not the codelab author).  
+**Environment:** Linux Mint 22.3 Cinnamon, x86_64; Python 3.12.3.  
+**Route tested:** Route A — HOST / OFFLINE.  
+**QNX SDP / QEMU:** Not available locally; Route B live-QNX steps were **not run**.
+
+### Round 1 findings and repairs
+
+The first attempt exposed three documentation/usability issues: Step 5 used the incorrect `remediate` subcommand instead of `fix`; Step 7's rendered output contained a double-escaped `\\n`; and Step 6 did not clearly separate the host-only preview from the optional live QNX/QEMU path. These were corrected before the second attempt.
+
+### Round 2 re-verification
+
+After the tester reset their checkout to the updated `main` branch:
+
+- **Step 5 — PASS:** Build Doctor returned `status: PASS`, with 0 errors and 3 warnings. `secpol-audit fix ... --patch` emitted the expected minimal-cut unified diff.
+- **Step 7 — PASS:** The grader rejected the vulnerable starter policy (`NOT ACCEPTED`) and accepted the reference solution (`ACCEPTED`), verifying all four declared invariants.
+- **Step 6 — Route B not run:** The tester had no local QNX SDP/QEMU installation. This is a prerequisite limitation, not a failed live-target test; no independent fresh QNX boot is claimed.
+
+**Minor follow-ups:** The Step 5 Expected Output panel should say `warnings: 3` (the observed live result), not `warnings: 2`. Step 7 should explicitly create `/tmp/my-repaired.secpol` before grading that path. The tester's `No such file or directory` message occurred because they ran the candidate-grading command before creating that copy; it is not a grader failure.
+
+**Overall result: PASS for the re-tested host/offline steps 5 and 7; Route A was exercised, while Route B remains untested on the learner's machine.** This is one independent learner's formative validation, not broad usability evidence.
