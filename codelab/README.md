@@ -26,12 +26,39 @@ pip install -e ".[dev]"
 python3 harness/verify_offline.py
 ```
 
-For a live QNX start:
+### Installing the optional live-QNX prerequisites (Linux Mint / Ubuntu)
+
+Route A does **not** need any of these packages or a QNX licence. Install these only if you intend to perform a fresh QEMU boot.
+
+1. Install QEMU from the Linux distribution repositories:
+
+```bash
+sudo apt update
+sudo apt install qemu-system-x86
+qemu-system-x86_64 --version
+```
+
+2. Obtain QNX SDP 8.0 through the [official QNX developer portal](https://www.qnx.com/developers/) and QNX Software Center. Sign in, download/install the SDP 8.0 host package supported by your Linux environment, accept the applicable licence terms, and activate the licence required for your use. QNX SDP is proprietary and is **not** installed by pip or apt. Installation and licence access are subject to QNX's current eligibility and terms.
+
+3. Open a new terminal and source the environment script from the directory where you actually installed the SDK. This example assumes the installation is under `~/qnx800`; change the path if yours differs:
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh
-command -v qcc secpolcompile mkifs qemu-system-x86_64
+command -v qcc
+command -v secpolcompile
+command -v mkifs
+command -v qemu-system-x86_64
 ```
+
+If any QNX command is missing, stop here: the SDK environment is not configured. Do not continue to a live target step. Complete Route A instead, or resolve the SDK installation/licence with QNX documentation/support.
+
+For a live QNX start, after all four commands resolve:
+
+```bash
+make qemu-codelab-resmgr
+```
+
+The QEMU package is a host emulator; installing it does not install QNX SDP or provide a QNX licence.
 
 Route A is a complete host-side learning route for the static analysis, replay, remediation preview, and challenge. At steps that require a fresh QNX boot, use the clearly labeled historical capture or host-only preview and record the live step as **not run**. Do not treat replay or a host stub as a fresh target observation.
 
@@ -178,6 +205,17 @@ SECPOLEV_STATS: ok=327 denied=2 dropped=0
 
 ---
 
+### Build Doctor and remediation preview (host-only)
+
+From the repository root, run:
+
+```bash
+python3 -c "import json; from secpol_audit.service import SecpolPlatformService; s=SecpolPlatformService('.'); print(json.dumps(s.run_build_doctor('qnx_demo/build_blast.ifs.in', secpol_path='qnx_demo/mutants/M3_blast_escalate.secpol')['summary'], indent=2))"
+secpol-audit fix qnx_demo/mutants/M3_blast_escalate.secpol --patch
+```
+
+The service method requires `secpol_path` as a keyword-only argument. The CLI command is `fix` (there is no `remediate` subcommand). The remediation result is a weighted cut preview; do not describe it as a globally proven fewest-edge cut or as proof that all application traffic remains functional.
+
 ## Step 5 — Audit
 
 Run `secpol-audit check` and `secpol-audit blast` on the vulnerable policy + serial log:
@@ -220,7 +258,7 @@ The focused runtime target uses `qnx_demo/mutants/M3_2hop_escalate.secpol` as it
 ```bash
 secpol-audit fix qnx_demo/mutants/M3_2hop_escalate.secpol \
   --out /tmp/M3_engine_fixed.preview.secpol --patch
-secpol-audit check /tmp/M3_engine_fixed.preview.secpol
+secpol-audit check /tmp/M3_engine_fixed.preview.secpol --no-secpolcompile
 ```
 
 This produces a preview and checks the static graph. It is not target evidence.
@@ -281,7 +319,7 @@ python3 codelab/grade_challenge.py /path/to/my-repaired.secpol
 python3 codelab/grade_challenge.py codelab/starter/challenge_solution.secpol
 ```
 
-The vulnerable starter should return exit code 1; the reference solution should return 0. A candidate is accepted only when it removes the unsafe challenge `settypeid` transitions, has zero static escalation paths, retains all three challenge types, preserves `sensor_hal_t` attachment to `/dev/sensor_hal` and its `nonroot`, `mem_phys` and `pathspace` abilities, and preserves `web_ui_t -> logger_helper_t` channel-connect functionality.
+The vulnerable starter should return exit code 1; the reference solution should return 0. Run the first command on the untouched starter, then copy it to a new file and grade that candidate. Do not edit the only copy of the starter. A candidate is accepted only when it removes the unsafe challenge `settypeid` transitions, has zero static escalation paths, retains all three challenge types, preserves `sensor_hal_t` attachment to `/dev/sensor_hal` and its `nonroot`, `mem_phys` and `pathspace` abilities, and preserves `web_ui_t -> logger_helper_t` channel-connect functionality.
 
 The grader reports actionable reasons for rejection. This is a focused exercise rubric, not a general policy-equivalence proof, QNX compiler acceptance test, or live-runtime proof. It does not require byte identity with the reference solution.
 
