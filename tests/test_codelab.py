@@ -27,6 +27,14 @@ def test_codelab_docs_and_steps_use_only_repository_external_links() -> None:
     assert "https://" not in html_text.replace(
         "https://github.com/anshika-lamba/secpol-audit/", ""
     )
+    assert "Choose your route before Step 00" in html_text
+    assert "ROUTE A · HOST / OFFLINE" in html_text
+    assert "ROUTE B · LIVE QNX 8.0 QEMU" in html_text
+    assert "python3 harness/verify_codelab_resmgr.py evidence/qemu_logs/codelab_resmgr.log" in html_text
+    assert "This verifies a HISTORICAL QNX 8.0 QEMU log on your host." in html_text
+    assert "Choose your execution route" in md_text
+    assert "Route A — HOST / OFFLINE alternative" in md_text
+    assert "Choose your route first" in (REPO_ROOT / "codelab" / "LEARNER_MAP.md").read_text(encoding="utf-8")
     assert 'aria-current", i === active ? "step" : "false"' in html_text
     assert 'role", "progressbar"' in html_text
     assert 'aria-valuenow' in html_text
