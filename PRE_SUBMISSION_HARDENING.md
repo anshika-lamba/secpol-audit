@@ -177,15 +177,16 @@ Status reviewed against `main` on 2026-12-11. This record distinguishes merged f
 
 - [x] **PR #146 merged.** The path-analysis false-negative fixes for broad attach globs, empty-argument `gain_priv`/`channel_connect`, setgid/privilege abilities, and configurable CAN-control demo sinks are on `main`. Merge commit: `587a73de88efde34dc2b2f0c35b31a9d0d920095`.
 
-### Implementation present; regression coverage still required
+### Completed in the 2026-12-12 verification pass
 
-- **Minimum-cut termination:** `secpol_audit/remediate.py` contains deterministic sink-tier fallback, a protected-only no-cut guard, and reverse-delete cleanup for redundant cuts on cyclic graphs. However, `tests/test_remediate.py` currently has no explicit degenerate/cyclic regression test proving that a legal cut is not abandoned. Add that test and run the full suite before marking this item complete.
-- **Expanded transition rewriting:** `_transition_rule_replacements_for_cuts` groups `derive_type` and `default_spawn_type` records by source span and preserves uncut expanded pairs. Existing tests cover unaffected concrete pairs in the initial remediation pass. A dedicated regression proving preservation through the iterative residual-chain pass is not present in the inspected test file. Add it before marking this item complete.
+- [x] **Minimum-cut termination regression:** added a mutually escalating privilege-cycle test. It verifies that the deterministic sink-tier fallback cuts both required edges and that the remediated policy has zero residual escalation paths.
+- [x] **Iterative expanded-transition preservation:** added a staged remediation regression that forces a residual-chain pass, then verifies that cutting one expanded `derive_type` pair preserves the unrelated concrete source/target pairs.
+- [x] **Full CI after the regression tests:** GitHub Actions CI [run 604](https://github.com/anshika-lamba/secpol-audit/actions/runs/48925444911) passed on Python 3.10 and 3.12 (**656 tests passed on each**), plus browser smoke, VS Code extension build, and Ubuntu/macOS/Windows package-install checks.
+- [x] **Codelab external-link assertion:** replaced the brittle whole-document `https://` substring assertion with parsing of actual HTML `href`, `src`, and `action` attributes. The repaired full CI [run 603](https://github.com/anshika-lamba/secpol-audit/actions/runs/48925289723) passed, and Pages deployment [186](https://github.com/anshika-lamba/secpol-audit/actions/runs/48925288521) succeeded.
 
 ### Remaining
 
-- [ ] Add adversarial regression tests for the degenerate/cyclic minimum-cut case and for expanded `derive_type`/`default_spawn_type` preservation during iterative remediation. Run full CI.
-- [ ] Audit every current branch against `main`, open-PR heads, tags/releases, and unique commits. The live branch listing returned 100 entries on page 1 and 67 on page 2 (167 total at this review); do not bulk-delete by age or naming pattern. Preserve any branch with unmerged unique work.
+- [ ] Audit every current branch against `main`, open-PR heads, tags/releases, and unique commits. The previous live branch listing returned 100 entries on page 1 and 67 on page 2 (167 total at that review); re-count before acting. Do not bulk-delete by age or naming pattern. Preserve any branch with unmerged unique work.
 - [ ] After the audit, delete only branches proven merged or abandoned, then document a branch-retention rule.
 
-Branch hygiene is repository maintenance, not a code-quality substitute. A branch is deletable only after its commits are verified reachable from `main` or intentionally archived elsewhere. The open checkboxes above are actual remaining verification/maintenance work; they are not a claim that the corresponding code paths are known to be broken.
+Branch hygiene is repository maintenance, not a code-quality substitute. A branch is deletable only after its commits are verified reachable from `main` or intentionally archived elsewhere. The remaining branch checkboxes are actual repository-maintenance work; no claim is made that branches were deleted or that the audit is complete.
