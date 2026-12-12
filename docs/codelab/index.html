@@ -99,6 +99,8 @@ python3 harness/verify_offline.py</pre>
       <span class="badge b-qnx">ROUTE B · LIVE QNX 8.0 QEMU</span>
       <h3>Build and boot the target images</h3>
       <p><strong>Needs:</strong> QNX SDP 8.0 and a valid license, plus <code>qcc</code>, <code>secpolcompile</code>, <code>mkifs</code>, and <code>qemu-system-x86_64</code>.</p>
+      <p><strong>Linux Mint / Ubuntu QEMU:</strong> install the emulator with <code>sudo apt update && sudo apt install qemu-system-x86</code>, then confirm <code>qemu-system-x86_64 --version</code>.</p>
+      <p><strong>QNX SDK:</strong> install QNX SDP 8.0 using the official <a href="https://www.qnx.com/developers/">QNX developer portal / QNX Software Center</a>, sign in, accept the licence terms and activate the licence required by your use. The SDK is separately licensed; it is not installed by pip or apt. Then source the environment script from your actual installation directory (the example below assumes <code>~/qnx800</code>).</p>
       <pre>source ~/qnx800/qnxsdp-env.sh
 command -v qcc secpolcompile mkifs qemu-system-x86_64</pre>
       <p>Continue with the LIVE QNX commands in Steps 01 and 06. A successful host replay does not count as a fresh QNX build or boot.</p>
@@ -218,10 +220,10 @@ const STEPS = [
     mode: "HOST",
     badge: "b-host",
     what: "Run Build Doctor on the IFS recipe and preview the deterministic weighted min-cut remediation diff.",
-    why: "Catches recipe defects (BD-001..BD-014) and computes the minimum-cost policy cut without silently overwriting files.",
-    cmd: "python3 -c \"import json; from secpol_audit.service import SecpolPlatformService; s=SecpolPlatformService('.'); print(json.dumps(s.run_build_doctor('qnx_demo/build_blast.ifs.in','qnx_demo/mutants/M3_blast_escalate.secpol')['summary']))\"\nsecpol-audit remediate qnx_demo/mutants/M3_blast_escalate.secpol",
+    why: "Catches recipe defects (BD-001..BD-014) and previews the weighted remediation cut. The command uses the public CLI subcommand `fix`; it does not silently overwrite the source policy.",
+    cmd: "python3 -c \"import json; from secpol_audit.service import SecpolPlatformService; s=SecpolPlatformService('.'); print(json.dumps(s.run_build_doctor('qnx_demo/build_blast.ifs.in', secpol_path='qnx_demo/mutants/M3_blast_escalate.secpol')['summary'], indent=2))\"\nsecpol-audit fix qnx_demo/mutants/M3_blast_escalate.secpol --patch",
     expected: "{\"errors\": 0, \"warnings\": 2, \"info\": 0, \"total\": 2, \"status\": \"PASS\"}\nCut edge: ivi_ui_t -> diag_helper_t (after_chains=0)",
-    proves: "Proves the minimal cut eliminates the 2-hop chain while preserving legitimate planner_t -> can_hal_t IPC.",
+    proves: "Shows the Build Doctor summary and a weighted remediation preview. The diff is not proof that every application flow is preserved; inspect and validate the generated policy separately.",
     quiz: {
       q: "Why does secpol-audit use sum(finite_weights) + 1 for protected-edge capacity?",
       opts: ["So protected edges can never be cut even when custom weights exceed 10^9", "To speed up JSON parsing", "To disable Edmonds-Karp"],
@@ -230,11 +232,17 @@ const STEPS = [
   },
   {
     title: "Step 6 — Boot the Exact Generated Remediation",
-    mode: "HOST GENERATION + LIVE QNX 8.0 QEMU",
+    mode: "ROUTE A HOST PREVIEW · ROUTE B LIVE QNX 8.0 QEMU",
     badge: "b-qnx",
     what: "Generate a remediation from the same M3_2hop_escalate.secpol source used by the live target, then build and boot the engine output. The Makefile target never substitutes the hand-authored M3_fixed policy.",
     why: "The proof chain checks byte identity between a fresh remediation-engine result and the policy supplied to secpolcompile, zero residual static escalation paths, and live QEMU markers showing hop 1 remains allowed while hop 2 is denied with EPERM.",
-    cmd: "secpol-audit fix qnx_demo/mutants/M3_2hop_escalate.secpol --out /tmp/M3_engine_fixed.secpol --patch\nsecpol-audit check /tmp/M3_engine_fixed.secpol\n# LIVE QNX 8.0 + QEMU x86_64 TCG; requires qcc, secpolcompile, mkifs and qemu-system-x86_64:\nmake qemu-m3-engine-fixed\n# Inspect generated policy, compiled policy, IFS and fresh serial log:\nsha256sum qnx_demo/build/M3_engine_fixed.secpol qnx_demo/build/M3_engine_fixed.secpol.bin qnx_demo/build/M3_engine_fixed.ifs evidence/qemu_logs/M3_engine_fixed.log",
+    hostAlternative: {
+      what: "ROUTE A — HOST ONLY: generate a remediation preview and run static checks without QNX SDP, a QNX licence, or QEMU. Do not run the live commands below on this route.",
+      cmd: "secpol-audit fix qnx_demo/mutants/M3_2hop_escalate.secpol --out /tmp/M3_engine_fixed.preview.secpol --patch\nsecpol-audit check /tmp/M3_engine_fixed.preview.secpol --no-secpolcompile",
+      expected: "Remediation preview written; static check reports zero escalation chains (host-side result only).",
+      boundary: "This is a host-generated preview. It does not compile a QNX policy, boot an image, or create fresh kernel evidence."
+    },
+    cmd: "# ROUTE B ONLY — QNX SDP 8.0 + QEMU x86_64 TCG\nsource ~/qnx800/qnxsdp-env.sh\ncommand -v qcc secpolcompile mkifs qemu-system-x86_64\nmake qemu-m3-engine-fixed\n# Inspect generated policy, compiled policy, IFS and fresh serial log:\nsha256sum qnx_demo/build/M3_engine_fixed.secpol qnx_demo/build/M3_engine_fixed.secpol.bin qnx_demo/build/M3_engine_fixed.ifs evidence/qemu_logs/M3_engine_fixed.log",
     expected: "ENGINE-FIX VALIDATION: PASS\nProvenance: booted policy byte-identical to fresh remediation output\nStatic: 0 escalation paths\nLive: direct DENIED; hop1 OK; hop2 DENIED (EPERM); hop-2 attempt PID matches hop-1 child",
     proves: "The target boots the remediation engine own generated policy, not M3_fixed.secpol. The verifier checks byte identity, static zero-escalation, live denial outcomes and PID lineage. The QNX workflow additionally attests the generated policy, compiled binary, IFS and log. This is QEMU x86_64 TCG evidence, not physical-hardware validation.",
     quiz: {
@@ -245,13 +253,13 @@ const STEPS = [
   },
   {
     title: "Step 7 — Graded Hands-On Challenge",
-    mode: "HOST — SEMANTIC GRADER",
+    mode: "HOST — SEMANTIC GRADER",\n    challenge: true,
     badge: "b-host",
-    what: "Repair the separate web_ui_t -> logger_helper_t -> sensor_hal_t challenge. Run the grader against your own candidate; it checks removal of unsafe transitions and preservation of required functionality.",
-    why: "A zero-finding policy that deletes types, device attachment, sensor capabilities or legitimate UI-to-helper IPC is rejected. The grader explains each unmet requirement.",
+    what: "This is the final hands-on challenge. Copy codelab/starter/challenge.secpol to your own working file, remove the indirect web_ui_t -> logger_helper_t -> sensor_hal_t privilege-escalation path, and preserve the required sensor HAL abilities, /dev/sensor_hal attachment, all three types, and web_ui_t -> logger_helper_t channel-connect rule. Grade your candidate before comparing with the reference solution.",
+    why: "The grader checks both security and required functionality. A policy that simply deletes types or permissions is rejected. The starter policy is the exercise; the reference solution is for checking your work after attempting it.",
     cmd: "python3 codelab/grade_challenge.py codelab/starter/challenge.secpol\\n# Grade your repaired candidate:\\npython3 codelab/grade_challenge.py /path/to/my-repaired.secpol\\n# Reference answer:\\npython3 codelab/grade_challenge.py codelab/starter/challenge_solution.secpol",
     expected: "Vulnerable starter: CHALLENGE GRADE: NOT ACCEPTED\\nReference solution: CHALLENGE GRADE: ACCEPTED\\nRequired types, sensor HAL abilities + attachment, and UI-to-helper IPC preserved.",
-    proves: "The grader checks declared challenge invariants and static escalation analysis. It is a focused exercise rubric, not global policy equivalence, QNX compiler acceptance, or live runtime proof.",
+    proves: "The grader checks the declared challenge invariants and static escalation analysis. It is a focused exercise rubric, not global policy equivalence, QNX compiler acceptance, or live-runtime proof.",
     quiz: {
       q: "Why does the grader reject a policy that removes every type and permission?",
       opts: ["It must preserve required challenge functionality as well as remove the escalation", "Any empty policy is secure and should pass", "The grader compares file hashes only"],
@@ -302,7 +310,7 @@ function renderLesson() {
     <p><strong>What:</strong> ${s.what}</p>
     <p><strong>Why:</strong> ${s.why}</p>
     ${s.hostAlternative ? `<div class="callout host-alternative"><strong>${s.hostAlternative.what}</strong><h3>Run this locally</h3><pre>${s.hostAlternative.cmd}</pre><p><strong>Expected:</strong> <code>${s.hostAlternative.expected}</code></p><p>${s.hostAlternative.boundary}</p></div>` : ""}
-    <h3>Command</h3>
+    ${s.challenge ? `<div class="callout"><strong>Final challenge files</strong><p>Starter policy: <a href="../../codelab/starter/challenge.secpol">challenge.secpol</a></p><p>Grader: <a href="../../codelab/grade_challenge.py">grade_challenge.py</a></p><p>Reference solution (open only after attempting): <a href="../../codelab/starter/challenge_solution.secpol">challenge_solution.secpol</a></p><ol><li>Copy the starter to a new working file; keep the original unchanged.</li><li>Run the grader once to see the required failures.</li><li>Remove the unsafe transitions while preserving the required types, sensor HAL abilities and attachment, and UI-to-helper IPC.</li><li>Run the grader on your candidate. Exit code 0 means the focused challenge rubric passed.</li><li>Only then inspect the reference solution.</li></ol></div>` : ""}\n    <h3>Command</h3>
     <div class="code-box">
       <pre id="cmd-pre"></pre>
       <button class="copy-btn" id="copy-cmd">Copy</button>
