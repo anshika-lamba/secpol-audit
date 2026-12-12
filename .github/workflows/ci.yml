@@ -163,20 +163,21 @@ jobs:
           print(f"Published HTML links: local targets resolve; checked {len(checked_remote)} first-party absolute URLs")
           PY
 
-      - name: Syntax-check landing page JavaScript
+      - name: Syntax-check landing page and codelab JavaScript
         run: |
           python - <<'PY'
           import re
           import subprocess
           from pathlib import Path
-          html = Path("docs/index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S | re.I)
-          assert scripts, "No inline scripts found"
-          for i, script in enumerate(scripts):
-              path = Path(f"/tmp/secpol-landing-{i}.js")
-              path.write_text(script, encoding="utf-8")
-              subprocess.run(["node", "--check", str(path)], check=True)
-          print(f"Syntax-checked {len(scripts)} landing-page script block(s)")
+          for html_name in ("docs/index.html", "docs/codelab/index.html"):
+              html = Path(html_name).read_text(encoding="utf-8")
+              scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", html, re.S | re.I)
+              assert scripts, f"No inline scripts found in {html_name}"
+              for i, script in enumerate(scripts):
+                  path = Path(f"/tmp/secpol-{Path(html_name).stem}-{i}.js")
+                  path.write_text(script, encoding="utf-8")
+                  subprocess.run(["node", "--check", str(path)], check=True)
+              print(f"Syntax-checked {len(scripts)} script block(s) in {html_name}")
           PY
 
       - name: Compile and run host C unit tests for kprobe spec parser
