@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/anshika-lamba/secpol-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/anshika-lamba/secpol-audit/actions/workflows/ci.yml)
 
-[![Watch the demo](https://img.youtube.com/vi/ZX6sqArk2JQ/hqdefault.jpg)](https://www.youtube.com/watch?v=ZX6sqArk2JQ)
+[![Watch the demo](https://img.youtube.com/vi/Q2p0Yi9abw8/hqdefault.jpg)](https://youtu.be/Q2p0Yi9abw8)
 
 **secpol-audit finds multi-hop `.secpol`/`.ifs` privilege paths, proves kernel behavior on booted QNX 8.0 via `libsecpolev`, verifies its engine-generated minimal-cut fix on target, and exposes 13 confined read-only tools to AI agents over MCP.**
 
