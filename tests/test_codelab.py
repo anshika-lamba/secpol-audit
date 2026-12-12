@@ -150,7 +150,7 @@ def test_codelab_commands_routes_and_final_challenge_match_public_interfaces() -
     # The challenge's copied command must contain real line breaks at runtime,
     # not literal backslash-n text in the rendered <pre>.
     step7 = html.split('title: "Step 7 — Graded Hands-On Challenge"', 1)[1].split(
-        "\\n  }", 1
+        "    expected:", 1
     )[0]
     assert "\\\\n" not in step7
     assert 'challenge: true' in step7
