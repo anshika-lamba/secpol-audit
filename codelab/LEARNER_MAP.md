@@ -2,26 +2,35 @@
 
 This page is the orientation layer for the QNX 8.0 codelab. Follow the numbered steps in order, but keep the three experiments distinct.
 
+## Choose your route first
+
+**Both routes run in a local terminal.** Host/offline does not mean browser-only: you run Python commands on your computer, but Route A does not require QNX SDP, a QNX VM, or QEMU.
+
+- **Route A — HOST / OFFLINE:** use Python 3.10+ and the project dependencies. Replay committed evidence, verify the saved resource-manager capture with `python3 harness/verify_codelab_resmgr.py evidence/qemu_logs/codelab_resmgr.log`, run static analysis and remediation previews, and complete the challenge. At live-only steps, inspect the linked historical output and mark fresh target execution **not run**.
+- **Route B — LIVE QNX 8.0 QEMU:** use QNX SDP 8.0, a valid license, `qcc`, `secpolcompile`, `mkifs`, and `qemu-system-x86_64`. Run the live resource-manager and generated-policy boot targets. This route produces fresh QEMU observations.
+
+The Route A resource-manager command verifies the recorded `allow → separate client open → deny` sequence in a historical log. It does not boot QNX. The optional host C stub is only a compile smoke test, not a resource-manager runtime test.
+
 ## The learning path
 
 ```mermaid
 flowchart TD
-  A[0. Preflight] --> B[1. Live resource-manager service]
+  A[0. Choose route] -->|Route B · Live QNX| B[1. Live resource-manager service]
+  A -->|Route A · Host/offline| R[1. Verify committed resource-manager capture]
   B --> C[2. Static multi-hop policy audit]
-  C --> D[3. Probe and classify outcomes]
-  D --> E[4. Correlate libsecpolev evidence]
+  R --> C
+  C --> D[3. Replay and classify probe outcomes]
+  D --> E[4. Replay and inspect libsecpolev evidence]
   E --> F[5. Explain remediation cut and diff]
-  F --> G[6. Compile and boot exact generated policy]
+  F --> G[6. Host preview; live boot only on Route B]
   G --> H[7. Repair independent challenge]
-  A -. host-only alternative .-> R[Offline replay of committed evidence]
-  R -. does not replace live boot .-> B
 ```
 
 ## What each experiment is—and is not
 
 | Experiment | Inputs / execution | Valid conclusion | Do not claim |
 |---|---|---|---|
-| Resource-manager service | Dedicated QNX 8.0 QEMU IFS; `minimal_resmgr`; separate client; separate denied service type | A live allowed attach, client open, and denied attach occurred in that run if the verifier passes | That this is the `kprobe`/`secpol_sentry` two-hop run |
+| Resource-manager service | Route B: dedicated QNX 8.0 QEMU IFS; Route A: verifier over the committed `evidence/qemu_logs/codelab_resmgr.log` | Route B: live allowed attach, client open, and denied attach in that run. Route A: those events are present in the named historical capture | That Route A performed a fresh boot, or that this is the `kprobe`/`secpol_sentry` two-hop run |
 | Static policy audit | Policy and IFS inputs on the host | The declared rules compose into a statically reachable path | That the path was executed by a kernel |
 | Probe + event correlation | `kprobe` and `secpol_sentry` harness; fresh or explicitly historical logs | A probe outcome has a matching event under the stated PID rules | That unrelated receipts form one continuous process lineage |
 | Generated-policy remediation | `secpol-audit fix` output, compiled bytes, IFS, QEMU boot, verifier | The exact generated policy was booted and the specified attack outcome was observed, when fresh verifier evidence passes | That a hand-authored fixed fixture is the generated output |
