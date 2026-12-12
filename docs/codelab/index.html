@@ -73,11 +73,39 @@ h1{font-size:clamp(28px,4vw,40px);font-weight:680;letter-spacing:-.055em;line-he
 @media(max-width:900px){.product-header{align-items:flex-start;flex-direction:column;gap:9px}.global-nav{justify-content:flex-start;width:100%}}
 @media(max-width:720px){.layout{grid-template-columns:1fr}.sidebar{border-bottom:1px solid var(--border);padding:14px}.step-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.step-btn{font-size:11px}.main{max-width:none;padding:24px 16px}.aside{display:block;border-left:0;border-top:1px solid var(--border)}}
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+.route-picker{margin:12px clamp(14px,3vw,36px) 18px;padding:18px;border:1px solid rgba(199,238,120,.28);border-radius:10px;background:#10181d}.route-picker h2{font-size:17px;margin:0 0 6px}.route-picker>p{margin:0 0 12px;color:var(--muted);font-size:13px}.route-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.route-card{min-width:0;padding:14px;border:1px solid var(--border);border-radius:8px;background:var(--panel-alt)}.route-card h3{font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);margin:8px 0}.route-card p{font-size:12px;color:var(--muted);margin:7px 0}.route-card pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:9px 0}.route-foot{margin-top:12px!important;padding-top:10px;border-top:1px solid var(--border);font-size:12px!important}.host-alternative{border-left-color:#6ee7b7}.host-alternative pre{white-space:pre-wrap}@media(max-width:720px){.route-grid{grid-template-columns:1fr}}
 \n/* Learner orientation: the map is explanatory, not an execution-status indicator. */\n.journey{margin:14px clamp(14px,3vw,36px) 18px;padding:16px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}.journey h2{font-size:16px;margin:0 0 5px}.journey p{margin:0 0 12px;color:var(--muted);font-size:12px}.journey-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.journey-node{min-height:62px;padding:10px;border:1px solid var(--border);border-radius:7px;background:var(--panel-alt);font-size:12px}.journey-node strong{display:block;color:var(--accent);font:11px var(--mono);margin-bottom:4px}.journey-node small{display:block;color:var(--muted);font-size:11px}.journey-foot{margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}@media(max-width:720px){.journey-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}\n</style>
 </head>
 <body>
 <header class="product-header"><a class="product-brand" href="../"><span class="brand-mark">S</span><span>secpol-audit<small>QNX POLICY ASSURANCE</small></span></a><nav class="global-nav" aria-label="Product navigation"><a href="../">Overview</a><a href="../workbench.html">Workbench</a><a href="../blast-explorer.html">Blast explorer</a><a class="current" href="./">Codelab</a><a href="https://github.com/anshika-lamba/secpol-audit/blob/main/codelab/LEARNER_MAP.md">Learner map</a><a href="../technical-brief.html">Technical brief</a><a href="../integrations.html">Integrations</a></nav></header>
 <div class="callout" role="note" style="margin:12px clamp(14px,3vw,36px);"><strong>Evidence boundary:</strong> Historical captures are labeled as replay. The generated-policy runtime exercise uses the separate <code>M3_engine_fixed</code> target: it generates the policy with <code>secpol-audit fix</code>, compiles those exact bytes, boots the resulting IFS, and runs a fail-closed verifier. It does not launch the starter <code>minimal_resmgr</code> service. See <a href="https://github.com/anshika-lamba/secpol-audit/blob/main/docs/ENGINE_FIX_EVIDENCE.md">the generated-policy evidence contract</a> and <a href="https://github.com/anshika-lamba/secpol-audit/blob/main/codelab/AUDIT_BASELINE.md">the implementation audit</a>.</div>
+<section class="route-picker" aria-labelledby="route-picker-title">
+  <h2 id="route-picker-title">Choose your route before Step 00</h2>
+  <p><strong>Both routes use your own local terminal.</strong> “Host / offline” does not mean browser-only clicking: you will run Python commands on your computer, but you do not need a QNX SDK, QNX VM, or QEMU installation.</p>
+  <div class="route-grid">
+    <article class="route-card">
+      <span class="badge b-host">ROUTE A · HOST / OFFLINE</span>
+      <h3>Run the host lessons without QNX</h3>
+      <p><strong>Needs:</strong> Git, Python 3.10+, and the project dependencies. Start in a terminal from your chosen folder:</p>
+      <pre>git clone https://github.com/anshika-lamba/secpol-audit.git
+cd secpol-audit
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -e ".[dev]"
+python3 harness/verify_offline.py</pre>
+      <p>At Step 01, verify the committed historical resource-manager capture using the HOST alternative shown in that step. For live-only commands later, run the host/static portion and inspect the clearly labeled historical replay instead.</p>
+    </article>
+    <article class="route-card">
+      <span class="badge b-qnx">ROUTE B · LIVE QNX 8.0 QEMU</span>
+      <h3>Build and boot the target images</h3>
+      <p><strong>Needs:</strong> QNX SDP 8.0 and a valid license, plus <code>qcc</code>, <code>secpolcompile</code>, <code>mkifs</code>, and <code>qemu-system-x86_64</code>.</p>
+      <pre>source ~/qnx800/qnxsdp-env.sh
+command -v qcc secpolcompile mkifs qemu-system-x86_64</pre>
+      <p>Continue with the LIVE QNX commands in Steps 01 and 06. A successful host replay does not count as a fresh QNX build or boot.</p>
+    </article>
+  </div>
+  <p class="route-foot"><strong>Not sure which to choose?</strong> Choose Route A. You can still complete the host-side analysis and challenge. Mark live QNX steps “not run” rather than treating historical logs or a host stub as fresh target evidence.</p>
+</section>
 <section class="journey" aria-labelledby="journey-title"><h2 id="journey-title">The learning path</h2><p>Eight steps, three distinct kinds of work. This map describes the sequence; completion markers below are learner-controlled progress, not proof that a command ran.</p><div class="journey-flow"><div class="journey-node"><strong>00 · ORIENT</strong>Preflight<small>Choose host replay or live QNX</small></div><div class="journey-node"><strong>01 · EXECUTE</strong>Resource manager<small>Live allow → client open → deny</small></div><div class="journey-node"><strong>02 · PREDICT</strong>Static policy audit<small>Find the composed path</small></div><div class="journey-node"><strong>03 · PROBE</strong>Classify outcomes<small>EACCES ≠ EPERM ≠ EEXIST</small></div><div class="journey-node"><strong>04 · CORRELATE</strong>Kernel telemetry<small>PID match and evidence limits</small></div><div class="journey-node"><strong>05 · EXPLAIN</strong>Remediation<small>Inspect cut and policy diff</small></div><div class="journey-node"><strong>06 · VERIFY</strong>Generated policy<small>Compile, boot, repeat attack</small></div><div class="journey-node"><strong>07 · TRANSFER</strong>Challenge<small>Repair while preserving behavior</small></div></div><div class="journey-foot">Keep separate: the resource-manager service test, the kprobe/sentry telemetry harness, and the independent challenge fixture. Historical replay is not a fresh target run.</div></section><div class="layout">
   <aside class="sidebar" aria-label="Codelab Steps">
     <div class="side-title">secpol-audit Codelab</div>
@@ -121,11 +149,17 @@ const STEPS = [
   },
   {
     title: "Step 1 — Launch the Actual Resource Manager",
-    mode: "LIVE QNX 8.0 QEMU + HOST STUB",
+    mode: "LIVE QNX 8.0 QEMU",
     badge: "b-qnx",
     what: "Build and boot a dedicated IFS that launches minimal_resmgr as a persistent QNX service. A separate codelab_probe_t process opens its allowed pathname; a second resource-manager type attempts a distinct pathname without allow_attach.",
     why: "This closes the gap between compiling a sample and exercising secpol_resmgr_attach() under a pushed QNX security policy. The later kprobe harness remains a separate experiment.",
-    cmd: "source ~/qnx800/qnxsdp-env.sh\nmake qemu-codelab-resmgr\n# Host-only stub check (not target evidence):\ngcc -Wall -Wextra -Werror -O2 codelab/starter/minimal_resmgr.c -o /tmp/minimal_resmgr && /tmp/minimal_resmgr",
+    hostAlternative: {
+      what: "Route A — HOST / OFFLINE: do not run the QNX environment setup or make target above. The committed historical capture already records the allow → separate client open → deny sequence.",
+      cmd: "python3 harness/verify_codelab_resmgr.py evidence/qemu_logs/codelab_resmgr.log",
+      expected: "CODELAB_RESMGR: PASS",
+      boundary: "This verifies a HISTORICAL QNX 8.0 QEMU log on your host. It does not start QNX, launch a resource manager, or create a fresh target observation. The optional GCC stub is only a compile smoke test and is not required for Route A."
+    },
+    cmd: "source ~/qnx800/qnxsdp-env.sh\nmake qemu-codelab-resmgr",
     expected: "ATTACH=ALLOW path=/dev/codelab_allow ...\nCLIENT_OPEN=ALLOW path=/dev/codelab_allow ...\nATTACH=DENIED path=/dev/codelab_deny ... errno=13 (...)\nCODELAB_RESMGR: PASS",
     proves: "The verifier requires an actual allowed attachment, a successful open by a separate process, and a denied attachment with EACCES. The QNX workflow executes this same live QEMU target. Host stub output is not target evidence.",
     quiz: {
@@ -267,6 +301,7 @@ function renderLesson() {
     <h1>${s.title}</h1>
     <p><strong>What:</strong> ${s.what}</p>
     <p><strong>Why:</strong> ${s.why}</p>
+    ${s.hostAlternative ? `<div class="callout host-alternative"><strong>${s.hostAlternative.what}</strong><h3>Run this locally</h3><pre>${s.hostAlternative.cmd}</pre><p><strong>Expected:</strong> <code>${s.hostAlternative.expected}</code></p><p>${s.hostAlternative.boundary}</p></div>` : ""}
     <h3>Command</h3>
     <div class="code-box">
       <pre id="cmd-pre"></pre>
