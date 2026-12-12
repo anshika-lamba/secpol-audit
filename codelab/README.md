@@ -42,7 +42,7 @@ A QNX Codelabs/CLaaT-compatible draft is maintained in [`secpol-audit-qnx8.md`](
 ## Learner journey
 
 1. **Preflight** — establish whether you are running host replay or live QNX/QEMU.
-2. **Launch a real resource manager** — verify allow, a separate client's successful open, and policy-denied attachment.
+2. **Resource-manager experiment** — Route B launches the live QNX service; Route A verifies the same allow → separate client-open → deny sequence in the committed historical log.
 3. **Predict the multi-hop path** — inspect the vulnerable policy and identify the static chain.
 4. **Probe and classify** — distinguish policy denial, missing ability, and path collision.
 5. **Correlate telemetry** — match probe records to kernel events by PID; understand incomplete evidence.
