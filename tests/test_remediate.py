@@ -66,6 +66,91 @@ allow low_cut_t self:ability { nonroot settypeid:cut_sink_t };
     assert ("low_protected_t", "protected_sink_t") not in cut_pairs
 
 
+def test_min_cut_disconnects_mutually_escalating_privilege_cycle() -> None:
+    # The two nodes carry incomparable privilege sets. Each transition therefore
+    # exposes a strictly new capability when the other node is reached.
+    policy_text = """
+type alpha_t;
+type beta_t;
+
+allow alpha_t self:ability { nonroot io settypeid:beta_t };
+allow beta_t self:ability { nonroot mem_phys:0x1000-0x2000 settypeid:alpha_t };
+"""
+    policy = parse_secpol_text(policy_text, "mutual_privilege_cycle.secpol")
+    before = analyze_paths(policy)
+    assert before.escalation_paths
+
+    cuts = compute_min_cut_edges(policy, before)
+    assert {(edge.source, edge.target) for edge in cuts} == {
+        ("alpha_t", "beta_t"),
+        ("beta_t", "alpha_t"),
+    }
+
+    result = remediate_policy_text(policy_text, "mutual_privilege_cycle.secpol")
+    assert result.after_chains == 0
+    assert analyze_paths(
+        parse_secpol_text(result.fixed_text, "mutual_privilege_cycle.secpol")
+    ).escalation_paths == []
+
+
+def test_iterative_remediation_preserves_uncut_expanded_derive_pairs(monkeypatch) -> None:
+    policy_text = """
+attribute source_group;
+type source_a_t, source_group;
+type source_b_t, source_group;
+attribute target_group;
+type privileged_t, target_group;
+type ordinary_t, target_group;
+type bridge_t;
+type high_sink_t;
+
+allow privileged_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+allow source_b_t self:ability { nonroot mem_phys:0x1000-0x2000 };
+allow high_sink_t self:ability { nonroot io };
+allow source_a_t self:ability { nonroot settypeid:bridge_t };
+allow bridge_t self:ability { nonroot settypeid:high_sink_t };
+allow source_group self:ability { nonroot settypeid:target_group };
+derive_type source_group -t target_group;
+"""
+    calls = 0
+
+    def staged_min_cut(policy, path_res, **kwargs):
+        nonlocal calls
+        del policy, path_res, kwargs
+        calls += 1
+        if calls == 1:
+            return [
+                remediate_module.CutEdge(
+                    source="bridge_t",
+                    target="high_sink_t",
+                    weight=10,
+                    kinds=("settypeid",),
+                )
+            ]
+        if calls == 2:
+            return [
+                remediate_module.CutEdge(
+                    source="source_a_t",
+                    target="privileged_t",
+                    weight=15,
+                    kinds=("derive_type",),
+                )
+            ]
+        return []
+
+    monkeypatch.setattr(remediate_module, "compute_min_cut_edges", staged_min_cut)
+    result = remediate_policy_text(policy_text, "iterative_derive_preservation.secpol")
+
+    assert calls == 2
+    assert result.after_chains == 0
+    assert "derive_type source_a_t -t ordinary_t;" in result.fixed_text
+    assert "derive_type source_b_t -t ordinary_t;" in result.fixed_text
+    # The unrelated source_b_t -> privileged_t pair is non-escalating and must
+    # remain even though the same source statement also contained the cut pair.
+    assert "derive_type source_b_t -t privileged_t;" in result.fixed_text
+    assert "derive_type source_a_t -t privileged_t;" not in result.fixed_text
+
+
 def test_remediate_adas_12svc_cuts_min_edge_and_preserves_review_edges() -> None:
     src_path = REPO_ROOT / "examples/adas_12svc.secpol"
     orig_text = src_path.read_text(encoding="utf-8")
