@@ -59,7 +59,21 @@ Do not label the host-only route as target validation. If any live prerequisite 
 ## Step 1 — Launch the actual resource manager
 Duration: 6:00
 
-The resource-manager experiment is separate from the kprobe/sentry telemetry harness. With QNX SDP 8.0 and QEMU configured, run:
+The resource-manager experiment is separate from the kprobe/sentry telemetry harness.
+
+### Route A — HOST / OFFLINE
+
+If you do not have QNX SDP/QEMU, do **not** run the live `make` command below. Run this locally from the repository root:
+
+```bash
+python3 harness/verify_codelab_resmgr.py evidence/qemu_logs/codelab_resmgr.log
+```
+
+Expected: `CODELAB_RESMGR: PASS`. Then inspect the linked log and identify the allowed attach, separate client open, and denied attach. This verifies a **historical QNX 8.0 QEMU capture** on your host; it does not start QNX or collect a fresh target observation. Continue with the HOST-tagged analysis and challenge steps. Mark fresh QNX boot steps not run.
+
+### Route B — LIVE QNX 8.0 QEMU
+
+With QNX SDP 8.0 and QEMU configured, run:
 
 ```bash
 make qemu-codelab-resmgr
