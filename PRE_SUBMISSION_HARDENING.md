@@ -184,9 +184,8 @@ Status reviewed against `main` on 2026-12-11. This record distinguishes merged f
 - [x] **Full CI after the regression tests:** GitHub Actions CI [run 604](https://github.com/anshika-lamba/secpol-audit/actions/runs/48925444911) passed on Python 3.10 and 3.12 (**656 tests passed on each**), plus browser smoke, VS Code extension build, and Ubuntu/macOS/Windows package-install checks.
 - [x] **Codelab external-link assertion:** replaced the brittle whole-document `https://` substring assertion with parsing of actual HTML `href`, `src`, and `action` attributes. The repaired full CI [run 603](https://github.com/anshika-lamba/secpol-audit/actions/runs/48925289723) passed, and Pages deployment [186](https://github.com/anshika-lamba/secpol-audit/actions/runs/48925288521) succeeded.
 
-### Remaining
+### Deferred — not a submission blocker
 
-- [ ] Audit every current branch against `main`, open-PR heads, tags/releases, and unique commits. The previous live branch listing returned 100 entries on page 1 and 67 on page 2 (167 total at that review); re-count before acting. Do not bulk-delete by age or naming pattern. Preserve any branch with unmerged unique work.
-- [ ] After the audit, delete only branches proven merged or abandoned, then document a branch-retention rule.
+Branch inventory and stale-branch cleanup are intentionally excluded from this pre-submission checklist. No branches are being declared audited, merged, abandoned, or deleted by this change. Preserve branches as-is; revisit repository hygiene after the submission window if needed.
 
-Branch hygiene is repository maintenance, not a code-quality substitute. A branch is deletable only after its commits are verified reachable from `main` or intentionally archived elsewhere. The remaining branch checkboxes are actual repository-maintenance work; no claim is made that branches were deleted or that the audit is complete.
+Branch hygiene is repository maintenance, not a code-quality substitute. A branch is deletable only after its commits are verified reachable from `main` or intentionally archived elsewhere.
