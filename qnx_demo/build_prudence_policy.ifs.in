@@ -8,6 +8,10 @@
     LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
     reopen /dev/text
 
+    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
+    uname -a
+    display_msg "=== QNX_GUEST_UNAME_END ==="
+
     display_msg "=== PRUDENCE_POLICY_RUNTIME_AUDIT_BEGIN ==="
     secpolpush /proc/boot/secpol.bin
 
@@ -23,6 +27,7 @@
 [autoso=add]
 /usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
 libc.so.6
+/proc/boot/uname=uname
 libsecpol.so
 /proc/boot/secpolpush=secpolpush
 /proc/boot/on=on
