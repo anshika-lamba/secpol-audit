@@ -24,7 +24,7 @@ Full scope, provenance, hashes and limitations: [External QNX policy audits](doc
 2. **Verify** — compile with QNX `secpolcompile`, build IFS images with `mkifs`, boot QNX Neutrino 8.0 under QEMU x86_64 TCG, and correlate selected probe outcomes with `libsecpolev` kernel events.
 3. **Remediate** — generate a reviewable weighted-cut policy candidate using the Edmonds–Karp-based engine, then compile and boot the engine-generated output in the QNX workflow. The cut is computed over the modeled transition graph; it is not a proof of globally optimal remediation or production safety.
 
-<badge-placeholder/>
+
 
 **Live evidence:** [QNX 8.0 QEMU workflow](.github/workflows/qemu-sentry.yml) · [Latest successful live run — Run 56](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) · [Host CI workflow](.github/workflows/ci.yml). The Run 56 link is the last successful run before the IPC and build-stamp changes in this branch; replace it with the new green run after merge.
 
