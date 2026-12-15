@@ -25,7 +25,7 @@ def _run_fake_qemu(
     qemu_bin = bin_dir / "qemu-system-x86_64"
     guest_stamp = (
         "printf '=== QNX_GUEST_UNAME_BEGIN ===\\nQNX Neutrino 8.0 x86_64 test\\n"
-        "=== QNX_GUEST_UNAME_END ===\\n'\\n"
+        "=== QNX_GUEST_UNAME_END ===\\n'" + "\n"
         if emit_guest_uname
         else ""
     )
