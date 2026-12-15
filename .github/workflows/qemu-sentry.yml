@@ -1,5 +1,9 @@
 name: QNX 8.0 Live QEMU Sentry
 
+concurrency:
+  group: qnx-sentry-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
