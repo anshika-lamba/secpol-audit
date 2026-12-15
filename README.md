@@ -34,13 +34,13 @@ Full scope, provenance, hashes and limitations: [External QNX policy audits](doc
 |---|---|
 | `secpolcompile` | [Live differential-oracle and vendor-fixture compile](.github/workflows/qemu-sentry.yml#L83-L95) · [policy compilation rules](qnx_demo/Makefile#L59-L74) |
 | `secpolgenerate` | [QNX boot capture](qnx_demo/secpolgen_capture.ifs#L16-L45) · [capture extraction](harness/extract_secpolgen.py) |
-| `libsecpolev` | [Sentry library included in the QNX IFS](qnx_demo/build_sentry.ifs.in#L38-L48) · [native sentry implementation](qnx_demo/secpol_sentry.c#L1-L12) |
+| `libsecpolev` | [Sentry library included in the QNX IFS](qnx_demo/build_sentry.ifs.in#L38-L48) · [native event ingestion](qnx_demo/secpol_sentry.c#L36-L36) · [event collection and PID/type attribution](qnx_demo/secpol_sentry.c#L237-L326) |
 | `mkifs` | [QNX live image-build workflow](.github/workflows/qemu-sentry.yml#L83-L95) · [IFS build targets](qnx_demo/Makefile#L81-L129) |
 | `settypeid` | [Type-transition edge modeling](secpol_audit/paths.py#L274-L368) · [QNX target-side probe](qnx_demo/kprobe.c#L174-L216) |
 | `procmgr_ability` | [Policy ability parsing and regression coverage](tests/test_parser_secpol.py#L218-L238). This is parser/policy coverage, not a claim that the demo invokes the C API directly. |
 | `channel_connect` | [Separate IPC candidate pass](secpol_audit/paths.py#L348-L368) · [QNX `name_open()` probe](qnx_demo/kprobe.c#L221-L249) |
 
-Each QEMU serial log now includes the QNX guest's `uname -a` output and a harness provenance header. QNX SDP 8.0's documented `secpolcompile` syntax has no version switch; the harness therefore records the installed SDP baseline and the resolved compiler binary's SHA-256 rather than inventing a version string.
+New QEMU serial logs emitted by the harness include the QNX guest's `uname -a` output and a harness provenance header. QNX SDP 8.0's documented `secpolcompile` syntax has no version switch; the harness therefore records the installed SDP baseline and the resolved compiler binary's SHA-256 rather than inventing a version string.
 
 [Product overview](https://anshika-lamba.github.io/secpol-audit/) · [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) · [Architecture and code map](docs/ARCHITECTURE.md) · [For judges](docs/JUDGE_GUIDE.md) · [Submission and evidence notes](docs/SUBMISSION.md) · [External audits](docs/EXTERNAL_POLICY_AUDITS.md)
 
