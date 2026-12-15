@@ -136,14 +136,12 @@ make verify-offline
 
 | Directory | What lives there |
 |---|---|
-| `secpol_audit/` | Host parser, policy model, reachability, remediation, verification and service layer; `mcp_server/` provides the read-only MCP server. |
+| `secpol_audit/` | Core host parser, policy model, reachability, remediation and verification engine. |
 | `qnx_demo/` | QNX-native probes, sentry, resource-manager exercise, policy variants and IFS templates. |
 | `harness/` | QEMU orchestration, capture verification, evidence manifests and UI generators. |
 | `evidence/` | Committed QEMU logs, completeness records, provenance receipts and checksums. |
-| `web-dashboard/` | Workbench source/template. |
-| `docs/` | Published product pages, Explorer, Workbench, codelab and reviewer documentation. |
+| `docs/` | Product overview, codelab, evidence receipts and reviewer documentation. |
 | `tests/` | Unit, adversarial, parser, CLI, browser and evidence-replay tests. |
-| `vscode-extension/` | Optional VS Code integration; built and checked in CI. |
 
 For the full data-flow diagram, file-level entry points, generator relationships and trust boundaries, see **[Architecture and code map](docs/ARCHITECTURE.md)** or the shorter **[reviewer map](docs/REVIEWER_MAP.md)**.
 
