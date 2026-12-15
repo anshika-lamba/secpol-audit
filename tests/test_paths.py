@@ -307,3 +307,105 @@ def test_setgid_zero_and_numeric_ranges_are_privileged() -> None:
     )
     specs = [rule.abilities[0] for rule in pol.ability_rules]
     assert [is_privileged_ability(spec)[0] for spec in specs] == [True, True, False]
+
+
+def test_one_hop_ipc_deputy_candidate_is_separate_from_escalation() -> None:
+    pol = parse_secpol_text(
+        """
+        type client_t;
+        type privileged_server_t;
+        allow privileged_server_t self:ability { io mem_phys:sysram };
+        allow client_t privileged_server_t : channel connect;
+        """,
+        "ipc_one_hop.secpol",
+    )
+    res = analyze_paths(pol)
+    assert res.escalation_edges == []
+    assert res.escalation_paths == []
+    assert len(res.ipc_deputy_paths) == 1
+    candidate = res.ipc_deputy_paths[0]
+    assert candidate.nodes == ("client_t", "privileged_server_t")
+    assert candidate.hops == 1
+    assert candidate.edges[0].mechanism == "channel_connect"
+    assert "ability:io" in candidate.sink_reasons
+
+
+def test_multi_hop_ipc_deputy_candidate_traverses_channel_connect_only() -> None:
+    pol = parse_secpol_text(
+        """
+        type client_t;
+        type broker_t;
+        type privileged_service_t;
+        allow client_t broker_t : channel connect;
+        allow broker_t privileged_service_t : channel connect;
+        allow privileged_service_t self:ability { prot_exec pathspace };
+        """,
+        "ipc_multi_hop.secpol",
+    )
+    res = analyze_paths(pol)
+    assert res.escalation_edges == []
+    assert res.escalation_paths == []
+    assert len(res.ipc_deputy_paths) == 1
+    candidate = res.ipc_deputy_paths[0]
+    assert candidate.nodes == ("client_t", "broker_t", "privileged_service_t")
+    assert candidate.hops == 2
+    assert all(edge.mechanism == "channel_connect" for edge in candidate.edges)
+
+
+def test_ipc_deputy_pass_does_not_change_settypeid_escalation_counts() -> None:
+    pol = parse_secpol_text(
+        """
+        type client_t;
+        type worker_t;
+        type privileged_server_t;
+        allow client_t self:ability settypeid:worker_t;
+        allow worker_t self:ability io;
+        allow client_t privileged_server_t : channel connect;
+        allow privileged_server_t self:ability mem_phys:sysram;
+        """,
+        "ipc_and_transition.secpol",
+    )
+    res = analyze_paths(pol)
+    assert len(res.escalation_edges) == 1
+    assert len(res.escalation_paths) == 1
+    assert res.escalation_paths[0].nodes == ("client_t", "worker_t")
+    assert len(res.ipc_deputy_paths) == 1
+    assert res.ipc_deputy_paths[0].nodes == ("client_t", "privileged_server_t")
+    assert all(edge.kind == "ESCALATION" for edge in res.escalation_edges)
+
+
+def test_benign_channel_connect_without_privileged_endpoint_is_not_flagged() -> None:
+    pol = parse_secpol_text(
+        """
+        type client_t;
+        type status_server_t;
+        allow client_t status_server_t : channel connect;
+        allow status_server_t self:ability { channel_connect };
+        """,
+        "ipc_benign.secpol",
+    )
+    res = analyze_paths(pol)
+    assert res.ipc_deputy_paths == []
+    assert res.escalation_paths == []
+
+
+def test_channel_connect_ability_subrange_can_reach_privileged_endpoint() -> None:
+    pol = parse_secpol_text(
+        """
+        type client_t;
+        type broker_t;
+        type privileged_service_t;
+        allow client_t self:ability channel_connect:broker_t;
+        allow broker_t self:ability channel_connect:privileged_service_t;
+        allow privileged_service_t self:ability { io };
+        """,
+        "ipc_ability_edges.secpol",
+    )
+    res = analyze_paths(pol)
+    assert len(res.ipc_deputy_paths) == 1
+    assert res.ipc_deputy_paths[0].nodes == (
+        "client_t",
+        "broker_t",
+        "privileged_service_t",
+    )
+    assert res.escalation_paths == []
