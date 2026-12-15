@@ -23,7 +23,16 @@ def _run_fake_qemu(
     bin_dir.mkdir(exist_ok=True)
 
     qemu_bin = bin_dir / "qemu-system-x86_64"
-    qemu_bin.write_text(f"#!/usr/bin/env bash\n{qemu_script}\n", encoding="utf-8")
+    guest_stamp = (
+        "printf '=== QNX_GUEST_UNAME_BEGIN ===\\nQNX Neutrino 8.0 x86_64 test\\n"
+        "=== QNX_GUEST_UNAME_END ===\\n'\\n"
+        if emit_guest_uname
+        else ""
+    )
+    qemu_bin.write_text(
+        f"#!/usr/bin/env bash\\n{guest_stamp}{qemu_script}\\n",
+        encoding="utf-8",
+    )
     qemu_bin.chmod(0o755)
 
     if fake_tee_fail:
