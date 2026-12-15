@@ -8,12 +8,12 @@
     LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
     reopen /dev/text
 
-    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
-    uname -a
-    display_msg "=== QNX_GUEST_UNAME_END ==="
 
     display_msg "=== PRUDENCE_POLICY_RUNTIME_AUDIT_BEGIN ==="
     secpolpush /proc/boot/secpol.bin
+    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
+    on -T prudence_supervisor_t /proc/boot/uname -a
+    display_msg "=== QNX_GUEST_UNAME_END ==="
 
     # user_root_t is allowed to enter only the PRUDENCE supervisor type.
     # The supervisor then exercises the exact upstream type transitions.
