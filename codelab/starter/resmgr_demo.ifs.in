@@ -12,7 +12,7 @@
     display_msg "=== CODELAB_RESMGR_BEGIN ==="
     secpolpush /proc/boot/secpol.bin
     display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
-    on -T codelab_probe_t /proc/boot/uname -a
+    on -T codelab_probe_t -u 28:28 /proc/boot/uname -a
     display_msg "=== QNX_GUEST_UNAME_END ==="
 
     on -T codelab_resmgr_allow_t -u 27:27 /proc/boot/minimal_resmgr /dev/codelab_allow &
