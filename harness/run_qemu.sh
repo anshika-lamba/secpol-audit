@@ -148,7 +148,7 @@ fi
 # Fail closed if the QNX guest did not actually print uname -a. The host uname
 # in the preamble is provenance only and must never be mistaken for guest data.
 if ! awk '
-    { gsub(/\\r/, "") }
+    { gsub(/\r/, "") }
     /=== QNX_GUEST_UNAME_BEGIN ===/ { in_stamp=1; next }
     in_stamp && /=== QNX_GUEST_UNAME_END ===/ { closed=1; exit }
     in_stamp && NF { found=1 }
