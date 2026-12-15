@@ -48,10 +48,12 @@
     display_msg "=== SECPOL_AUDIT_DONE ==="
 }
 
+/proc/boot/toybox=${QNX_TARGET}/x86_64/usr/bin/toybox
+[type=link] /proc/boot/uname=toybox
+
 [autoso=add]
 /usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
 libc.so.6
-/proc/boot/uname=uname
 libsecpol.so=libsecpol-gen.so.1
 /proc/boot/secpolgenerate=secpolgenerate
 /proc/boot/secpolpush=secpolpush
