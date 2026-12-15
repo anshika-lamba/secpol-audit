@@ -16,7 +16,17 @@ on:
       - "qnx_demo/prudence_policy_probe.c"
       - "qnx_demo/build_prudence_policy.ifs.in"
       - "qnx_demo/Makefile"
+      - "qnx_demo/build.ifs.in"
+      - "qnx_demo/build_sentry.ifs.in"
+      - "qnx_demo/build_blast.ifs.in"
+      - "qnx_demo/build_adas_blast.ifs.in"
+      - "qnx_demo/secpolgen_capture.ifs"
+      - "qnx_demo/mutants/M2_untyped_server.ifs"
+      - "codelab/starter/resmgr_demo.ifs.in"
+      - "harness/run_qemu.sh"
       - "harness/verify_prudence_policy_runtime.py"
+      - "tests/test_run_qemu.py"
+      - ".github/workflows/qemu-sentry.yml"
       - "Makefile"
 
 permissions:
