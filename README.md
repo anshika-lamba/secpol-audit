@@ -40,7 +40,7 @@ Full scope, provenance, hashes and limitations: [External QNX policy audits](doc
 | `procmgr_ability` | [Policy ability parsing and regression coverage](tests/test_parser_secpol.py#L218-L238). This is parser/policy coverage, not a claim that the demo invokes the C API directly. |
 | `channel_connect` | [Separate IPC candidate pass](secpol_audit/paths.py#L348-L368) · [QNX `name_open()` probe](qnx_demo/kprobe.c#L221-L249) |
 
-New QEMU serial logs emitted by the harness include the QNX guest's `uname -a` output and a harness provenance header. QNX SDP 8.0's documented `secpolcompile` syntax has no version switch; the harness therefore records the installed SDP baseline and the resolved compiler binary's SHA-256 rather than inventing a version string.
+New QEMU serial logs emitted by the harness include the QNX guest's `uname -a` output and a harness provenance header. QNX SDP 8.0's [documented `secpolcompile` syntax](https://qnx.com/developers/docs/8.0/com.qnx.doc.neutrino.utilities/topic/s/secpolcompile.html) has no version switch; the harness therefore records the installed SDP baseline and the resolved compiler binary's SHA-256 rather than inventing a version string.
 
 [Product overview](https://anshika-lamba.github.io/secpol-audit/) · [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) · [Architecture and code map](docs/ARCHITECTURE.md) · [For judges](docs/JUDGE_GUIDE.md) · [Submission and evidence notes](docs/SUBMISSION.md) · [External audits](docs/EXTERNAL_POLICY_AUDITS.md)
 
