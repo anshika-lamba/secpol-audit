@@ -256,7 +256,8 @@ def test_qnx_ifs_templates_emit_guest_uname_build_stamp() -> None:
         assert 'display_msg "=== QNX_GUEST_UNAME_BEGIN ==="' in content, relative
         assert "uname -a" in content, relative
         assert 'display_msg "=== QNX_GUEST_UNAME_END ==="' in content, relative
-        assert "/proc/boot/uname=uname" in content, relative
+        assert "/proc/boot/toybox=${QNX_TARGET}/x86_64/usr/bin/toybox" in content, relative
+        assert "[type=link] /proc/boot/uname=toybox" in content, relative
 
 
 def test_qemu_log_fails_when_guest_uname_stamp_is_missing(tmp_path: Path) -> None:
