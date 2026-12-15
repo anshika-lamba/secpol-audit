@@ -8,14 +8,14 @@
     LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
     reopen /dev/text
 
-    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
-    uname -a
-    display_msg "=== QNX_GUEST_UNAME_END ==="
 
     display_msg "=== SECPOLGEN_CAPTURE_BEGIN ==="
     secpolgenerate -N -u -t 50 &
     waitfor /dev/secpolgenerate/policy 5
     secpolpush
+    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
+    on -T slogger2_t /proc/boot/uname -a
+    display_msg "=== QNX_GUEST_UNAME_END ==="
 
     on -T slogger2_t /proc/boot/slogger2 &
     waitfor /dev/slog2 3
