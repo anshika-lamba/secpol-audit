@@ -8,8 +8,12 @@
     LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
     reopen /dev/text
 
+
     display_msg "=== SECPOL_AUDIT_MUTANT=@MUTANT_NAME@ ==="
     secpolpush /proc/boot/secpol.bin
+    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
+    on -T ivi_ui_t /proc/boot/uname -a
+    display_msg "=== QNX_GUEST_UNAME_END ==="
 
     @CAN_SERVER_CMD@
     waitfor /dev/name/local/can_ctrl 5
@@ -27,6 +31,7 @@
 [autoso=add]
 /usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
 libc.so.6
+/proc/boot/uname=uname
 libsecpol.so
 /proc/boot/secpolpush=secpolpush
 /proc/boot/on=on

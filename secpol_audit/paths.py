@@ -13,6 +13,7 @@ from secpol_audit.ir import (
     Finding,
     GraphEdge,
     IfsIR,
+    IPCDeputyPath,
     PathAnalysisResult,
     PolicyIR,
     Severity,
@@ -491,6 +492,78 @@ def analyze_paths(
                                     )
                                 )
 
+    # Static IPC deputy-candidate pass. Traverse only channel_connect review edges;
+    # never mix these with settypeid/derive_type/default_spawn_type transitions.
+    # A destination must expose an additional privileged ability or configured
+    # privileged attach. channel_connect itself is excluded as a sink capability.
+    ipc_adjacency: dict[str, list[GraphEdge]] = defaultdict(list)
+    ipc_edge_seen: set[tuple[str, str]] = set()
+    for edge in review_edges:
+        if edge.mechanism != "channel_connect" or edge.src == edge.dst:
+            continue
+        pair = (edge.src, edge.dst)
+        if pair not in ipc_edge_seen:
+            ipc_edge_seen.add(pair)
+            ipc_adjacency[edge.src].append(edge)
+    for edges in ipc_adjacency.values():
+        edges.sort(key=lambda edge: (edge.dst, edge.span.file, edge.span.line))
+
+    ipc_sink_reasons = {
+        tname: tuple(
+            reason for reason in reasons
+            if _normalize_reason_key(reason) != "ability:channel_connect"
+        )
+        for tname, reasons in sink_reasons_by_type.items()
+    }
+    ipc_sink_keys = {
+        tname: {_normalize_reason_key(reason) for reason in reasons}
+        for tname, reasons in ipc_sink_reasons.items()
+    }
+    ipc_deputy_paths: list[IPCDeputyPath] = []
+    ipc_sources = [from_type] if from_type is not None else sorted(policy.types)
+    for source in ipc_sources:
+        if source not in policy.types:
+            continue
+        source_keys = ipc_sink_keys.get(source, set())
+        queue_ipc: deque[tuple[str, tuple[str, ...], tuple[GraphEdge, ...]]] = deque(
+            [(source, (source,), ())]
+        )
+        visited = {source}
+        while queue_ipc:
+            current, nodes_so_far, edges_so_far = queue_ipc.popleft()
+            if len(edges_so_far) >= max_depth:
+                continue
+            for edge in ipc_adjacency.get(current, []):
+                target = edge.dst
+                if target in visited:
+                    continue
+                new_nodes = nodes_so_far + (target,)
+                new_edges = edges_so_far + (edge,)
+                if to_type is None or target == to_type:
+                    target_reasons = ipc_sink_reasons.get(target, ())
+                    gained = ipc_sink_keys.get(target, set()) - source_keys
+                    if target_reasons and gained:
+                        ipc_deputy_paths.append(
+                            IPCDeputyPath(
+                                source=source,
+                                sink=target,
+                                nodes=new_nodes,
+                                edges=new_edges,
+                                sink_reasons=tuple(
+                                    reason for reason in target_reasons
+                                    if _normalize_reason_key(reason) in gained
+                                ),
+                                hops=len(new_edges),
+                            )
+                        )
+                # BFS guarantees this is the shortest path to this endpoint. Keep
+                # traversing through it as well: a later endpoint may expose still
+                # more privileged capabilities through another IPC hop.
+                visited.add(target)
+                queue_ipc.append((target, new_nodes, new_edges))
+
+    ipc_deputy_paths.sort(key=lambda path: (path.hops, path.nodes))
+
     # Build adjacency list strictly from ESCALATION edges (ignoring self-loops!)
     # Deduplicate parallel edges between same (u, v) for path search while preserving determinism
     mech_priority = {"settypeid": 0, "default_spawn_type": 1, "derive_type": 2}
@@ -701,4 +774,5 @@ def analyze_paths(
         review_edges=review_edges,
         escalation_paths=escalation_paths,
         findings=findings,
+        ipc_deputy_paths=ipc_deputy_paths,
     )

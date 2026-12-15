@@ -4,17 +4,45 @@
 
 [![Watch the demo](https://img.youtube.com/vi/Q2p0Yi9abw8/hqdefault.jpg)](https://youtu.be/Q2p0Yi9abw8)
 
-**secpol-audit finds multi-hop `.secpol`/`.ifs` privilege paths, proves kernel behavior on booted QNX 8.0 via `libsecpolev`, verifies its engine-generated minimal-cut fix on target, and exposes 13 confined read-only tools to AI agents over MCP.**
+**secpol-audit audits QNX 8.0 `.secpol`/`.ifs` policies, separates type-transition escalation from IPC access to privileged endpoints, verifies selected operations against live QNX kernel events, and produces reviewable weighted-cut remediation candidates.**
 
-## Start here
+## For judges
 
-- **[Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html)** — trace reachable security types and inspect each edge's evidence level.
-- **[Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html)** — inspect findings, vulnerable/fixed captures, evidence records and remediation proposals.
-- **[`secpol-audit-mcp` (13 Read-Only MCP Tools)](docs/MCP.md)** — zero-dependency JSON-RPC 2.0 `stdio` server (protocol revision `2025-06-18`) for Claude Desktop and VS Code Copilot; strict `--workspace` confinement rejects traversal and symlink escapes with `SECURITY_ERROR`; outputs are redacted and bounded to 64 KB. It exposes 3 resources and 5 prompts. Optional CLI narrative synthesis is available with `secpol-audit explain --provider anthropic`; the MCP server itself does not call a model.
-- **[External QNX Policy Audits](docs/EXTERNAL_POLICY_AUDITS.md)** — four audited inputs: QNX `secpolgenerate` output, a QNX SDP 8.0 vendor documentation fixture (passed `secpolcompile` in Run 53), and two pinned third-party QNX policies. Host-side static remediation removes two one-hop escalation paths in the pinned Prudence Rover snapshot while preserving all 13 review edges. Separately, Run 56 booted the pinned Prudence-Rover policy in the QNX 8.0 QEMU workflow; this does not mean the static-remediated third-party snapshot was compiled or booted.
-- **PyPI 10-second demo:** `python -m pip install secpol-audit && secpol-audit demo --quick`
+The two external policy inputs are presented before the project's own demonstration policy so reviewers can distinguish independent source material from the authored scenario.
 
-[Product overview](https://anshika-lamba.github.io/secpol-audit/) · [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) · [Architecture and code map](docs/ARCHITECTURE.md) · [For judges](docs/JUDGE_GUIDE.md) · [Submission and evidence notes](docs/SUBMISSION.md) · [MCP server](docs/MCP.md) · [External audits](docs/EXTERNAL_POLICY_AUDITS.md)
+| Policy input | Audit result | Evidence boundary |
+|---|---|---|
+| [QNX SDP 8.0 Utilities Reference example](tests/fixtures/external/qnx8_secpol_utility_example.secpol) | Parser compatibility checked; the exact fixture passed QNX 8.0 `secpolcompile` in [Run 53](https://github.com/anshika-lamba/secpol-audit/actions/runs/48699358432). | Vendor documentation excerpt; no image boot or runtime-enforcement claim. |
+| [Pinned Prudence Rover policy](tests/fixtures/external/prudence_rover_qnx8_merged_policy.secpol) | Static audit found two one-hop type-transition paths; the host remediation output removed those paths while preserving 13 review edges. The original pinned snapshot was separately booted in [Run 56](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522). | The remediated third-party copy has **not** been compiled or booted. The runtime run applies to the original pinned snapshot, not the remediated copy. |
+| [M3 sentry demonstration policy](qnx_demo/mutants/M3_sentry_escalate.secpol) | Project-authored two-hop scenario used to exercise process lineage and QNX event correlation. | Demonstration fixture, not an external/customer policy or a real vehicle compromise. |
+
+Full scope, provenance, hashes and limitations: [External QNX policy audits](docs/EXTERNAL_POLICY_AUDITS.md).
+
+## The three-step CI loop
+
+1. **Audit** — parse the `.secpol` policy and `.ifs` boot wiring; report type-transition escalation chains separately from static IPC deputy candidates.
+2. **Verify** — compile with QNX `secpolcompile`, build IFS images with `mkifs`, boot QNX Neutrino 8.0 under QEMU x86_64 TCG, and correlate selected probe outcomes with `libsecpolev` kernel events.
+3. **Remediate** — generate a reviewable weighted-cut policy candidate using the Edmonds–Karp-based engine, then compile and boot the engine-generated output in the QNX workflow. The cut is computed over the modeled transition graph; it is not a proof of globally optimal remediation or production safety.
+
+
+
+**Live evidence:** [QNX 8.0 QEMU workflow](.github/workflows/qemu-sentry.yml) · [Latest successful live run — Run 56](https://github.com/anshika-lamba/secpol-audit/actions/runs/48735800522) · [Host CI workflow](.github/workflows/ci.yml). The Run 56 link is the last successful run before the IPC and build-stamp changes in this branch; replace it with the new green run after merge.
+
+## QNX-Specific Technologies Map
+
+| QNX technology | Where this project uses or models it |
+|---|---|
+| `secpolcompile` | [Live differential-oracle and vendor-fixture compile](.github/workflows/qemu-sentry.yml#L83-L95) · [policy compilation rules](qnx_demo/Makefile#L59-L74) |
+| `secpolgenerate` | [QNX boot capture](qnx_demo/secpolgen_capture.ifs#L16-L45) · [capture extraction](harness/extract_secpolgen.py) |
+| `libsecpolev` | [Sentry library included in the QNX IFS](qnx_demo/build_sentry.ifs.in#L38-L48) · [native event ingestion](qnx_demo/secpol_sentry.c#L36-L36) · [event collection and PID/type attribution](qnx_demo/secpol_sentry.c#L237-L326) |
+| `mkifs` | [QNX live image-build workflow](.github/workflows/qemu-sentry.yml#L83-L95) · [IFS build targets](qnx_demo/Makefile#L81-L129) |
+| `settypeid` | [Type-transition edge modeling](secpol_audit/paths.py#L274-L368) · [QNX target-side probe](qnx_demo/kprobe.c#L174-L216) |
+| `procmgr_ability` | [Policy ability parsing and regression coverage](tests/test_parser_secpol.py#L218-L238). This is parser/policy coverage, not a claim that the demo invokes the C API directly. |
+| `channel_connect` | [Separate IPC candidate pass](secpol_audit/paths.py#L348-L368) · [QNX `name_open()` probe](qnx_demo/kprobe.c#L221-L249) |
+
+New QEMU serial logs emitted by the harness include the QNX guest's `uname -a` output and a harness provenance header. QNX SDP 8.0's documented `secpolcompile` syntax has no version switch; the harness therefore records the installed SDP baseline and the resolved compiler binary's SHA-256 rather than inventing a version string.
+
+[Product overview](https://anshika-lamba.github.io/secpol-audit/) · [QNX codelab](https://anshika-lamba.github.io/secpol-audit/codelab/) · [Architecture and code map](docs/ARCHITECTURE.md) · [For judges](docs/JUDGE_GUIDE.md) · [Submission and evidence notes](docs/SUBMISSION.md) · [External audits](docs/EXTERNAL_POLICY_AUDITS.md)
 
 ---
 
@@ -47,38 +75,6 @@ ivi_ui_t (PID 16388)
 The separate fixed-policy experiment blocks the second transition with `EPERM`. These are separate captures, not one continuous before/after trace.
 
 **Important boundary:** `can_hal_t` is a protected demonstration service endpoint. This project does not demonstrate physical CAN-bus access, steering/braking control, or compromise of a real vehicle. The committed runtime evidence is QNX Neutrino 8.0 under QEMU x86_64 TCG, not physical hardware.
-
-## How to use the product
-
-<details open>
-<summary><strong>1. Explore the blast radius</strong></summary>
-
-Open the [Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html). Choose a starting security type and inspect the reachable types and paths. Treat the labels as part of the result: a static relationship is not automatically a runtime-observed relationship.
-</details>
-
-<details>
-<summary><strong>2. Investigate the evidence and proposed fix</strong></summary>
-
-Open the [Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html). Inspect the findings, the vulnerable and fixed captures, the remediation proposal and its diff. The tool proposes changes for review; it does not silently deploy a production policy.
-</details>
-
-<details>
-<summary><strong>3. Verify what happened on QNX</strong></summary>
-
-The target-side probes record selected syscall outcomes. A separate sentry consumes QNX security events through `libsecpolev`. The verifier correlates records under explicit PID and completeness rules. Inspect the [Run 54 artifact index](evidence/run_54/ARTIFACT_INDEX.json) and [raw QEMU captures](evidence/qemu_logs/).
-</details>
-
-<details>
-<summary><strong>4. Connect an AI coding agent</strong></summary>
-
-Install the package, then configure Claude Desktop or VS Code Copilot to launch the read-only MCP server with a confined workspace:
-
-```bash
-secpol-audit-mcp --workspace /path/to/repo
-```
-
-The server exposes 13 read-only tools, 3 resources and 5 prompts over JSON-RPC 2.0 `stdio`. Paths are confined to the selected workspace; see [MCP setup, inventory and security controls](docs/MCP.md).
-</details>
 
 ## What the evidence labels mean
 
@@ -147,9 +143,20 @@ make verify-offline
 | `web-dashboard/` | Workbench source/template. |
 | `docs/` | Published product pages, Explorer, Workbench, codelab and reviewer documentation. |
 | `tests/` | Unit, adversarial, parser, CLI, browser and evidence-replay tests. |
-| `vscode-extension/` | VS Code integration for policy analysis, path exploration, Build Doctor, remediation review and MCP setup; built and checked in CI. |
+| `vscode-extension/` | Optional VS Code integration; built and checked in CI. |
 
 For the full data-flow diagram, file-level entry points, generator relationships and trust boundaries, see **[Architecture and code map](docs/ARCHITECTURE.md)** or the shorter **[reviewer map](docs/REVIEWER_MAP.md)**.
+
+## Optional integrations
+
+The core Audit → Verify → Remediate workflow is available through the CLI and GitHub Actions. These interfaces are optional ways to inspect or integrate its results:
+
+- **Browser surfaces:** [Blast-Radius Explorer](https://anshika-lamba.github.io/secpol-audit/blast-explorer.html) and [Policy Assurance Workbench](https://anshika-lamba.github.io/secpol-audit/workbench.html).
+- **Terminal UI:** `secpol-audit-tui` for an interactive local view.
+- **VS Code extension:** [extension source](vscode-extension/) for editor-based policy analysis and remediation review.
+- **MCP server:** [setup and security model](docs/MCP.md); launches with `secpol-audit-mcp --workspace /path/to/repo` and exposes confined read-only tools.
+
+These integrations do not replace the policy parser, QNX compiler/image build, target-side probes, or evidence verifier.
 
 ## Why this project
 

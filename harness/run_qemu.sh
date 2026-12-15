@@ -69,6 +69,31 @@ fi
 
 mkdir -p "$(dirname "$OUTPUT_LOG")"
 
+# Preserve host/toolchain provenance in every serial log. The guest's own
+# uname -a is emitted by each QNX IFS startup script (QNX_GUEST_UNAME markers).
+# QNX SDP 8.0 secpolcompile has no documented --version switch; record the
+# installed baseline, resolved executable and binary digest instead of guessing.
+SECPOLCOMPILE_PATH="$(command -v secpolcompile 2>/dev/null || true)"
+{
+    echo "=== SECPOL_AUDIT_BUILD_STAMP_BEGIN ==="
+    echo "QNX_SDP_BASELINE=${QNX_SDP_VERSION:-UNSPECIFIED (set QNX_SDP_VERSION to identify the installed baseline)}"
+    echo "HOST_UNAME=$(uname -a)"
+    if [ -n "$SECPOLCOMPILE_PATH" ]; then
+        echo "SECPOLCOMPILE_PATH=$SECPOLCOMPILE_PATH"
+        if command -v sha256sum >/dev/null 2>&1; then
+            echo "SECPOLCOMPILE_SHA256=$(sha256sum "$SECPOLCOMPILE_PATH" | awk '{print $1}')"
+        else
+            echo "SECPOLCOMPILE_SHA256=UNAVAILABLE (sha256sum not installed)"
+        fi
+    else
+        echo "SECPOLCOMPILE_PATH=UNAVAILABLE"
+        echo "SECPOLCOMPILE_SHA256=UNAVAILABLE"
+    fi
+    echo "SECPOLCOMPILE_VERSION=NO_DOCUMENTED_VERSION_SWITCH; use QNX_SDP_BASELINE plus binary SHA256"
+    echo "QNX_GUEST_UNAME=emitted inside IFS startup script between QNX_GUEST_UNAME markers"
+    echo "=== SECPOL_AUDIT_BUILD_STAMP_END ==="
+} > "$OUTPUT_LOG"
+
 echo "[run_qemu.sh] Booting $IFS_IMAGE under QEMU x86_64 TCG (timeout=${TIMEOUT_SEC}s)..."
 echo "[run_qemu.sh] Capturing full serial console to $OUTPUT_LOG"
 
@@ -98,7 +123,7 @@ timeout --foreground "${TIMEOUT_SEC}" \
         -no-reboot \
         -serial mon:stdio \
         -kernel "$IFS_IMAGE" \
-    | tee "$OUTPUT_LOG"
+    | tee -a "$OUTPUT_LOG"
 PIPE_RCS=("${PIPESTATUS[@]}")
 set -e
 

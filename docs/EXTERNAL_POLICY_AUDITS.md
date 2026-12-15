@@ -1,8 +1,8 @@
 # QNX 8.0 policy audit: generated, vendor-documentation, and pinned external policies
 
 **Status:** provenance-attributed audits of one QNX-generated policy, one vendor syntax example, and two pinned third-party policy snapshots  
-**Audit scope:** source provenance, parser compatibility, host-side findings, graph analysis, and static remediation invariants  
-**QNX compiler status:** the vendor documentation fixture passed QNX SDP 8.0 `secpolcompile` in Run 53; the two third-party snapshots have not been compiled or booted here
+**Audit scope:** source provenance, parser compatibility, host-side findings, graph analysis, static remediation invariants, and the separately recorded Run 56 Prudence runtime exercise  
+**QNX compiler/runtime status:** the vendor documentation fixture passed QNX SDP 8.0 `secpolcompile` in Run 53. The original pinned Prudence snapshot was compiled and booted in Run 56; its host-remediated copy was not compiled or booted. The J24 snapshot was not compiled or booted.
 
 ## Executive summary
 
@@ -13,7 +13,7 @@ This audit records four distinct inputs and does not conflate their provenance o
 3. **Prudence Rover policy:** a public hackathon-project snapshot pinned to an immutable upstream commit; not a production deployment.
 4. **Ephemeral V2V J24 policy:** a public draft/candidate snapshot pinned to an immutable upstream commit; not certified.
 
-The two third-party snapshots are now exercised through parser, graph analysis, checks, and static remediation in CI. The Prudence snapshot has two one-hop escalation paths that the remediation engine removes while preserving all 13 review edges. The J24 snapshot has no escalation paths before or after remediation; the engine leaves it unchanged and preserves all 12 review edges. These are host-side static results only, not QNX compiler or runtime evidence.
+The two third-party snapshots are exercised through parser, graph analysis, checks, and static remediation in CI. The Prudence snapshot has two one-hop escalation paths that the host remediation engine removes while preserving all 13 review edges. Separately, Run 56 compiled and booted the original pinned Prudence snapshot and exercised its declared runtime boundaries; that run does not apply to the remediated output. The J24 snapshot has no escalation paths before or after remediation; the engine leaves it unchanged and preserves all 12 review edges. The J24 analysis and both remediation outputs remain host-side static results.
 
 
 ## Audit A — QNX-generated runtime policy

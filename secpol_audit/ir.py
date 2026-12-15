@@ -391,15 +391,51 @@ class EscalationPath:
         }
 
 
+@dataclass(frozen=True)
+class IPCDeputyPath:
+    """Static IPC reachability candidate to a type with additional privileged capabilities.
+
+    This is a policy-path candidate, not proof that the server exposes a callable
+    deputy operation or that a client can exercise the server's privileges.
+    """
+
+    source: str
+    sink: str
+    nodes: tuple[str, ...]
+    edges: tuple[GraphEdge, ...]
+    sink_reasons: tuple[str, ...]
+    hops: int
+
+    def chain_str(self) -> str:
+        return " -> ".join(self.nodes)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "classification": "STATIC_IPC_DEPUTY_CANDIDATE",
+            "source": self.source,
+            "sink": self.sink,
+            "chain": self.chain_str(),
+            "nodes": list(self.nodes),
+            "hops": self.hops,
+            "sink_reasons": list(self.sink_reasons),
+            "edges": [edge.to_dict() for edge in self.edges],
+            "limitation": (
+                "Static channel-connect reachability to a type with additional "
+                "privileged capabilities; service request semantics are not modeled."
+            ),
+        }
+
+
 @dataclass
 class PathAnalysisResult:
-    """Full graph and escalation-path analysis output."""
+    """Full graph, escalation-path, and IPC-deputy-candidate analysis output."""
 
     nodes: dict[str, dict[str, Any]]
     escalation_edges: list[GraphEdge]
     review_edges: list[GraphEdge]
     escalation_paths: list[EscalationPath]
     findings: list[Finding] = field(default_factory=list)
+    ipc_deputy_paths: list[IPCDeputyPath] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

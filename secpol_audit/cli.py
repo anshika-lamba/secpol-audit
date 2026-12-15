@@ -153,6 +153,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
             },
             "findings": [f.to_dict() for f in findings],
             "escalation_paths": [p.to_dict() for p in path_result.escalation_paths],
+            "ipc_deputy_paths": [p.to_dict() for p in path_result.ipc_deputy_paths],
         }
         out = json.dumps(payload, indent=2) + "\n"
     else:
@@ -233,24 +234,41 @@ def _cmd_paths(args: argparse.Namespace) -> int:
             "secpolcompile": compile_res.to_dict(),
             "html_report": str(args.html) if args.html else None,
             "svg_report": str(args.svg) if args.svg else None,
+            "direct_escalations": [e.to_dict() for e in path_result.escalation_edges],
             "escalation_edges": [e.to_dict() for e in path_result.escalation_edges],
             "review_edges": [e.to_dict() for e in path_result.review_edges],
+            "type_transition_chains": [p.to_dict() for p in path_result.escalation_paths],
             "escalation_paths": [p.to_dict() for p in path_result.escalation_paths],
+            "ipc_deputy_paths": [p.to_dict() for p in path_result.ipc_deputy_paths],
         }
         out = json.dumps(payload, indent=2) + "\n"
     else:
         lines = [
             f"secpol-audit paths: {args.secpol}",
-            f"Types: {len(path_result.nodes)} | Escalation edges: {len(path_result.escalation_edges)} | "
-            f"Review-only edges: {len(path_result.review_edges)} | Escalation chains: {len(path_result.escalation_paths)}",
+            f"Types: {len(path_result.nodes)} | Direct Escalation Edges: {len(path_result.escalation_edges)} | "
+            f"Type-transition Chains: {len(path_result.escalation_paths)} | "
+            f"IPC Confused-Deputy Candidates: {len(path_result.ipc_deputy_paths)} | "
+            f"Review-only Edges: {len(path_result.review_edges)}",
             f"secpolcompile: {compile_res.status}",
         ]
         if path_result.escalation_paths:
-            lines.append("Escalation Chains:")
+            lines.append("Type-transition Escalation Chains:")
             for ep in path_result.escalation_paths:
                 lines.append(f"  [CRITICAL] ({ep.hops}-hop) {ep.chain_str()}  [gains: {', '.join(ep.sink_reasons)}]")
         else:
-            lines.append("Escalation Chains: 0 (clean)")
+            lines.append("Type-transition Escalation Chains: 0 (clean)")
+        if path_result.ipc_deputy_paths:
+            lines.append(
+                "IPC Confused-Deputy Candidates "
+                "(static channel-connect reachability; service semantics unmodeled):"
+            )
+            for path in path_result.ipc_deputy_paths:
+                lines.append(
+                    f"  [REVIEW] ({path.hops}-hop) {path.chain_str()} "
+                    f"[additional endpoint capabilities: {', '.join(path.sink_reasons)}]"
+                )
+        else:
+            lines.append("IPC Confused-Deputy Candidates: 0")
         if args.html:
             lines.append(f"Interactive HTML report written to: {args.html}")
         if args.svg:

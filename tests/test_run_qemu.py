@@ -36,6 +36,7 @@ def _run_fake_qemu(
 
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+    env["QNX_SDP_VERSION"] = "TEST-QNX-SDP-8.0"
 
     cmd = ["bash", str(RUN_QEMU)]
     if extra_args:
@@ -55,6 +56,10 @@ def test_pos_1_clean_exit_with_post_marker(tmp_path: Path) -> None:
     )
     assert res.returncode == 0
     text = log.read_text(encoding="utf-8")
+    assert "=== SECPOL_AUDIT_BUILD_STAMP_BEGIN ===" in text
+    assert "QNX_SDP_BASELINE=TEST-QNX-SDP-8.0" in text
+    assert "HOST_UNAME=" in text
+    assert "SECPOLCOMPILE_VERSION=NO_DOCUMENTED_VERSION_SWITCH" in text
     assert "=== SECPOL_AUDIT_DONE ===" in text
     assert "SECPOLEV_STATS: ok=5 denied=0 dropped=0" in text
 
@@ -220,3 +225,22 @@ def test_valid_timeout_boundary_values_are_accepted(tmp_path: Path) -> None:
         )
         assert res.returncode == 0
         assert "=== SECPOL_AUDIT_DONE ===" in log.read_text(encoding="utf-8")
+
+
+def test_qnx_ifs_templates_emit_guest_uname_build_stamp() -> None:
+    templates = (
+        "qnx_demo/build.ifs.in",
+        "qnx_demo/build_sentry.ifs.in",
+        "qnx_demo/build_blast.ifs.in",
+        "qnx_demo/build_adas_blast.ifs.in",
+        "qnx_demo/build_prudence_policy.ifs.in",
+        "qnx_demo/secpolgen_capture.ifs",
+        "qnx_demo/mutants/M2_untyped_server.ifs",
+        "codelab/starter/resmgr_demo.ifs.in",
+    )
+    for relative in templates:
+        content = (REPO_ROOT / relative).read_text(encoding="utf-8")
+        assert 'display_msg "=== QNX_GUEST_UNAME_BEGIN ==="' in content, relative
+        assert "uname -a" in content, relative
+        assert 'display_msg "=== QNX_GUEST_UNAME_END ==="' in content, relative
+        assert "/proc/boot/uname=uname" in content, relative
