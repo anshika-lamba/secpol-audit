@@ -14,7 +14,7 @@
     waitfor /dev/secpolgenerate/policy 5
     secpolpush
     display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
-    on -T slogger2_t /proc/boot/uname -a
+    on -T slogger2_t -u 21:21 /proc/boot/uname -a
     display_msg "=== QNX_GUEST_UNAME_END ==="
 
     on -T slogger2_t /proc/boot/slogger2 &
