@@ -12,7 +12,7 @@
     display_msg "=== SECPOL_AUDIT_MUTANT=@MUTANT_NAME@ ==="
     secpolpush /proc/boot/secpol.bin
     display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
-    on -T ivi_ui_t /proc/boot/uname -a
+    on -T ivi_ui_t -u 31:31 /proc/boot/uname -a
     display_msg "=== QNX_GUEST_UNAME_END ==="
 
     @CAN_SERVER_CMD@
