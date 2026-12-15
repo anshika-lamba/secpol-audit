@@ -30,7 +30,7 @@ def _run_fake_qemu(
         else ""
     )
     qemu_bin.write_text(
-        f"#!/usr/bin/env bash\\n{guest_stamp}{qemu_script}\\n",
+        f"#!/usr/bin/env bash\n{guest_stamp}{qemu_script}\n",
         encoding="utf-8",
     )
     qemu_bin.chmod(0o755)
