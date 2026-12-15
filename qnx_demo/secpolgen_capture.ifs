@@ -8,6 +8,10 @@
     LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
     reopen /dev/text
 
+    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
+    uname -a
+    display_msg "=== QNX_GUEST_UNAME_END ==="
+
     display_msg "=== SECPOLGEN_CAPTURE_BEGIN ==="
     secpolgenerate -N -u -t 50 &
     waitfor /dev/secpolgenerate/policy 5
@@ -47,6 +51,7 @@
 [autoso=add]
 /usr/lib/ldqnx-64.so.2=ldqnx-64.so.2
 libc.so.6
+/proc/boot/uname=uname
 libsecpol.so=libsecpol-gen.so.1
 /proc/boot/secpolgenerate=secpolgenerate
 /proc/boot/secpolpush=secpolpush
