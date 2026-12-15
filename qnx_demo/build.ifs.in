@@ -8,12 +8,12 @@
     LD_LIBRARY_PATH=/proc/boot:/lib:/usr/lib
     reopen /dev/text
 
-    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
-    uname -a
-    display_msg "=== QNX_GUEST_UNAME_END ==="
 
     display_msg "=== SECPOL_AUDIT_MUTANT=@MUTANT_NAME@ ==="
     secpolpush /proc/boot/secpol.bin
+    display_msg "=== QNX_GUEST_UNAME_BEGIN ==="
+    on -T ivi_ui_t /proc/boot/uname -a
+    display_msg "=== QNX_GUEST_UNAME_END ==="
 
     @CAN_SERVER_CMD@
     waitfor /dev/name/local/can_ctrl 5
