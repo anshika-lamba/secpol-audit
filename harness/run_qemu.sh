@@ -145,6 +145,19 @@ if [ "$QEMU_RC" -ne 0 ] && [ "$TIMED_OUT" -ne 1 ]; then
     exit "$QEMU_RC"
 fi
 
+# Fail closed if the QNX guest did not actually print uname -a. The host uname
+# in the preamble is provenance only and must never be mistaken for guest data.
+if ! awk '
+    { gsub(/\\r/, "") }
+    /=== QNX_GUEST_UNAME_BEGIN ===/ { in_stamp=1; next }
+    in_stamp && /=== QNX_GUEST_UNAME_END ===/ { closed=1; exit }
+    in_stamp && NF { found=1 }
+    END { exit (found && closed ? 0 : 1) }
+' "$OUTPUT_LOG"; then
+    echo "[run_qemu.sh] ERROR: QNX guest uname stamp missing or empty in $OUTPUT_LOG" >&2
+    exit 1
+fi
+
 HAS_DONE=0
 if grep -q "=== SECPOL_AUDIT_DONE ===" "$OUTPUT_LOG"; then
     HAS_DONE=1
