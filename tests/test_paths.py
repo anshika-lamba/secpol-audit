@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+
+from secpol_audit.cli import main
 from secpol_audit.parser_secpol import parse_secpol_text
 from secpol_audit.paths import SinkConfig, analyze_paths, is_privileged_ability
 
@@ -408,3 +411,34 @@ def test_channel_connect_ability_subrange_can_reach_privileged_endpoint() -> Non
         for path in res.ipc_deputy_paths
     )
     assert res.escalation_paths == []
+
+
+def test_paths_cli_json_keeps_ipc_candidates_separate(tmp_path, capsys) -> None:
+    policy_path = tmp_path / "ipc_and_transition.secpol"
+    policy_path.write_text(
+        """
+        type client_t;
+        type worker_t;
+        type privileged_server_t;
+        allow client_t self:ability settypeid:worker_t;
+        allow worker_t self:ability io;
+        allow client_t privileged_server_t : channel connect;
+        allow privileged_server_t self:ability mem_phys:sysram;
+        """,
+        encoding="utf-8",
+    )
+    rc = main(
+        [
+            "paths",
+            str(policy_path),
+            "--no-secpolcompile",
+            "--format",
+            "json",
+        ]
+    )
+    payload = json.loads(capsys.readouterr().out)
+    assert rc == 1  # The type-transition escalation remains a failing finding.
+    assert len(payload["direct_escalations"]) == 1
+    assert len(payload["type_transition_chains"]) == 1
+    assert len(payload["ipc_deputy_paths"]) == 1
+    assert payload["ipc_deputy_paths"][0]["classification"] == "STATIC_IPC_DEPUTY_CANDIDATE"
