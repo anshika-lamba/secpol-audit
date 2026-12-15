@@ -556,9 +556,9 @@ def analyze_paths(
                                 hops=len(new_edges),
                             )
                         )
-                        # BFS guarantees this is the shortest path to this endpoint.
-                        visited.add(target)
-                        continue
+                # BFS guarantees this is the shortest path to this endpoint. Keep
+                # traversing through it as well: a later endpoint may expose still
+                # more privileged capabilities through another IPC hop.
                 visited.add(target)
                 queue_ipc.append((target, new_nodes, new_edges))
 
