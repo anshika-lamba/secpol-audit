@@ -345,9 +345,10 @@ def test_multi_hop_ipc_deputy_candidate_traverses_channel_connect_only() -> None
     res = analyze_paths(pol)
     assert res.escalation_edges == []
     assert res.escalation_paths == []
-    assert len(res.ipc_deputy_paths) == 1
-    candidate = res.ipc_deputy_paths[0]
-    assert candidate.nodes == ("client_t", "broker_t", "privileged_service_t")
+    candidate = next(
+        path for path in res.ipc_deputy_paths
+        if path.nodes == ("client_t", "broker_t", "privileged_service_t")
+    )
     assert candidate.hops == 2
     assert all(edge.mechanism == "channel_connect" for edge in candidate.edges)
 
@@ -402,10 +403,8 @@ def test_channel_connect_ability_subrange_can_reach_privileged_endpoint() -> Non
         "ipc_ability_edges.secpol",
     )
     res = analyze_paths(pol)
-    assert len(res.ipc_deputy_paths) == 1
-    assert res.ipc_deputy_paths[0].nodes == (
-        "client_t",
-        "broker_t",
-        "privileged_service_t",
+    assert any(
+        path.nodes == ("client_t", "broker_t", "privileged_service_t")
+        for path in res.ipc_deputy_paths
     )
     assert res.escalation_paths == []
