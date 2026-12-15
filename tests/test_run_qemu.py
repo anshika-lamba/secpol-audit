@@ -36,6 +36,7 @@ def _run_fake_qemu(
 
     env = os.environ.copy()
     env["PATH"] = f"{bin_dir}:{env.get('PATH', '')}"
+    env["QNX_SDP_VERSION"] = "TEST-QNX-SDP-8.0"
 
     cmd = ["bash", str(RUN_QEMU)]
     if extra_args:
@@ -55,6 +56,10 @@ def test_pos_1_clean_exit_with_post_marker(tmp_path: Path) -> None:
     )
     assert res.returncode == 0
     text = log.read_text(encoding="utf-8")
+    assert "=== SECPOL_AUDIT_BUILD_STAMP_BEGIN ===" in text
+    assert "QNX_SDP_BASELINE=TEST-QNX-SDP-8.0" in text
+    assert "HOST_UNAME=" in text
+    assert "SECPOLCOMPILE_VERSION=NO_DOCUMENTED_VERSION_SWITCH" in text
     assert "=== SECPOL_AUDIT_DONE ===" in text
     assert "SECPOLEV_STATS: ok=5 denied=0 dropped=0" in text
 
