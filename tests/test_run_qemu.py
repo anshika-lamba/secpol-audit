@@ -225,3 +225,22 @@ def test_valid_timeout_boundary_values_are_accepted(tmp_path: Path) -> None:
         )
         assert res.returncode == 0
         assert "=== SECPOL_AUDIT_DONE ===" in log.read_text(encoding="utf-8")
+
+
+def test_qnx_ifs_templates_emit_guest_uname_build_stamp() -> None:
+    templates = (
+        "qnx_demo/build.ifs.in",
+        "qnx_demo/build_sentry.ifs.in",
+        "qnx_demo/build_blast.ifs.in",
+        "qnx_demo/build_adas_blast.ifs.in",
+        "qnx_demo/build_prudence_policy.ifs.in",
+        "qnx_demo/secpolgen_capture.ifs",
+        "qnx_demo/mutants/M2_untyped_server.ifs",
+        "codelab/starter/resmgr_demo.ifs.in",
+    )
+    for relative in templates:
+        content = (REPO_ROOT / relative).read_text(encoding="utf-8")
+        assert 'display_msg "=== QNX_GUEST_UNAME_BEGIN ==="' in content, relative
+        assert "uname -a" in content, relative
+        assert 'display_msg "=== QNX_GUEST_UNAME_END ==="' in content, relative
+        assert "/proc/boot/uname=uname" in content, relative
