@@ -17,6 +17,7 @@ def _run_fake_qemu(
     timeout_sec: str = "2",
     extra_args: list[str] | None = None,
     fake_tee_fail: bool = False,
+    emit_guest_uname: bool = True,
 ) -> tuple[subprocess.CompletedProcess[str], Path]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
@@ -58,6 +59,9 @@ def test_pos_1_clean_exit_with_post_marker(tmp_path: Path) -> None:
     text = log.read_text(encoding="utf-8")
     assert "=== SECPOL_AUDIT_BUILD_STAMP_BEGIN ===" in text
     assert "QNX_SDP_BASELINE=TEST-QNX-SDP-8.0" in text
+    assert "=== QNX_GUEST_UNAME_BEGIN ===" in text
+    assert "QNX Neutrino 8.0 x86_64 test" in text
+    assert "=== QNX_GUEST_UNAME_END ===" in text
     assert "HOST_UNAME=" in text
     assert "SECPOLCOMPILE_VERSION=NO_DOCUMENTED_VERSION_SWITCH" in text
     assert "=== SECPOL_AUDIT_DONE ===" in text
@@ -244,3 +248,14 @@ def test_qnx_ifs_templates_emit_guest_uname_build_stamp() -> None:
         assert "uname -a" in content, relative
         assert 'display_msg "=== QNX_GUEST_UNAME_END ==="' in content, relative
         assert "/proc/boot/uname=uname" in content, relative
+
+
+def test_qemu_log_fails_when_guest_uname_stamp_is_missing(tmp_path: Path) -> None:
+    res, log = _run_fake_qemu(
+        tmp_path,
+        qemu_script='printf "=== SECPOL_AUDIT_DONE ===\\n"; exit 0',
+        emit_guest_uname=False,
+    )
+    assert res.returncode == 1
+    assert "QNX guest uname stamp missing or empty" in res.stderr
+    assert "=== SECPOL_AUDIT_DONE ===" in log.read_text(encoding="utf-8")
